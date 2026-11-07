@@ -6,7 +6,7 @@ import { Container, Skeleton, Stack } from '@mantine/core';
 const ScheduleContent = dynamic(() => import('./ScheduleContent'), {
   ssr: false,
   loading: () => (
-    <Container size="lg" py="xl">
+    <Container size="xl" py="xl">
       <Stack gap="md">
         <Skeleton height={200} radius="lg" />
         <Skeleton height={60} radius="md" />

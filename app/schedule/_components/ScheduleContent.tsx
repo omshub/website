@@ -220,8 +220,8 @@ interface ScheduleContentProps {
 }
 
 const scheduleTableHeaderHeight = sharedTableHeaderHeight;
-const currentScheduleTableColumns = '100px 85px minmax(320px, 2.5fr) minmax(140px, 1.5fr) 105px 100px 95px 135px 80px';
-const historicalScheduleTableColumns = '100px minmax(320px, 2.5fr) minmax(140px, 1.5fr) 105px 100px 95px 135px 80px';
+const currentScheduleTableColumns = '90px 80px minmax(250px, 2fr) minmax(120px, 1fr) 90px 85px 75px 120px 75px';
+const historicalScheduleTableColumns = '90px minmax(250px, 2fr) minmax(120px, 1fr) 90px 85px 75px 120px 75px';
 
 export function getScheduleTablePaperProps() {
   return getSharedTablePaperProps();
@@ -351,13 +351,13 @@ function SortableHeader({ children, reversed, sorted, onSort, ta = 'left', px = 
     <Box role="columnheader" px={px} py={py} style={getScheduleHeaderCellStyle(ta)}>
       {onSort ? (
         <UnstyledButton onClick={onSort} style={{ display: 'flex', alignItems: 'center', gap: 4, justifyContent: ta === 'center' ? 'center' : 'flex-start', width: '100%' }}>
-          <Text fw={600} size="sm" c="white">
+          <Text fw={600} size="sm" c="white" style={{ whiteSpace: 'nowrap' }}>
             {children}
           </Text>
-          <Icon size={14} stroke={1.5} color="white" style={{ opacity: 0.7 }} />
+          <Icon size={14} stroke={1.5} color="white" style={{ opacity: 0.7, flexShrink: 0 }} />
         </UnstyledButton>
       ) : (
-        <Text fw={600} size="sm" c="white" ta={ta}>
+        <Text fw={600} size="sm" c="white" ta={ta} style={{ whiteSpace: 'nowrap' }}>
           {children}
         </Text>
       )}
@@ -781,7 +781,7 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
         minHeight: 74,
       }}
     >
-      <Box role="cell" px="sm" py="sm">
+      <Box role="cell" px="xs" py="sm">
         <Group gap={4} wrap="nowrap">
           <Badge variant="filled" size="sm" color="dark">
             {section.crn}
@@ -804,7 +804,7 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
         </Group>
       </Box>
       {isLatestAvailableSemester && (
-        <Box role="cell" px="sm" py="sm" ta="center">
+        <Box role="cell" px="xs" py="sm" ta="center">
           <Tooltip label={regStatus.description}>
             <Badge
               variant="filled"
@@ -882,8 +882,8 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
       <Box role="cell" px="xs" py="sm" ta="center">
         {getOverallDisplay(section.avgOverall, section.numReviews, section.courseId)}
       </Box>
-      <Box role="cell" px="sm" py="sm">
-        <Stack gap={4} w={120}>
+      <Box role="cell" px="xs" py="sm">
+        <Stack gap={4} w={105} mx="auto">
           <Group justify="space-between">
             <Text size="xs" c="dimmed">
               {section.enrolled} / {section.capacity}
@@ -901,7 +901,7 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
           </Progress.Root>
         </Stack>
       </Box>
-      <Box role="cell" px="sm" py="sm" ta="center">
+      <Box role="cell" px="xs" py="sm" ta="center">
         {section.waitlist > 0 ? (
           <Badge variant="filled" size="sm" style={{ backgroundColor: '#7a5d00', color: 'white' }}>
             {section.waitlist}
@@ -920,7 +920,7 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
       <Box
         role="table"
         style={{
-          minWidth: isLatestAvailableSemester ? 1160 : 1075,
+          minWidth: isLatestAvailableSemester ? 985 : 905,
           ['--table-border-color' as string]: sharedTableBorderColor,
           ['--table-header-border-color' as string]: sharedTableHeaderBorderColor,
         }}
@@ -936,15 +936,15 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
             backgroundColor: sharedTableHeaderBackground,
           }}
         >
-          <SortableHeader px="sm" py="sm">CRN</SortableHeader>
-          {isLatestAvailableSemester && <SortableHeader px="sm" py="sm" ta="center">Status</SortableHeader>}
+          <SortableHeader px="xs" py="sm">CRN</SortableHeader>
+          {isLatestAvailableSemester && <SortableHeader px="xs" py="sm" ta="center">Status</SortableHeader>}
           <SortableHeader px="sm" py="sm" sorted={sortBy === 'courseId'} reversed={reverseSortDirection} onSort={() => setSorting('courseId')}>Course</SortableHeader>
           <SortableHeader px="sm" py="sm">Instructor</SortableHeader>
           <SortableHeader px="xs" py="sm" ta="center" sorted={sortBy === 'difficulty'} reversed={reverseSortDirection} onSort={() => setSorting('difficulty')}>Difficulty</SortableHeader>
           <SortableHeader px="xs" py="sm" ta="center" sorted={sortBy === 'workload'} reversed={reverseSortDirection} onSort={() => setSorting('workload')}>Workload</SortableHeader>
           <SortableHeader px="xs" py="sm" ta="center" sorted={sortBy === 'overall'} reversed={reverseSortDirection} onSort={() => setSorting('overall')}>Rating</SortableHeader>
-          <SortableHeader px="sm" py="sm" ta="center">Enrollment</SortableHeader>
-          <SortableHeader px="sm" py="sm" ta="center">Waitlist</SortableHeader>
+          <SortableHeader px="xs" py="sm" ta="center">Enrollment</SortableHeader>
+          <SortableHeader px="xs" py="sm" ta="center">Waitlist</SortableHeader>
         </Box>
         <Box role="rowgroup">
           {(sectionsList || []).map((section) => renderSectionRow(section, showCoreElectiveBadge))}
@@ -963,7 +963,7 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
           position: 'relative',
         }}
       >
-        <Container size="lg" py="xl">
+        <Container size="xl" py="xl">
           <Stack gap="md" align="center" mb="xl">
             <Badge
               size="lg"
@@ -1003,7 +1003,7 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
         </Container>
       </Box>
 
-      <Container size="lg" py="xl">
+      <Container size="xl" py="xl">
         {/* Error Alert */}
         {error && (
           <Alert
