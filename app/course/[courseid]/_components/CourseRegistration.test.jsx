@@ -166,4 +166,30 @@ describe('CourseRegistration', () => {
       true,
     );
   });
+  it('keeps the latest copy failure when an earlier copy resolves late', async () => {
+    let resolveOld;
+    writeText.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }))
+      .mockRejectedValueOnce(new Error('denied'));
+    show();
+    const button = await screen.findByRole('button', { name: /Copy CRN 25469/ });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await screen.findByText('Could not copy. Select CRN 25469 manually.');
+    await act(async () => resolveOld());
+    expect(screen.getByText('Could not copy. Select CRN 25469 manually.')).toBeInTheDocument();
+    expect(screen.queryByText('CRN 25469 copied.')).toBeNull();
+    expect(writeText).toHaveBeenCalledTimes(2);
+  });
+  it('ignores a late failure after the previous course request is aborted', async () => {
+    let rejectOld;
+    registration.discoverRegistration.mockReturnValueOnce(new Promise((_, reject) => { rejectOld = reject; }))
+      .mockResolvedValueOnce({ snapshot });
+    const view = show('CS-8803-O08');
+    view.rerender(<MantineProvider><CourseRegistration courseId='CS-6200' /></MantineProvider>);
+    await screen.findByRole('button', { name: /Copy CRN 25469/ });
+    await act(async () => rejectOld(new Error('late offline')));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: /Copy CRN 25469/ })).toBeInTheDocument();
+  });
+
 });

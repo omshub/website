@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Anchor,
@@ -28,12 +28,14 @@ function CrnButton({
   showSection: boolean;
 }) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const copyAttempt = useRef(0);
   const copy = async () => {
+    const attempt = ++copyAttempt.current;
     try {
       await navigator.clipboard.writeText(section.crn);
-      setStatus('copied');
+      if (attempt === copyAttempt.current) setStatus('copied');
     } catch {
-      setStatus('failed');
+      if (attempt === copyAttempt.current) setStatus('failed');
     }
   };
 
