@@ -35,6 +35,16 @@ function add(code, term = '203202') {
   click('Add course');
 }
 
+function cost() {
+  return screen.getByRole('region', { name: 'Plan cost' });
+}
+
+function amounts() {
+  return within(cost())
+    .queryAllByRole('definition')
+    .map((el) => el.textContent);
+}
+
 function progress() {
   return within(screen.getByRole('region', { name: 'Degree progress' }))
     .getAllByRole('listitem')
@@ -46,6 +56,7 @@ test('search, add, edit and undo by keyboard without publishing a course or addi
   const original = window.fetch;
   window.fetch = network;
   const { container } = planner();
+  change('Residency for estimates', 'inState');
   expect(progress()).toEqual(['Completed 0', 'Planned 0', 'Remaining 30']);
   const search = screen.getByLabelText('Search courses');
   change('Search courses', 'not a valid course');
@@ -153,18 +164,102 @@ test('combines all term credits under one fee, uses residency and never reuses a
   change('Residency for estimates', 'inState');
   add('6515');
   expect(screen.getByText('Estimated $310.14')).toBeVisible();
+  expect(amounts()).toEqual(['$300.03', '$10.11', '$310.14']);
+  click('Mark complete: CS 6515');
   add('7641');
+  expect(cost()).toHaveTextContent('Includes completed courses');
+  expect(amounts()).toEqual(['$600.06', '$27.47', '$627.53']);
   expect(screen.getByText('Estimated $627.53')).toBeVisible();
   change('Residency for estimates', 'outOfState');
   expect(screen.getByText('Estimated $687.59')).toBeVisible();
+  expect(amounts()).toEqual(['$660.12', '$27.47', '$687.59']);
   click('Edit: CS 6515');
   change('Move CS 6515 to', '202308');
   click('Move');
   expect(screen.getByText('Estimate unavailable')).toBeVisible();
   expect(screen.getByText('Estimated $340.17')).toBeVisible();
   expect(
-    screen.getAllByRole('heading', { level: 3 }).map((el) => el.textContent),
+    screen
+      .getAllByRole('heading', { level: 3, name: /^(Spring|Summer|Fall) / })
+      .map((el) => el.textContent),
   ).toEqual(['Fall 2023', 'Spring 2032']);
+  expect(cost()).toHaveTextContent('Partial subtotal');
+  expect(cost()).toHaveTextContent('1 of 2 semesters priced');
+  expect(cost()).toHaveTextContent('Rates unavailable for Fall 2023');
+  expect(amounts()).toEqual(['$330.06', '$10.11', '$340.17']);
+  click('Edit: CS 7641');
+  click('Remove course');
+  expect(cost()).toHaveTextContent('0 of 1 semester priced');
+  expect(cost()).not.toHaveTextContent('$');
+  expect(amounts()).toEqual([]);
+});
+
+test('prices the whole schedule, including summer, but saves neither prices nor residency', () => {
+  const first = planner();
+  expect(cost()).toHaveTextContent('Add a course');
+  add('6601');
+  add('6515', '203205');
+  expect(cost()).toHaveTextContent('Choose your residency');
+  expect(amounts()).toEqual([]);
+  change('Residency for estimates', 'inState');
+  expect(amounts()).toEqual(['$573.36', '$16.11', '$589.47']);
+  expect(cost()).toHaveTextContent('2 of 2 semesters priced');
+  expect(cost()).toHaveTextContent('Estimated total');
+  expect(screen.getByText('Estimated $279.33')).toBeVisible();
+  change('Residency for estimates', '');
+  expect(screen.queryByText(/\$/)).toBeNull();
+  change('Residency for estimates', 'inState');
+  click('Mark complete: CS 6601');
+  first.unmount();
+  const updated = {
+    ...syntheticSchedule,
+    terms: syntheticSchedule.terms.slice(1),
+  };
+  planner(updated);
+  expect(screen.getByLabelText('Residency for estimates')).toHaveValue('');
+  expect(amounts()).toEqual([]);
+  change('Residency for estimates', 'inState');
+  expect(amounts()).toEqual(['$300.03', '$10.11', '$310.14']);
+  expect(cost()).toHaveTextContent('Rates unavailable for Summer 2032');
+  add('7641', '202508');
+  expect(cost()).toHaveTextContent(
+    'Rates unavailable for Fall 2025, Summer 2032',
+  );
+  change('Program', 'a');
+  expect(amounts()).toEqual([]);
+  add('ISYE 6748');
+  expect(amounts()).toEqual(['$1,200.24', '$27.47', '$1,227.71']);
+  change('Program', 'cy');
+  add('CS 6727');
+  expect(amounts()).toEqual(['$1,500.35', '$27.47', '$1,527.82']);
+  change('Program', 'cs');
+  expect(amounts()).toEqual(['$300.03', '$10.11', '$310.14']);
+});
+
+test('moving both courses to spring replaces summer fees with one upper-tier fee', () => {
+  planner();
+  change('Residency for estimates', 'inState');
+  add('6601');
+  add('6515', '203205');
+  click('Edit: CS 6515');
+  change('Move CS 6515 to', '203202');
+  click('Move');
+  expect(amounts()).toEqual(['$600.06', '$27.47', '$627.53']);
+  expect(cost()).toHaveTextContent('1 of 1 semester priced');
+  click('Edit: CS 6601');
+  change('Move CS 6601 to', '203205');
+  click('Move');
+  click('Edit: CS 6515');
+  change('Move CS 6515 to', '203205');
+  click('Move');
+  expect(amounts()).toEqual(['$546.66', '$19.00', '$565.66']);
+  click('Edit: CS 6515');
+  click('Remove course');
+  expect(amounts()).toEqual(['$273.33', '$6.00', '$279.33']);
+  click('Edit: CS 6601');
+  click('Remove course');
+  expect(amounts()).toEqual([]);
+  expect(cost()).toHaveTextContent('Add a course');
 });
 
 test('a specific topics section is distinct from other courses with the same number', () => {
@@ -229,6 +324,8 @@ test.each(['getItem', 'setItem'])(
     change('Program', 'cs');
     expect(progress()[1]).toBe('Planned 3');
     expect(screen.getByRole('alert')).toHaveTextContent('memory only');
+    change('Residency for estimates', 'inState');
+    expect(amounts()).toEqual(['$300.03', '$10.11', '$310.14']);
     denied.mockRestore();
     click('Retry saving');
     first.unmount();

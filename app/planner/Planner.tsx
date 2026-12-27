@@ -11,6 +11,7 @@ import { openSession, save, type Session } from './storage';
 import { CreditKey, Requirements } from './Requirements';
 import { Timeline, semesterChoices } from './Timeline';
 import CoursePicker from './CoursePicker';
+import PlanCost, { pricePlan } from './PlanCost';
 import styles from './planner.module.css';
 
 type Props = { schedule: TuitionSchedule | null };
@@ -103,6 +104,10 @@ function Worksheet({
   const progress = useMemo(() => getProgress(plan), [plan]);
   const [calendar] = useState(() => semesterChoices(new Date(), schedule));
   const [residency, setResidency] = useState<Residency>();
+  const estimate = useMemo(
+    () => pricePlan(plan, schedule, residency),
+    [plan, schedule, residency],
+  );
   const [message, setMessage] = useState('');
   const [draft, setDraft] = useState({ query: '', courseId: '' });
   const select = (courseId: string) => setDraft({ query: '', courseId });
@@ -184,45 +189,19 @@ function Worksheet({
           <p className={styles.feedback} role='status' aria-atomic='true'>
             {message}
           </p>
+          <PlanCost
+            estimate={estimate}
+            available={!!schedule?.terms.length}
+            residency={residency}
+            setResidency={setResidency}
+          />
           <Timeline
             key={plan.program}
-            {...{
-              plan,
-              schedule,
-              residency,
-              calendar,
-              change,
-              progress,
-              select,
-            }}
+            semesters={estimate.semesters}
+            showEstimates={!!residency}
+            {...{ plan, calendar, change, progress, select }}
           />
-          {schedule?.terms.length ? (
-            <label className={styles.residency}>
-              Residency for estimates
-              <select
-                value={residency ?? ''}
-                onChange={(event) =>
-                  setResidency(
-                    residencies[event.currentTarget.selectedIndex - 1]?.value,
-                  )
-                }
-              >
-                <option value=''>No estimates</option>
-                {residencies.map(({ label, value }) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <p className={styles.caption}>
-              Tuition estimates are unavailable. You can still plan courses.
-            </p>
-          )}
           <p className={styles.caption}>
-            {residency &&
-              'Estimates use all credits in a semester and one mandatory fee. '}
             Check the <a href='/schedule'>schedule</a> for offerings and{' '}
             <a href='/costs'>costs</a> for published rates.
           </p>

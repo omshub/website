@@ -2,7 +2,7 @@ import { IconCheck, IconCalendar } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import type { TuitionSchedule } from '@/lib/studentResources';
 import { money } from '../costs/format';
-import { estimateCost, type Residency } from '../costs/pricing';
+import type { Semester } from './PlanCost';
 import { defaultTerm } from '../costs/term';
 import {
   getFutureCandidates,
@@ -159,21 +159,15 @@ export function Timeline({
   progress,
   calendar,
   change,
-  schedule,
-  residency,
+  semesters,
+  showEstimates,
   select,
 }: Editor & {
   select: (id: string) => void;
-  schedule: TuitionSchedule | null;
-  residency?: Residency;
+  semesters: readonly Semester[];
+  showEstimates: boolean;
 }) {
   const timeline = useRef<HTMLDivElement>(null);
-  const terms = new Map<string, PlanItem[]>();
-  for (const item of plan.items) {
-    const group = terms.get(item.term);
-    if (group) group.push(item);
-    else terms.set(item.term, [item]);
-  }
   return (
     <div ref={timeline} tabIndex={-1} className={styles.timeline}>
       {!plan.items.length && progress.decisions[0] && (
@@ -191,61 +185,42 @@ export function Timeline({
           </ul>
         </div>
       )}
-      {Array.from(terms)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([term, items]) => {
-          const credits = items.reduce(
-            (sum, { courseId }) => sum + catalog[courseId].credits,
-            0,
-          );
-          const pricing = schedule?.terms.find((entry) => entry.term === term);
-          const total =
-            pricing &&
-            residency &&
-            estimateCost(
-              pricing.rates[plan.program][residency],
-              pricing.fee,
-              credits,
-            )?.total;
-          return (
-            <section key={term} className={styles.term}>
-              <div className={styles.termTitle}>
-                <h3>{getTermLabel(term)}</h3>
-                <span>{credits} credits</span>
-                {residency && (
-                  <strong>
-                    {total == null
-                      ? 'Estimate unavailable'
-                      : `Estimated ${money(total)}`}
-                  </strong>
-                )}
-              </div>
-              <ul>
-                {items.map((item) => (
-                  <CourseRow
-                    key={item.courseId}
-                    item={item}
-                    options={calendar.options}
-                    group={
-                      progress.decisions.find(({ matched }) =>
-                        matched.includes(item.courseId),
-                      )?.label
-                    }
-                    update={(next, message) => {
-                      const items = next
-                        ? plan.items.map((entry) =>
-                            entry === item ? next : entry,
-                          )
-                        : plan.items.filter((entry) => entry !== item);
-                      change({ ...plan, items }, message);
-                      if (next?.term !== item.term) timeline.current?.focus();
-                    }}
-                  />
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+      {semesters.map(({ term, items, credits, total }) => (
+        <section key={term} className={styles.term}>
+          <div className={styles.termTitle}>
+            <h3>{getTermLabel(term)}</h3>
+            <span>{credits} credits</span>
+            {showEstimates && (
+              <strong>
+                {total == null
+                  ? 'Estimate unavailable'
+                  : `Estimated ${money(total)}`}
+              </strong>
+            )}
+          </div>
+          <ul>
+            {items.map((item) => (
+              <CourseRow
+                key={item.courseId}
+                item={item}
+                options={calendar.options}
+                group={
+                  progress.decisions.find(({ matched }) =>
+                    matched.includes(item.courseId),
+                  )?.label
+                }
+                update={(next, message) => {
+                  const items = next
+                    ? plan.items.map((entry) => (entry === item ? next : entry))
+                    : plan.items.filter((entry) => entry !== item);
+                  change({ ...plan, items }, message);
+                  if (next?.term !== item.term) timeline.current?.focus();
+                }}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
