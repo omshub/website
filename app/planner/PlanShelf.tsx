@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { hasSupabaseBrowserConfig } from '@/lib/supabase/client';
 import { programs, type Plan } from './_lib';
 import { currentPlan } from './storage';
 import type { GuestNotebook } from './useGuestNotebook';
@@ -295,7 +296,7 @@ export default function PlanShelf({
             )}
           </div>
         )}
-        {!signedIn && (
+        {!signedIn && hasSupabaseBrowserConfig() && (
           <span>Sign in to save private plans across devices.</span>
         )}
       </div>

@@ -67,7 +67,7 @@ test('planner fetches only public rates and averages, never sending selections o
     .mockResolvedValueOnce({
       status: 200,
       json: async () => ({
-        'CS-6515': { ...row, courseId: 'CS-6515', author: 'private' },
+        'CS-6515': { ...row, courseId: 'CS-6515', author: 'unlisted-reviewer' },
         'CS-7641': { ...row, courseId: 'CS-7641', numReviews: 0 },
       }),
     });
@@ -81,7 +81,7 @@ test('planner fetches only public rates and averages, never sending selections o
   expect(
     screen.getByRole('list', { name: 'Matching courses' }),
   ).toHaveTextContent('12.5 h/week');
-  expect(document.body).not.toHaveTextContent('private');
+  expect(document.body).not.toHaveTextContent('unlisted-reviewer');
   fireEvent.change(screen.getByLabelText('Search courses'), {
     target: { value: 'CS-7641' },
   });

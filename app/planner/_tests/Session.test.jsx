@@ -264,6 +264,23 @@ it.each(['#plan=v1.cs.ai.1.202702~CS-6515', '#plan=bad'])(
   },
 );
 
+it('restores shortlist and weekly target after a guest reload', () => {
+  useAuth.mockReturnValue(null);
+  const view = render(page());
+  change('Search courses', 'cs 6515');
+  click('Shortlist CS 6515');
+  change('Weekly target', '36');
+  fireEvent.blur(screen.getByLabelText('Weekly target'));
+  view.unmount();
+  render(page());
+  expect(screen.getByLabelText('Weekly target')).toHaveValue(36);
+  click('Shortlist (1)');
+  expect(
+    screen.getByRole('button', { name: 'Shortlist CS 6515' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  expect(window.fetch).not.toHaveBeenCalled();
+});
+
 it('imports a link only on request and leaves the existing guest draft intact', () => {
   const initial = openSession();
   save(initial, editPlan(initial.book, plan));

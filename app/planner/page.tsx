@@ -42,7 +42,8 @@ export default async function PlannerPage() {
       <header className={styles.masthead}>
         <h1 className={tools.title}>Degree planner</h1>
         <p className={tools.subtitle}>
-          Plans stay in this browser. No account required.
+          Compare semesters and check your degree requirements. No account
+          required.
         </p>
       </header>
       {resources === undefined ? (
