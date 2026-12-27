@@ -14,12 +14,14 @@ type AuthenticatedClaims = {
  * getUser(). Database RLS remains the final authorization boundary.
  */
 export async function getAuthenticatedClaims(
-  supabase: SupabaseClient<Database>
+  supabase: SupabaseClient<Database>,
+  options?: { requirePermanent: boolean }
 ): Promise<AuthenticatedClaims | null> {
   const { data, error } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
 
   if (error || typeof userId !== 'string' || !userId) return null;
+  if (options?.requirePermanent && data.claims.is_anonymous !== false) return null;
 
   const email = data.claims.email;
   return {

@@ -9,6 +9,25 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      planner_plans: {
+        Row: {
+          id: string;
+          owner_id: string;
+          name: string;
+          plan: Json;
+          revision: number;
+          updated_at: string;
+        };
+        Insert: {
+          name: string;
+          plan: Json;
+        };
+        Update: {
+          name?: string;
+          plan?: Json;
+        };
+        Relationships: [];
+      };
       reviews: {
         Row: {
           id: string;
