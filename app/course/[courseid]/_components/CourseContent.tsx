@@ -35,6 +35,7 @@ import {
   Center,
   Modal,
   ActionIcon,
+  Anchor,
   Tooltip,
   Box,
   ThemeIcon,
@@ -46,6 +47,7 @@ import {
   Loader,
 } from '@mantine/core';
 import { notifyLinkCopied } from '@/utils/notifications';
+import { hasScheduleReturnState } from '@/lib/scheduleReturn';
 import { useDisclosure, useDebouncedValue } from '@mantine/hooks';
 import Link from 'next/link';
 import {
@@ -112,6 +114,7 @@ export default function CourseContent({
     name: courseName,
     numReviews: courseNumReviews,
     url: courseUrl,
+    aliases: courseAliases,
     avgWorkload: courseAvgWorkload,
     avgDifficulty: courseAvgDifficulty,
     avgOverall: courseAvgOverall,
@@ -137,6 +140,11 @@ export default function CourseContent({
   const effectiveSearch =
     debouncedSearch.trim().length >= 2 ? debouncedSearch.trim() : '';
   const [isSearching, setIsSearching] = useState(false);
+  const [hasScheduleReturn, setHasScheduleReturn] = useState(false);
+
+  useEffect(() => {
+    setHasScheduleReturn(hasScheduleReturnState());
+  }, []);
 
   const handleCopyUrl = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -323,6 +331,19 @@ export default function CourseContent({
                 >
                   {courseId}
                 </Badge>
+                {courseAliases && courseAliases.length > 0 && (
+                  <Badge
+                    size="sm"
+                    radius="sm"
+                    variant="light"
+                    style={{
+                      backgroundColor: 'rgba(255,255,255,0.12)',
+                      color: '#ffffff',
+                    }}
+                  >
+                    {courseAliases.join(' / ')}
+                  </Badge>
+                )}
                 {courseUrl && (
                   <Tooltip label="Course Website">
                     <ActionIcon
@@ -349,6 +370,17 @@ export default function CourseContent({
                     <IconCopy size={16} />
                   </ActionIcon>
                 </Tooltip>
+                {hasScheduleReturn && (
+                  <Anchor
+                    component={Link}
+                    href="/schedule"
+                    prefetch={false}
+                    size="sm"
+                    style={{ color: 'rgba(255,255,255,0.85)' }}
+                  >
+                    Back to schedule
+                  </Anchor>
+                )}
               </Group>
               <Title order={1} c="white" fw={700} size="2rem" lh={1.2}>
                 {courseName}

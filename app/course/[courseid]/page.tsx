@@ -6,9 +6,15 @@ import {
   getPublicReviewsPage,
 } from '@/lib/supabase/publicReviews';
 import { getCoursesDataStatic, getCourseStats } from '@/lib/staticData';
+import {
+  INDEXABLE_ROBOTS,
+  SITE_URL,
+  courseUrl,
+  pageTitle,
+} from '@/lib/siteMetadata';
 import { TCourseId } from '@/lib/types';
 import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
-import { CourseSchema, FAQSchema, BreadcrumbSchema } from '@/components/StructuredData';
+import { CourseSchema, BreadcrumbSchema } from '@/components/StructuredData';
 import CourseContent from './_components/CourseContent';
 
 const PAGE_SIZE = 20;
@@ -36,18 +42,38 @@ export async function generateMetadata({ params }: CoursePageProps): Promise<Met
   const course = allCourseData[courseId];
 
   if (!course) {
+    const missingTitle = pageTitle('Course Not Found');
     return {
-      title: 'Course Not Found - OMSHub',
+      title: 'Course Not Found',
       description: 'The requested course could not be found.',
+      openGraph: {
+        type: 'website',
+        locale: 'en_US',
+        siteName: 'OMSHub',
+        title: missingTitle,
+        description: 'The requested course could not be found.',
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: missingTitle,
+        description: 'The requested course could not be found.',
+      },
+      robots: { index: false, follow: false },
     };
   }
 
-  const title = `${course.courseId}: ${course.name} - Reviews & Ratings | OMSHub`;
+  const aliases = Array.isArray(course.aliases)
+    ? course.aliases.filter((alias) => Boolean(alias))
+    : [];
+  const aliasLabel = aliases.length > 0 ? ` (${aliases.join(', ')})` : '';
+  const title = `${course.courseId}${aliasLabel}: ${course.name} - Reviews & Ratings`;
+  const fullTitle = pageTitle(title);
   const description = course.numReviews
-    ? `${course.name} (${course.courseId}) has ${course.numReviews} student reviews. Average difficulty: ${course.avgDifficulty?.toFixed(1) || 'N/A'}/5, workload: ${course.avgWorkload?.toFixed(1) || 'N/A'} hrs/wk, rating: ${course.avgOverall?.toFixed(1) || 'N/A'}/5. Read honest reviews from Georgia Tech OMS students.`
-    : `${course.name} (${course.courseId}) - Georgia Tech Online Master's course. Be the first to leave a review on OMSHub.`;
+    ? `${course.name} (${course.courseId}${aliases.length > 0 ? `, ${aliases.join(', ')}` : ''}) has ${course.numReviews} student reviews.${course.avgDifficulty != null ? ` Average difficulty: ${course.avgDifficulty.toFixed(1)}/5.` : ''}${course.avgWorkload != null ? ` Weekly workload: ${course.avgWorkload.toFixed(1)} hrs/wk.` : ''}${course.avgOverall != null ? ` Overall rating: ${course.avgOverall.toFixed(1)}/5.` : ''} Read student reviews for Georgia Tech OMS courses.`
+    : `${course.name} (${course.courseId}${aliases.length > 0 ? `, ${aliases.join(', ')}` : ''}) is a Georgia Tech OMS course. No student reviews yet; be the first to share your experience on OMSHub.`;
 
-  const ogImage = `/api/og/course/${courseId}`;
+  const canonical = courseUrl(courseId);
+  const ogImage = `${SITE_URL}/api/og/course/${encodeURIComponent(courseId)}`;
 
   return {
     title,
@@ -55,20 +81,23 @@ export async function generateMetadata({ params }: CoursePageProps): Promise<Met
     keywords: [
       course.courseId,
       course.name,
-      ...(course.aliases || []),
+      ...aliases,
       'Georgia Tech',
       'OMSCS',
       'OMSA',
       'OMSCyber',
       'online masters',
       'course reviews',
+      'difficulty',
+      'workload',
       'student reviews',
     ],
     openGraph: {
       type: 'website',
-      title,
+      locale: 'en_US',
+      title: fullTitle,
       description,
-      url: `https://omshub.org/course/${courseId}`,
+      url: canonical,
       siteName: 'OMSHub',
       images: [
         {
@@ -81,33 +110,25 @@ export async function generateMetadata({ params }: CoursePageProps): Promise<Met
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: fullTitle,
       description,
       images: [ogImage],
     },
     alternates: {
-      canonical: `https://omshub.org/course/${courseId}`,
+      canonical,
     },
-    robots: {
-      index: true,
-      follow: true,
-      googleBot: {
-        index: true,
-        follow: true,
-        'max-video-preview': -1,
-        'max-image-preview': 'large',
-        'max-snippet': -1,
-      },
-    },
+    robots: INDEXABLE_ROBOTS,
   };
 }
 
 export async function generateStaticParams() {
   if (process.env.VERCEL_ENV !== 'production') return [];
   const coursesDataStatic = await getCoursesDataStatic();
-  return Object.keys(coursesDataStatic).map((courseId) => ({
-    courseid: courseId,
-  }));
+  return Object.entries(coursesDataStatic)
+    .filter(([, course]) => !course.isDeprecated)
+    .map(([courseId]) => ({
+      courseid: courseId,
+    }));
 }
 
 export default async function CoursePage({ params }: CoursePageProps) {
@@ -140,17 +161,19 @@ export default async function CoursePage({ params }: CoursePageProps) {
   const initialHasMore = reviewPage.hasMore;
 
   // Breadcrumb data for structured data
+  const courseTitle = currentCourseData.aliases?.length
+    ? `${courseId} (${currentCourseData.aliases.join(', ')}): ${currentCourseData.name}`
+    : `${courseId}: ${currentCourseData.name}`;
   const breadcrumbs = [
-    { name: 'Home', url: 'https://omshub.org' },
-    { name: 'Courses', url: 'https://omshub.org' },
-    { name: `${courseId}: ${currentCourseData.name}`, url: `https://omshub.org/course/${courseId}` },
+    { name: 'Home', url: SITE_URL },
+    { name: 'Courses', url: `${SITE_URL}/course` },
+    { name: courseTitle, url: courseUrl(courseId) },
   ];
 
   return (
     <>
       {/* Schema.org Structured Data for SEO */}
       <CourseSchema course={currentCourseData} reviews={initialReviews} />
-      <FAQSchema course={currentCourseData} />
       <BreadcrumbSchema items={breadcrumbs} />
 
       <CourseContent

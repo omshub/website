@@ -4,6 +4,12 @@ import DocumentBoundary from '@/components/analytics/DocumentBoundary';
 import { ColorSchemeScript } from '@mantine/core';
 import { OrganizationSchema, WebsiteSchema } from '@/components/StructuredData';
 import Providers from '@/components/providers/Providers';
+import {
+  DEFAULT_SITE_TITLE,
+  INDEXABLE_ROBOTS,
+  SITE_URL,
+  TITLE_TEMPLATE,
+} from '@/lib/siteMetadata';
 import { inter } from './fonts';
 
 import '@mantine/core/styles.css';
@@ -12,10 +18,10 @@ import '@mantine/spotlight/styles.css';
 import './globals.css';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://omshub.org'),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: 'OMSHub - Georgia Tech OMS Course Reviews',
-    template: '%s | OMSHub',
+    default: DEFAULT_SITE_TITLE,
+    template: TITLE_TEMPLATE,
   },
   description:
     'Community-driven course reviews for Georgia Tech Online Master\'s programs. Read honest student reviews, ratings, and workload estimates for OMSCS, OMSA, and OMSCyber courses.',
@@ -43,37 +49,9 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
-  openGraph: {
-    type: 'website',
-    locale: 'en_US',
-    url: 'https://omshub.org',
-    siteName: 'OMSHub',
-    title: 'OMSHub - Georgia Tech OMS Course Reviews',
-    description:
-      'Community-driven course reviews for Georgia Tech Online Master\'s programs. Read honest student reviews for OMSCS, OMSA, and OMSCyber.',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'OMSHub - Georgia Tech OMS Course Reviews',
-    description:
-      'Community-driven course reviews for Georgia Tech Online Master\'s programs.',
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
-    },
-  },
+  robots: INDEXABLE_ROBOTS,
   verification: {
     google: process.env.GOOGLE_SITE_VERIFICATION,
-  },
-  alternates: {
-    canonical: 'https://omshub.org',
   },
 };
 
