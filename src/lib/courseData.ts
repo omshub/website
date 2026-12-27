@@ -36,6 +36,13 @@ export interface TermSnapshot {
   courses: Record<string, unknown>;
 }
 
+export interface InitialScheduleData {
+  catalog: TPayloadCoursesDataStatic;
+  calendar: unknown | null;
+  publishedTerms: PublishedTermsIndex | null;
+  snapshot: TermSnapshot;
+}
+
 export interface TermSnapshotOptions {
   signal?: AbortSignal;
 }

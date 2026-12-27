@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import SiteLink from './SiteLink';
 import {
   Group,
   Button,
@@ -46,25 +47,31 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useMenu } from '@/context/MenuContext';
 import { GT_COLORS } from '@/lib/theme';
+import { studentResourceLinks, useStudentResourcePage } from './studentResourceLinks';
+import tools from './StudentTools.module.css';
 
 const navLinks = [
   { label: 'Recents', href: '/recents', icon: IconClock },
   { label: 'Schedule', href: '/schedule', icon: IconCalendar },
+  ...studentResourceLinks,
   { label: 'About', href: '/about', icon: IconInfoCircle },
 ];
 
+const themeChoices = [
+  { value: 'auto', label: 'System', icon: IconDeviceDesktop },
+  { value: 'light', label: 'Light', icon: IconSun },
+  { value: 'dark', label: 'Dark', icon: IconMoon },
+] as const;
+
 export function NavBarMantine() {
+  const localOnly = useStudentResourcePage();
+  const pathname = usePathname();
   const [drawerOpened, { toggle: toggleDrawer, close: closeDrawer }] = useDisclosure(false);
   const [mounted, setMounted] = useState(false);
   const { colorScheme, setColorScheme } = useMantineColorScheme();
 
-  // Get the current theme icon based on color scheme
-  const getThemeIcon = () => {
-    if (!mounted) return <IconSun size={18} />;
-    if (colorScheme === 'auto') return <IconDeviceDesktop size={18} />;
-    if (colorScheme === 'dark') return <IconMoon size={18} />;
-    return <IconSun size={18} />;
-  };
+  const currentTheme = mounted ? themeChoices.find(({ value }) => value === colorScheme) : undefined;
+  const ThemeGlyph = currentTheme?.icon ?? IconSun;
 
   // Prevent hydration mismatch by only rendering theme-dependent UI after mount
   useEffect(() => {
@@ -93,41 +100,47 @@ export function NavBarMantine() {
         zIndex: 100,
       }}
     >
-      <Container size="xl">
-        <Group h={64} justify="space-between">
+      <Container size="xl" className={localOnly ? tools.frame : undefined}>
+        <Group h={localOnly ? 60 : 64} justify="space-between" wrap="nowrap">
           {/* Logo and Nav Links */}
-          <Group gap="xl">
-            <Link href="/" prefetch={false} style={{ textDecoration: 'none' }}>
-              <Group gap="xs">
-                <ThemeIcon
-                  size={36}
-                  radius="md"
-                  variant="gradient"
-                  gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
-                >
-                  <IconBook size={20} color={GT_COLORS.navy} />
-                </ThemeIcon>
+          <Group gap="lg" wrap="nowrap">
+            <SiteLink href="/" style={{ textDecoration: 'none' }}>
+              <Group gap="xs" wrap="nowrap">
+                {localOnly ? (
+                  <IconBook size={28} color="#d8b975" aria-hidden />
+                ) : (
+                  <ThemeIcon
+                    size={36}
+                    radius="md"
+                    variant="gradient"
+                    gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
+                  >
+                    <IconBook size={20} color={GT_COLORS.navy} />
+                  </ThemeIcon>
+                )}
                 <Text size="xl" fw={700} c="white">
                   <Text component="span" style={{ color: GT_COLORS.techGold }} inherit>OMS</Text>Hub
                 </Text>
               </Group>
-            </Link>
+            </SiteLink>
 
             {/* Desktop Navigation */}
-            <Group gap={4} visibleFrom="md">
+            <Group gap={4} visibleFrom="lg" component="nav" aria-label="Main" wrap="nowrap">
               {navLinks.map((link) => (
                 <Button
                   key={link.href}
-                  component={Link}
+                  component={SiteLink}
                   href={link.href}
-                  prefetch={false}
+                  aria-current={pathname === link.href ? 'page' : undefined}
                   variant="subtle"
                   size="sm"
-                  fw={500}
-                  leftSection={<link.icon size={16} />}
-                  styles={{
+                  h={localOnly ? undefined : 44}
+                  px="xs"
+                  fw={600}
+                  styles={localOnly ? undefined : {
                     root: {
                       color: 'rgba(255,255,255,0.85)',
+                      boxShadow: pathname === link.href ? `inset 0 -3px ${GT_COLORS.techGold}` : undefined,
                       '&:hover': {
                         backgroundColor: 'rgba(255,255,255,0.1)',
                         color: 'white',
@@ -142,11 +155,12 @@ export function NavBarMantine() {
           </Group>
 
           {/* Right Side Actions */}
-          <Group gap="sm" visibleFrom="sm">
+          <Group gap="sm" visibleFrom="sm" wrap="nowrap">
             {/* Search Button */}
             <Button
+              className={localOnly ? tools.search : undefined}
               variant="default"
-              leftSection={<IconSearch size={14} />}
+              leftSection={<IconSearch size={16} aria-hidden />}
               rightSection={
                 <Group gap={4}>
                   <Kbd size="xs" style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: 'white', border: 'none' }}>⌘</Kbd>
@@ -154,7 +168,7 @@ export function NavBarMantine() {
                 </Group>
               }
               onClick={() => spotlight.open()}
-              styles={{
+              styles={localOnly ? undefined : {
                 root: {
                   backgroundColor: 'rgba(255,255,255,0.08)',
                   borderColor: 'rgba(255,255,255,0.15)',
@@ -166,12 +180,12 @@ export function NavBarMantine() {
                 },
               }}
             >
-              Search courses...
+              {localOnly ? 'Search courses' : 'Search courses...'}
             </Button>
 
-            <Divider orientation="vertical" color="rgba(255,255,255,0.15)" h={24} style={{ alignSelf: 'center' }} />
+            {!localOnly && <Divider orientation="vertical" color="rgba(255,255,255,0.15)" h={24} style={{ alignSelf: 'center' }} />}
 
-            <Menu shadow="md" width={220} position="bottom-end" radius="md">
+            {!localOnly && <Menu shadow="md" width={220} position="bottom-end" radius="md">
               <Menu.Target>
                 <ActionIcon
                   variant="subtle"
@@ -239,14 +253,16 @@ export function NavBarMantine() {
                   Flag Inappropriate Review
                 </Menu.Item>
               </Menu.Dropdown>
-            </Menu>
+            </Menu>}
 
             <Menu shadow="md" width={160} position="bottom-end" radius="md">
               <Menu.Target>
                 <ActionIcon
                   variant="subtle"
                   title="Change theme"
-                  styles={{
+                  aria-label="Change theme"
+                  className={localOnly ? tools.theme : undefined}
+                  styles={localOnly ? { root: { color: 'white' } } : {
                     root: {
                       color: 'rgba(255,255,255,0.7)',
                       '&:hover': {
@@ -256,32 +272,25 @@ export function NavBarMantine() {
                     },
                   }}
                 >
-                  {getThemeIcon()}
+                  <ThemeGlyph size={18} aria-hidden />
                 </ActionIcon>
               </Menu.Target>
               <Menu.Dropdown>
                 <Menu.Label>Theme</Menu.Label>
-                <Menu.Item
-                  leftSection={<IconDeviceDesktop size={16} />}
-                  rightSection={colorScheme === 'auto' && mounted ? <IconCheck size={14} /> : null}
-                  onClick={() => setColorScheme('auto')}
-                >
-                  System
-                </Menu.Item>
-                <Menu.Item
-                  leftSection={<IconSun size={16} />}
-                  rightSection={colorScheme === 'light' && mounted ? <IconCheck size={14} /> : null}
-                  onClick={() => setColorScheme('light')}
-                >
-                  Light
-                </Menu.Item>
-                <Menu.Item
-                  leftSection={<IconMoon size={16} />}
-                  rightSection={colorScheme === 'dark' && mounted ? <IconCheck size={14} /> : null}
-                  onClick={() => setColorScheme('dark')}
-                >
-                  Dark
-                </Menu.Item>
+                {themeChoices.map(({ value, label, icon: Icon }) => {
+                  const selected = currentTheme?.value === value;
+                  return (
+                    <Menu.Item
+                      key={value}
+                      leftSection={<Icon size={16} aria-hidden />}
+                      rightSection={selected ? <IconCheck size={14} aria-hidden /> : null}
+                      aria-label={selected ? `${label}, current theme` : label}
+                      onClick={() => setColorScheme(value)}
+                    >
+                      {label}
+                    </Menu.Item>
+                  );
+                })}
               </Menu.Dropdown>
             </Menu>
 
@@ -334,9 +343,8 @@ export function NavBarMantine() {
                       <Menu.Divider />
                       <Menu.Item
                         leftSection={<IconFileText size={16} />}
-                        component={Link}
+                        component={SiteLink}
                         href="/user/reviews"
-                        prefetch={false}
                       >
                         My Reviews
                       </Menu.Item>
@@ -359,9 +367,10 @@ export function NavBarMantine() {
           <Burger
             opened={drawerOpened}
             onClick={toggleDrawer}
-            hiddenFrom="sm"
+            hiddenFrom="lg"
             color="white"
             size="sm"
+            aria-expanded={drawerOpened}
             aria-label={drawerOpened ? 'Close navigation menu' : 'Open navigation menu'}
           />
         </Group>
@@ -371,9 +380,16 @@ export function NavBarMantine() {
       <Drawer
         opened={drawerOpened}
         onClose={closeDrawer}
-        size="100%"
+        size={localOnly ? 'min(24rem, 100%)' : '100%'}
         padding="lg"
-        title={
+        closeButtonProps={{ 'aria-label': 'Close menu' }}
+        classNames={localOnly ? {
+          content: tools.drawer,
+          header: tools.drawerHeader,
+          title: tools.drawerTitle,
+          close: tools.close,
+        } : undefined}
+        title={localOnly ? 'Navigation' :
           <Group gap="xs">
             <ThemeIcon
               size={32}
@@ -388,9 +404,9 @@ export function NavBarMantine() {
             </Text>
           </Group>
         }
-        hiddenFrom="sm"
+        hiddenFrom="lg"
         zIndex={1000}
-        styles={{
+        styles={localOnly ? undefined : {
           header: {
             borderBottom: `1px solid var(--mantine-color-gray-2)`,
           },
@@ -401,13 +417,14 @@ export function NavBarMantine() {
           <Button
             variant="subtle"
             color="gray"
-            leftSection={<IconSearch size={18} />}
+            className={localOnly ? tools.drawerLink : undefined}
+            leftSection={<IconSearch size={18} aria-hidden />}
             onClick={() => { spotlight.open(); closeDrawer(); }}
             fullWidth
             size="md"
             justify="flex-start"
           >
-            Search courses...
+            {localOnly ? 'Search courses' : 'Search courses...'}
           </Button>
 
           <Divider />
@@ -416,15 +433,16 @@ export function NavBarMantine() {
           {navLinks.map((link) => (
             <Button
               key={link.href}
-              component={Link}
+              component={SiteLink}
               href={link.href}
-              prefetch={false}
+              aria-current={pathname === link.href ? 'page' : undefined}
               variant="subtle"
               color="gray"
               fullWidth
               justify="flex-start"
               size="md"
-              leftSection={<link.icon size={18} />}
+              className={localOnly ? tools.drawerLink : undefined}
+              leftSection={<link.icon size={18} aria-hidden />}
               onClick={closeDrawer}
             >
               {link.label}
@@ -435,42 +453,31 @@ export function NavBarMantine() {
 
           {/* Actions */}
           <Stack gap="xs">
-            <Text size="sm" fw={500} c="dimmed">Theme</Text>
-            <Group gap="xs">
-              <ActionIcon
-                variant={colorScheme === 'auto' && mounted ? 'filled' : 'light'}
-                color={colorScheme === 'auto' && mounted ? 'blue' : 'gray'}
-                onClick={() => setColorScheme('auto')}
-                size="lg"
-                title="System theme"
-              >
-                <IconDeviceDesktop size={18} />
-              </ActionIcon>
-              <ActionIcon
-                variant={colorScheme === 'light' && mounted ? 'filled' : 'light'}
-                color={colorScheme === 'light' && mounted ? 'blue' : 'gray'}
-                onClick={() => setColorScheme('light')}
-                size="lg"
-                title="Light theme"
-              >
-                <IconSun size={18} />
-              </ActionIcon>
-              <ActionIcon
-                variant={colorScheme === 'dark' && mounted ? 'filled' : 'light'}
-                color={colorScheme === 'dark' && mounted ? 'blue' : 'gray'}
-                onClick={() => setColorScheme('dark')}
-                size="lg"
-                title="Dark theme"
-              >
-                <IconMoon size={18} />
-              </ActionIcon>
+            <Text size="sm" fw={600} c={localOnly ? 'var(--st-ink)' : 'dimmed'}>Theme</Text>
+            <Group gap="xs" role="group" aria-label="Theme">
+              {themeChoices.map(({ value, label, icon: Icon }) => {
+                const selected = currentTheme?.value === value;
+                return (
+                  <ActionIcon
+                    key={value}
+                    variant={selected ? 'filled' : 'light'}
+                    color={selected ? 'blue' : 'gray'}
+                    onClick={() => setColorScheme(value)}
+                    size="lg"
+                    title={`${label} theme`}
+                    aria-label={`${label} theme`}
+                    aria-pressed={selected}
+                  >
+                    <Icon size={18} aria-hidden />
+                  </ActionIcon>
+                );
+              })}
             </Group>
           </Stack>
 
           <Divider />
 
-          {/* GitHub */}
-          <Stack gap="xs">
+          {!localOnly && <Stack gap="xs">
             <Text size="sm" fw={500} c="dimmed">GitHub</Text>
             <Button
               variant="subtle"
@@ -542,9 +549,8 @@ export function NavBarMantine() {
             >
               Flag Inappropriate Review
             </Button>
-          </Stack>
-
-          <Divider />
+            <Divider />
+          </Stack>}
 
           {/* Auth */}
           {!loading && !user && (
@@ -582,9 +588,8 @@ export function NavBarMantine() {
                 </div>
               </Group>
               <Button
-                component={Link}
+                component={SiteLink}
                 href="/user/reviews"
-                prefetch={false}
                 variant="light"
                 leftSection={<IconFileText size={18} />}
                 fullWidth

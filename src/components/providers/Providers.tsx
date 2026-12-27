@@ -8,6 +8,7 @@ import { MenuContextProvider } from '@/context/MenuContext';
 import { NavBarMantine } from '@/components/NavBarMantine';
 import Footer from '@/components/Footer';
 import AutoBreadcrumbs from '@/components/AutoBreadcrumbs';
+import { useStudentResourcePage } from '@/components/studentResourceLinks';
 import MantineThemeProvider from './MantineProvider';
 import { useMenu } from '@/context/MenuContext';
 
@@ -34,6 +35,7 @@ function LoginDrawerWrapper() {
 }
 
 export default function Providers({ children }: { children: React.ReactNode }) {
+  const studentResource = useStudentResourcePage();
   return (
     <MantineThemeProvider>
       <AlertContextProvider>
@@ -46,7 +48,10 @@ export default function Providers({ children }: { children: React.ReactNode }) {
             </Suspense>
             <LoginDrawerWrapper />
           </MenuContextProvider>
-          <main style={{ minHeight: 'calc(100vh - 200px)' }}>
+          <main
+            data-student-resource={studentResource || undefined}
+            style={{ minHeight: 'calc(100vh - 200px)' }}
+          >
             {children}
           </main>
           <Footer />

@@ -2,6 +2,40 @@
 
 const DEFAULT_SITE_URL = 'https://www.omshub.org';
 
+const PUBLIC_PAGES = [
+  { loc: '/', changefreq: 'daily', priority: 1.0 },
+  { loc: '/course', changefreq: 'daily', priority: 0.9 },
+  { loc: '/schedule', changefreq: 'daily', priority: 0.8 },
+  { loc: '/recents', changefreq: 'daily', priority: 0.7 },
+  { loc: '/planner', changefreq: 'weekly', priority: 0.8 },
+  { loc: '/documents', changefreq: 'weekly', priority: 0.8 },
+  { loc: '/costs', changefreq: 'weekly', priority: 0.8 },
+  { loc: '/about', changefreq: 'monthly', priority: 0.5 },
+  { loc: '/privacy', changefreq: 'yearly', priority: 0.3 },
+];
+
+// Paths that are redirects, private surfaces, crawler-only data, or assets.
+const EXCLUDED_PATHS = [
+  '/api/*',
+  '/user/*',
+  '/auth/*',
+  '/availability',
+  '/login*',
+  '/signin*',
+  '/mock*',
+  '/mocks/*',
+  '/images/*',
+  '/opengraph-image*',
+  '/favicon*',
+  '/*.jpg',
+  '/*.jpeg',
+  '/*.png',
+  '/*.webp',
+  '/*.svg',
+  '/*.ico',
+  '/*.webmanifest',
+];
+
 module.exports = {
   siteUrl: process.env.SITE_URL || DEFAULT_SITE_URL,
   generateRobotsTxt: true,
@@ -9,22 +43,23 @@ module.exports = {
   changefreq: 'daily',
   priority: 0.7,
   sitemapSize: 5000,
-  exclude: ['/api/*', '/user/*', '/availability'],
+  exclude: EXCLUDED_PATHS,
   robotsTxtOptions: {
     policies: [
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/', '/api/og/', '/user/'],
+        disallow: ['/api/', '/api/og/', '/user/', '/auth/'],
       },
       {
         userAgent: 'Googlebot',
         allow: '/',
-        disallow: ['/api/', '/api/og/', '/user/'],
+        disallow: ['/api/', '/api/og/', '/user/', '/auth/'],
       },
     ],
   },
   transform: async (config, path) => {
+    if (/^\/planner[/?#]/.test(path)) return null;
     // Higher priority for individual course pages
     if (path.startsWith('/course/') && path !== '/course') {
       return {
@@ -40,7 +75,6 @@ module.exports = {
         loc: path,
         changefreq: 'daily',
         priority: 0.9,
-        lastmod: new Date().toISOString(),
       };
     }
 
@@ -50,7 +84,6 @@ module.exports = {
         loc: path,
         changefreq: 'daily',
         priority: 1.0,
-        lastmod: new Date().toISOString(),
       };
     }
 
@@ -59,17 +92,10 @@ module.exports = {
       loc: path,
       changefreq: config.changefreq,
       priority: config.priority,
-      lastmod: new Date().toISOString(),
     };
   },
   additionalPaths: async (_config) => {
-    const paths = [
-      {
-        loc: '/schedule',
-        changefreq: 'daily',
-        priority: 0.8,
-      },
-    ];
+    const paths = PUBLIC_PAGES.map((page) => ({ ...page }));
     if (process.env.VERCEL_ENV !== 'production') return paths;
     const { readCourseFile } = require('./src/lib/courseDataFile.ts');
     const { courseCatalog } = require('./src/lib/courseDataFields.ts');
@@ -77,11 +103,13 @@ module.exports = {
     if (result?.status !== 200) throw new Error('Course sitemap unavailable');
     return [
       ...paths,
-      ...Object.keys(result.data).map((courseId) => ({
-        loc: `/course/${courseId}`,
-        changefreq: 'weekly',
-        priority: 0.9,
-      })),
+      ...Object.keys(result.data)
+        .filter((courseId) => !result.data[courseId].isDeprecated)
+        .map((courseId) => ({
+          loc: `/course/${courseId}`,
+          changefreq: 'weekly',
+          priority: 0.9,
+        })),
     ];
   },
 };

@@ -7,6 +7,7 @@ import {
   SUPABASE_RESTRICTED_EVENT,
 } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { isPlannerPath } from '@/lib/plannerPath';
 import { notifySuccess, notifyError } from '@/utils/notifications';
 import type { User, Session } from '@supabase/supabase-js';
 import type { TContextProviderProps } from '@/context/types';
@@ -153,7 +154,9 @@ export const AuthProvider = ({ children }: TContextProviderProps) => {
 
         // Smart redirect
         const returnTo = getAndClearReturnUrl();
-        if (returnTo !== '/') {
+        if (isPlannerPath(returnTo)) {
+          if (!isPlannerPath(window.location.pathname)) window.location.assign('/planner');
+        } else if (returnTo !== '/') {
           routerRef.current.push(returnTo);
         }
       }

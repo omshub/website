@@ -29,7 +29,7 @@ describe('course sitemap', () => {
     );
   });
 
-  it('skips catalog I/O in untrusted builds while listing the public schedule', async () => {
+  it('skips catalog I/O in untrusted builds while listing public resources', async () => {
     jest.replaceProperty(process, 'env', {
       ...process.env,
       VERCEL_ENV: 'preview',
@@ -37,11 +37,46 @@ describe('course sitemap', () => {
     global.fetch = jest.fn();
     const paths = await config.additionalPaths();
     expect(paths).toEqual([
+      { loc: '/', changefreq: 'daily', priority: 1.0 },
+      { loc: '/course', changefreq: 'daily', priority: 0.9 },
       { loc: '/schedule', changefreq: 'daily', priority: 0.8 },
+      { loc: '/recents', changefreq: 'daily', priority: 0.7 },
+      { loc: '/planner', changefreq: 'weekly', priority: 0.8 },
+      { loc: '/documents', changefreq: 'weekly', priority: 0.8 },
+      { loc: '/costs', changefreq: 'weekly', priority: 0.8 },
+      { loc: '/about', changefreq: 'monthly', priority: 0.5 },
+      { loc: '/privacy', changefreq: 'yearly', priority: 0.3 },
     ]);
     expect(paths.filter((entry) => entry.loc === '/schedule')).toHaveLength(1);
-    expect(paths.some((entry) => entry.loc.startsWith('/availability'))).toBe(false);
+    expect(paths.some((entry) => entry.loc.startsWith('/availability'))).toBe(
+      false,
+    );
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not invent sitemap lastmod timestamps', async () => {
+    expect(await config.transform(config, '/')).toEqual(
+      expect.objectContaining({
+        loc: '/',
+        changefreq: 'daily',
+        priority: 1.0,
+      }),
+    );
+    expect((await config.transform(config, '/')).lastmod).toBeUndefined();
+    expect((await config.transform(config, '/course')).lastmod).toBeUndefined();
+    expect((await config.transform(config, '/about')).lastmod).toBeUndefined();
+  });
+
+  it('publishes the Planner landing page without plan-specific URLs', async () => {
+    const page = await config.transform(config, '/planner');
+    expect(page.loc).toBe('/planner');
+    for (const path of [
+      '/planner?course=CS-6515',
+      '/planner#plan',
+      '/planner/plan',
+    ]) {
+      await expect(config.transform(config, path)).resolves.toBeNull();
+    }
   });
 
   it('keeps production course URLs and refuses to publish an incomplete sitemap', async () => {
@@ -72,7 +107,15 @@ describe('course sitemap', () => {
       'Course sitemap unavailable',
     );
     expect(await config.additionalPaths()).toEqual([
+      { loc: '/', changefreq: 'daily', priority: 1.0 },
+      { loc: '/course', changefreq: 'daily', priority: 0.9 },
       { loc: '/schedule', changefreq: 'daily', priority: 0.8 },
+      { loc: '/recents', changefreq: 'daily', priority: 0.7 },
+      { loc: '/planner', changefreq: 'weekly', priority: 0.8 },
+      { loc: '/documents', changefreq: 'weekly', priority: 0.8 },
+      { loc: '/costs', changefreq: 'weekly', priority: 0.8 },
+      { loc: '/about', changefreq: 'monthly', priority: 0.5 },
+      { loc: '/privacy', changefreq: 'yearly', priority: 0.3 },
       { loc: '/course/CS-6200', changefreq: 'weekly', priority: 0.9 },
     ]);
   });
@@ -81,7 +124,14 @@ describe('course sitemap', () => {
 describe('next-sitemap robots config', () => {
   it('blocks crawler-heavy dynamic surfaces without blocking normal pages', () => {
     expect(config.exclude).toEqual(
-      expect.arrayContaining(['/api/*', '/user/*', '/availability']),
+      expect.arrayContaining([
+        '/api/*',
+        '/user/*',
+        '/availability',
+        '/opengraph-image*',
+        '/auth/*',
+        '/*.jpg',
+      ]),
     );
     expect(config.robotsTxtOptions.policies).toEqual(
       expect.arrayContaining([
@@ -98,5 +148,7 @@ describe('next-sitemap robots config', () => {
       ]),
     );
     expect(config.exclude).toContain('/availability');
+    expect(config.exclude).toContain('/opengraph-image*');
+    expect(config.exclude).toContain('/auth/*');
   });
 });
