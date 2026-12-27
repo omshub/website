@@ -1,6 +1,7 @@
 import { Container, Title, Text, Stack, Box, Badge } from '@mantine/core';
 import { getCoursesDataStatic, getCourseStats } from '@/lib/staticData';
 import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
+import { getCourseTableRows } from '../_components/courseTableRows';
 import LazyCoursesTable from '../_components/LazyCoursesTable';
 import { GT_COLORS } from '@/lib/theme';
 
@@ -48,7 +49,7 @@ export default async function CoursesPage() {
         </Container>
       </Box>
 
-      <LazyCoursesTable allCourseData={coursesData} />
+      <LazyCoursesTable rows={getCourseTableRows(coursesData)} />
     </Box>
   );
 }

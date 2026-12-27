@@ -2,7 +2,6 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { Course, TCourseId } from '@/lib/types';
 import {
   Button,
   Container,
@@ -29,9 +28,8 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { useLocalStorage } from '@mantine/hooks';
-import { courseFields } from '@/lib/constants';
-import { mapPayloadToArray } from '@/utilities';
 import { GT_COLORS } from '@/lib/theme';
+import type { CoursesTableProps } from './courseTableRows';
 import {
   getSharedTableHeaderCellStyle,
   getSharedTablePaperProps,
@@ -39,10 +37,6 @@ import {
   sharedTableHeaderBackground,
   sharedTableHeaderBorderColor,
 } from './tableStyles';
-
-interface CoursesTableProps {
-  allCourseData: Record<TCourseId, Course>;
-}
 
 function getHomeTablePaperProps() {
   return getSharedTablePaperProps();
@@ -87,7 +81,7 @@ const DEFAULT_TABLE_SETTINGS: {
   reverseSortDirection: false,
 };
 
-export default function CoursesTable({ allCourseData }: CoursesTableProps) {
+export default function CoursesTable({ rows }: CoursesTableProps) {
   const [tableSettings, setTableSettings, clearSavedTableSettings] =
     useLocalStorage({
       key: COURSES_TABLE_SETTINGS_STORAGE_KEY,
@@ -95,14 +89,8 @@ export default function CoursesTable({ allCourseData }: CoursesTableProps) {
     });
   const { sortBy, reverseSortDirection } = tableSettings;
 
-  const coursesArray: Course[] = mapPayloadToArray(
-    allCourseData,
-    courseFields.NAME
-  );
-
-  // Sort courses
   const sortedCourses = useMemo(() => {
-    const sorted = [...coursesArray].sort((a, b) => {
+    return [...rows].sort((a, b) => {
       let comparison = 0;
       switch (sortBy) {
         case 'name':
@@ -126,8 +114,7 @@ export default function CoursesTable({ allCourseData }: CoursesTableProps) {
       }
       return reverseSortDirection ? -comparison : comparison;
     });
-    return sorted;
-  }, [coursesArray, sortBy, reverseSortDirection]);
+  }, [rows, sortBy, reverseSortDirection]);
 
   const setSorting = (field: SortField) => {
     const reversed = field === sortBy ? !reverseSortDirection : false;
