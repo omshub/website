@@ -12,6 +12,8 @@ import { NavBarMantine } from '../NavBarMantine';
 import AutoBreadcrumbs from '../AutoBreadcrumbs';
 import Footer from '../Footer';
 import NotFound from '../../../app/not-found';
+import CostEstimator from '../../../app/costs/CostEstimator';
+import { syntheticSchedule } from '../../../app/costs/_tests/syntheticSchedule';
 
 jest.mock('next/navigation', () => ({
   usePathname: jest.fn(),
@@ -99,14 +101,25 @@ it.each([
   },
 );
 
-it('leaves a Planner click to native document navigation', () => {
-  usePathname.mockReturnValue('/schedule');
+it.each([
+  ['/schedule', 'Planner', '/planner'],
+  ['/costs', 'Plan a course load', '/planner'],
+  ['/planner', 'Costs', '/costs'],
+  ['/planner', 'Documents', '/documents'],
+])('uses native navigation from %s via %s', (from, name, href) => {
+  usePathname.mockReturnValue(from);
   render(
     <MantineProvider>
-      <NavBarMantine />
+      {from === '/costs' ? (
+        <CostEstimator terms={syntheticSchedule.terms} initialTerm='203202' />
+      ) : (
+        <NavBarMantine />
+      )}
     </MantineProvider>,
   );
-  const link = screen.getByRole('link', { name: 'Planner' });
+  const link = screen.getByRole('link', { name });
+  expect(link).toHaveAttribute('href', href);
+  expect(link.relList.contains('noreferrer')).toBe(true);
   let intercepted;
   document.addEventListener(
     'click',

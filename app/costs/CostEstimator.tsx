@@ -142,7 +142,9 @@ export default function CostEstimator({
             </p>
           )}
           <div className={styles.links}>
-            <Link href='/planner'>Plan a course load</Link>
+            <a href='/planner' rel='noreferrer'>
+              Plan a course load
+            </a>
             {!archiveOnly && (
               <Link href={studentPath('/documents', { term: selected, lang })}>
                 Student documents
