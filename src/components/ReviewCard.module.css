@@ -1,0 +1,63 @@
+.heading,
+.body {
+  /* Match the 64px site navigation and its bottom border. */
+  --review-header-offset: calc(4rem * var(--mantine-scale, 1) + 1px);
+}
+
+.heading {
+  background-color: var(--mantine-color-body);
+  padding-block: var(--mantine-spacing-xs);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+@media screen and (min-width: 48em) and (min-height: 36em) {
+  .heading {
+    position: sticky;
+    top: var(--review-header-offset);
+    z-index: 1;
+  }
+}
+
+.heading :is(a, button),
+.body :is(a, button, input, [tabindex], [id]) {
+  scroll-margin-block: calc(var(--review-header-offset) + 6rem) 5rem;
+}
+
+.body {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
+.body pre {
+  white-space: pre-wrap;
+}
+
+.body img {
+  max-width: 100%;
+  height: auto;
+}
+
+.body a {
+  color: #0550ae;
+  text-decoration: underline;
+}
+
+.body a:visited {
+  color: #5e3894;
+}
+
+.body a:hover {
+  color: #0969da;
+}
+
+[data-mantine-color-scheme='dark'] .body a {
+  color: #58a6ff;
+}
+
+[data-mantine-color-scheme='dark'] .body a:visited {
+  color: #a371f7;
+}
+
+[data-mantine-color-scheme='dark'] .body a:hover {
+  color: #79c0ff;
+}

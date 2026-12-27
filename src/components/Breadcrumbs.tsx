@@ -1,8 +1,10 @@
 'use client';
 
-import Link from 'next/link';
+import SiteLink from './SiteLink';
+import { useStudentResourcePage } from './studentResourceLinks';
 import { Breadcrumbs as MantineBreadcrumbs, Anchor, Text, Container, Box } from '@mantine/core';
 import { IconChevronRight, IconHome } from '@tabler/icons-react';
+import tools from './StudentTools.module.css';
 
 export interface BreadcrumbItem {
   label: string;
@@ -15,20 +17,32 @@ interface BreadcrumbsProps {
 }
 
 export default function Breadcrumbs({ items, showHome = true }: BreadcrumbsProps) {
+  const studentResource = useStudentResourcePage();
   const allItems: BreadcrumbItem[] = showHome
     ? [{ label: 'Home', href: '/' }, ...items]
     : items;
 
   return (
     <Box
-      py="sm"
-      style={{
-        borderBottom: '1px solid var(--mantine-color-default-border)',
-      }}
+      className={studentResource ? tools.trail : undefined}
+      py={studentResource ? 0 : 'sm'}
+      style={
+        studentResource
+          ? undefined
+          : { borderBottom: '1px solid var(--mantine-color-default-border)' }
+      }
     >
-      <Container size="xl">
+      <Container size="xl" className={studentResource ? tools.frame : undefined}>
         <MantineBreadcrumbs
-          separator={<IconChevronRight size={14} color="var(--mantine-color-gray-5)" />}
+          role="navigation"
+          aria-label="Breadcrumb"
+          separator={
+            <IconChevronRight
+              size={14}
+              color={studentResource ? 'var(--st-muted)' : 'var(--mantine-color-gray-5)'}
+              aria-hidden
+            />
+          }
         >
           {allItems.map((item, index) => {
             const isLast = index === allItems.length - 1;
@@ -36,7 +50,13 @@ export default function Breadcrumbs({ items, showHome = true }: BreadcrumbsProps
 
             if (isLast) {
               return (
-                <Text key={item.label} size="sm" c="grayMatter" fw={500}>
+                <Text
+                  key={item.label}
+                  size="sm"
+                  aria-current="page"
+                  c={studentResource ? 'var(--st-ink)' : 'grayMatter'}
+                  fw={studentResource ? 600 : 500}
+                >
                   {item.label}
                 </Text>
               );
@@ -45,14 +65,13 @@ export default function Breadcrumbs({ items, showHome = true }: BreadcrumbsProps
             return (
               <Anchor
                 key={item.label}
-                component={Link}
+                component={SiteLink}
                 href={item.href || '/'}
-                prefetch={false}
                 size="sm"
-                c="boldBlue"
+                c={studentResource ? 'var(--st-link)' : 'boldBlue'}
                 style={{ display: 'flex', alignItems: 'center', gap: 4 }}
               >
-                {isHome && <IconHome size={14} />}
+                {isHome && <IconHome size={14} aria-hidden />}
                 {item.label}
               </Anchor>
             );

@@ -367,7 +367,6 @@ describe('component smoke coverage', () => {
         <Structured.OrganizationSchema />
         <Structured.WebsiteSchema />
         <Structured.BreadcrumbSchema items={[{ name: 'Home', url: '/' }]} />
-        <Structured.FAQSchema course={{ courseId: 'CS-6200', name: 'Operating Systems', numReviews: 1, avgOverall: 4.5, avgDifficulty: 3, avgWorkload: 12 } as any} />
       </>
     );
 

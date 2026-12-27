@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import SiteLink from '@/components/SiteLink';
 import {
   Container,
   Title,
@@ -14,6 +14,7 @@ import {
 import { IconHome, IconSearch, IconArrowLeft } from '@tabler/icons-react';
 import { spotlight } from '@mantine/spotlight';
 import { useRouter } from 'next/navigation';
+import { studentResourceLinks } from '@/components/studentResourceLinks';
 
 export default function NotFound() {
   const router = useRouter();
@@ -101,9 +102,8 @@ export default function NotFound() {
                 variant="gradient"
                 gradient={{ from: 'yellow', to: 'orange', deg: 90 }}
                 leftSection={<IconHome size={16} />}
-                component={Link}
+                component={SiteLink}
                 href="/"
-                prefetch={false}
               >
                 Back to Home
               </Button>
@@ -119,12 +119,23 @@ export default function NotFound() {
                   variant="subtle"
                   color="gray"
                   size="xs"
-                  component={Link}
+                  component={SiteLink}
                   href="/schedule"
-                  prefetch={false}
                 >
                   Course Schedule
                 </Button>
+                {studentResourceLinks.map(({ label, href }) => (
+                  <Button
+                    key={href}
+                    variant="subtle"
+                    color="gray"
+                    size="xs"
+                    component={SiteLink}
+                    href={href}
+                  >
+                    {label}
+                  </Button>
+                ))}
                 <Button
                   variant="subtle"
                   color="gray"
