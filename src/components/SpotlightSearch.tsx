@@ -25,23 +25,27 @@ interface SimpleCourse {
   avgOverall?: number | null;
 }
 
+type SpotlightCourses = Partial<Record<TCourseId, SimpleCourse>>;
+
 interface SpotlightSearchProps {
-  courses?: Record<TCourseId, SimpleCourse>;
+  courses?: SpotlightCourses;
 }
 
 export const mapInitialCourses = (
-  initialCourses?: Record<TCourseId, SimpleCourse>
+  initialCourses?: SpotlightCourses
 ): SimpleCourse[] =>
   initialCourses
-    ? Object.values(initialCourses).map((c) => ({
-        courseId: c.courseId,
-        name: c.name,
-        aliases: c.aliases || [],
-        numReviews: c.numReviews,
-        avgDifficulty: c.avgDifficulty,
-        avgWorkload: c.avgWorkload,
-        avgOverall: c.avgOverall,
-      }))
+    ? Object.values(initialCourses)
+        .filter((course): course is SimpleCourse => course !== undefined)
+        .map((c) => ({
+          courseId: c.courseId,
+          name: c.name,
+          aliases: c.aliases || [],
+          numReviews: c.numReviews,
+          avgDifficulty: c.avgDifficulty,
+          avgWorkload: c.avgWorkload,
+          avgOverall: c.avgOverall,
+        }))
     : [];
 
 export const fetchSimpleCourses = async (): Promise<SimpleCourse[]> => {

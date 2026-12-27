@@ -171,6 +171,61 @@ describe('courseData loader', () => {
         terms: [{ term: '202702', termName: 'Spring 2027', lastUpdated: 'not a date' }],
       }),
     ).toThrow();
+
+    const unsupportedTermErrors = ['210002', '209908'].map((term) => {
+      try {
+        parsePublishedTermsIndex({
+          schemaVersion: 1,
+          terms: [
+            { term, termName: 'Spring 2100', lastUpdated: '2026-12-27T06:17:12.323Z' },
+          ],
+        });
+        return null;
+      } catch (error) {
+        return error instanceof Error ? error.message : null;
+      }
+    });
+    expect(unsupportedTermErrors).toEqual([
+      'Invalid published term code',
+      'Invalid published term code',
+    ]);
+    expect(
+      parsePublishedTermsIndex({
+        schemaVersion: 1,
+        terms: [{ term: '201402', termName: 'Spring 2014', lastUpdated: '2026-01-11T11:27:34.806Z' }],
+      }).terms[0]?.term,
+    ).toBe('201402');
+  });
+
+  it('ignores malformed or unsupported saved indexes when refresh fails', async () => {
+    const rejectionMessage = async (request: Promise<unknown>) => {
+      try {
+        await request;
+        return null;
+      } catch (error) {
+        return error instanceof Error ? error.message : null;
+      }
+    };
+
+    sessionStorage.setItem(PUBLISHED_INDEX_STORAGE_KEY, '{not-json');
+    fetchMock.mockResolvedValueOnce(response(503));
+    expect(await rejectionMessage(getPublishedTermsIndex())).toBe(
+      'Failed to fetch published term list: 503',
+    );
+    expect(sessionStorage.getItem(PUBLISHED_INDEX_STORAGE_KEY)).toBe(null);
+
+    sessionStorage.setItem(
+      PUBLISHED_INDEX_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        terms: [{ term: '210002', termName: 'Spring 2100', lastUpdated: '2026-12-27T06:17:12.323Z' }],
+      }),
+    );
+    fetchMock.mockResolvedValueOnce(response(503));
+    expect(await rejectionMessage(getPublishedTermsIndex())).toBe(
+      'Failed to fetch published term list: 503',
+    );
+    expect(sessionStorage.getItem(PUBLISHED_INDEX_STORAGE_KEY)).toBe(null);
   });
 
   it('uses a stored last known good index when refresh fails', async () => {

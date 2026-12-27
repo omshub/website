@@ -3,11 +3,14 @@ import type {
   TPayloadCoursesDataDynamic,
   TPayloadCoursesDataStatic,
 } from '@/lib/types';
+import {
+  getFutureCandidates,
+  getPastSemesters,
+} from '../../app/schedule/_lib/semesters';
 import { courseDataUrl } from './courseDataUrl';
 
 const STATIC_CACHE_TTL_MS = 5 * 60 * 1000;
 export const PUBLISHED_INDEX_STORAGE_KEY = 'omshub:published-terms-index:v1';
-const TERM_CODE_PATTERN = /^\d{4}(02|05|08)$/;
 
 export interface PublishedTerm {
   term: string;
@@ -183,11 +186,24 @@ export function parsePublishedTermsIndex(value: unknown): PublishedTermsIndex {
 
   const seen = new Set<string>();
   const terms: PublishedTerm[] = [];
+  const now = new Date();
+  const addressableTerms = new Set([
+    ...getFutureCandidates(3, now),
+    ...getPastSemesters(now).map(({ value }) => value),
+  ]);
 
   for (const rawTerm of value.terms) {
     if (!isRecord(rawTerm)) throw new Error('Invalid published term entry');
     const { term, termName, lastUpdated } = rawTerm;
-    if (typeof term !== 'string' || !TERM_CODE_PATTERN.test(term)) {
+    if (typeof term !== 'string') {
+      throw new Error('Invalid published term code');
+    }
+    try {
+      courseDataUrl(`data/${term}.json`);
+    } catch {
+      throw new Error('Invalid published term code');
+    }
+    if (!addressableTerms.has(term)) {
       throw new Error('Invalid published term code');
     }
     if (seen.has(term)) throw new Error('Duplicate published term');
@@ -206,12 +222,22 @@ export function parsePublishedTermsIndex(value: unknown): PublishedTermsIndex {
 }
 
 function readStoredPublishedIndex(): PublishedTermsIndex | null {
+  if (typeof sessionStorage === 'undefined') return null;
+  let raw: string | null;
   try {
-    if (typeof sessionStorage === 'undefined') return null;
-    const raw = sessionStorage.getItem(PUBLISHED_INDEX_STORAGE_KEY);
-    if (!raw) return null;
+    raw = sessionStorage.getItem(PUBLISHED_INDEX_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  try {
     return parsePublishedTermsIndex(JSON.parse(raw));
   } catch {
+    try {
+      sessionStorage.removeItem(PUBLISHED_INDEX_STORAGE_KEY);
+    } catch {
+      // Ignore unavailable storage in tests.
+    }
     return null;
   }
 }

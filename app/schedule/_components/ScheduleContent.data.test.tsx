@@ -312,10 +312,14 @@ describe('ScheduleContent public data loading', () => {
 
     await screen.findByText('25469');
     expect(screen.getByText('Published term list is stale')).toBeTruthy();
+    const formattedFutureTimestamp = formatPublishedTimestamp(timestamps.future);
+    if (!formattedFutureTimestamp) {
+      throw new Error('Expected the published term timestamp to be formatted');
+    }
     expect(
       screen.getAllByText(
         new RegExp(
-          formatPublishedTimestamp(timestamps.future).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+          formattedFutureTimestamp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
         ),
       ).length,
     ).toBeGreaterThan(0);
@@ -334,6 +338,42 @@ describe('ScheduleContent public data loading', () => {
     expect(screen.getByText('Published term list is stale')).toBeTruthy();
     expect(screen.getByText(/Showing saved terms/)).toBeTruthy();
     expect(counts.get(paths.term(futureTerm))).toBe(1);
+  });
+
+  it('ignores malformed or unsupported saved term indexes and falls back to the current registration term', async () => {
+    sessionStorage.setItem(
+      PUBLISHED_INDEX_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        terms: [
+          { term: '210002', termName: 'Spring 2100', lastUpdated: timestamps.future },
+          { term: '209908', termName: 'Fall 2099', lastUpdated: timestamps.future },
+        ],
+      }),
+    );
+    const first = createFetch({ [paths.index]: () => response(503) });
+    const mounted = mountSchedule(first.fetchMock);
+
+    await screen.findByText('25469');
+    screen.getByText('Published term list unavailable');
+    screen.getByText(
+      new RegExp(`Using the current registration term ${getTermLabel(futureTerm)}`),
+    );
+    expect(first.counts.get(paths.term('210002'))).toBe(undefined);
+    expect(first.counts.get(paths.term('209908'))).toBe(undefined);
+    expect(first.counts.get(paths.term(futureTerm))).toBe(1);
+    expect(sessionStorage.getItem(PUBLISHED_INDEX_STORAGE_KEY)).toBe(null);
+    mounted.unmount();
+
+    resetCourseDataForTests();
+    sessionStorage.setItem(PUBLISHED_INDEX_STORAGE_KEY, '{not-json');
+    const second = createFetch({ [paths.index]: () => response(503) });
+    mountSchedule(second.fetchMock);
+
+    await screen.findByText('25469');
+    screen.getByText('Published term list unavailable');
+    expect(second.counts.get(paths.term(futureTerm))).toBe(1);
+    expect(sessionStorage.getItem(PUBLISHED_INDEX_STORAGE_KEY)).toBe(null);
   });
 
   it.each([

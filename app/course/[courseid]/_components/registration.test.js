@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import {
+  PUBLISHED_INDEX_STORAGE_KEY,
   formatPublishedTimestamp,
   resetCourseDataForTests,
 } from '@/lib/courseData';
@@ -142,6 +143,37 @@ describe('registration data', () => {
     expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(
       '/api/course-data/data/202702.json',
     );
+  });
+
+  it('ignores an unsupported saved index on a cold load and uses the calendar fallback term', async () => {
+    sessionStorage.setItem(
+      PUBLISHED_INDEX_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        terms: [{
+          term: '210002',
+          termName: 'Spring 2100',
+          lastUpdated: '2026-12-27T06:17:12.323Z',
+        }],
+      }),
+    );
+    fetchMock
+      .mockResolvedValueOnce(response(503))
+      .mockResolvedValueOnce(response(200, calendar))
+      .mockResolvedValueOnce(response(200));
+    const result = await discoverRegistration(
+      new AbortController().signal,
+      new Date(2026, 10, 3),
+    );
+
+    expect(result.snapshot.term).toBe('202702');
+    expect(result.terms).toEqual([{ value: '202702', label: 'Spring 2027' }]);
+    expect(result.notice?.kind).toBe('fallback');
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      '/api/course-data/data/published-terms.json',
+      '/api/course-data/static/registration-windows.json',
+      '/api/course-data/data/202702.json',
+    ]);
   });
 
   it('uses the calendar current registration term when the index is unavailable on a cold load', async () => {
