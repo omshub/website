@@ -95,11 +95,15 @@ do $$
 begin
   assert not has_table_privilege('anon', 'public.planner_plans', 'select,insert,update,delete,truncate');
   assert not has_any_column_privilege('anon', 'public.planner_plans', 'select,insert,update');
+  assert not has_table_privilege('service_role', 'public.planner_plans', 'select,insert,update,delete,truncate');
+  assert not has_any_column_privilege('service_role', 'public.planner_plans', 'select,insert,update');
   assert not has_table_privilege('authenticated', 'public.planner_plans', 'truncate,references,trigger');
   assert not has_column_privilege('authenticated', 'public.planner_plans', 'updated_at', 'insert,update');
   assert not has_column_privilege('authenticated', 'public.planner_plans', 'id', 'insert,update');
   assert not has_column_privilege('authenticated', 'public.planner_plans', 'revision', 'insert,update');
   assert not has_column_privilege('authenticated', 'public.planner_plans', 'owner_id', 'insert,update');
+  assert not has_function_privilege('anon', 'private.bump_plan_revision()', 'execute');
+  assert not has_function_privilege('service_role', 'private.bump_plan_revision()', 'execute');
   assert not has_function_privilege('authenticated', 'private.bump_plan_revision()', 'execute');
   assert exists (select from public.planner_plans where name = 'Second');
   delete from auth.users where id = '00000000-0000-4000-8000-000000000001';

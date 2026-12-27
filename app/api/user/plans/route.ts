@@ -26,6 +26,8 @@ function failure(status: number) {
 
 function databaseFailure(error: { code: string }, status: number) {
   if (status === 401 || status === 403) return failure(status);
+  if (status === 404 || error.code === 'PGRST204' || error.code === '42703')
+    return failure(503);
   return failure(error.code === '42501' ? 403 : 500);
 }
 
@@ -124,7 +126,10 @@ export async function POST(request: Request) {
         .match(match)
         .select(planColumns);
       if (error) return databaseFailure(error, status);
-      if (data.length) return saved(data[0]);
+      if (data.length) {
+        if (data[0].revision !== input.revision + 1) return failure(503);
+        return saved(data[0]);
+      }
     }
 
     // Only a record still visible to this account can be in conflict.

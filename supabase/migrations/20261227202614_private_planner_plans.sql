@@ -1,3 +1,5 @@
+create schema if not exists private;
+
 create table public.planner_plans (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,

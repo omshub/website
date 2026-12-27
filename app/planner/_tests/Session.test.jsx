@@ -76,6 +76,80 @@ async function openPrivate() {
   await screen.findByText('Saved to your account');
 }
 
+it('treats anonymous auth sessions as local even at the private list anchor', () => {
+  useAuth.mockReturnValue({ user: { id: 'visitor', is_anonymous: true } });
+  window.history.replaceState(null, '', '/planner#saved');
+  const view = render(page());
+  expect(
+    screen.queryByRole('button', { name: 'Save a private copy' }),
+  ).toBeNull();
+  change('Specialization', 'ml');
+  view.unmount();
+  render(page());
+  expect(screen.getByLabelText('Specialization')).toHaveValue('ml');
+  expect(window.fetch).not.toHaveBeenCalled();
+});
+
+it('preserves the browser draft and can read a link when private storage is unavailable', async () => {
+  window.fetch.mockResolvedValue(response(null, 503));
+  const view = render(page());
+  change('Specialization', 'ml');
+  click('My plans');
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Private plans are unavailable',
+  );
+  click('Save a private copy');
+  change('Plan name', record.name);
+  click('Create private plan');
+  await waitFor(() =>
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Private plans are unavailable',
+    ),
+  );
+  expect(screen.queryByText('Saved to your account')).toBeNull();
+  expect(localStorage.getItem(guestKey)).not.toContain(record.name);
+  view.unmount();
+
+  useAuth.mockReturnValue({ user: null });
+  window.history.replaceState(
+    null,
+    '',
+    '/planner#plan=v1.cs.ai.1.202702~CS-6515',
+  );
+  render(page());
+  expect(screen.getByText('CS 6515')).toBeVisible();
+  click('Open my planner');
+  expect(screen.getByLabelText('Specialization')).toHaveValue('ml');
+  expect(requests().map(({ action }) => action)).toEqual(['list', 'create']);
+});
+
+it('keeps failed private saves out of the guest notebook and retries the original revision', async () => {
+  render(page());
+  change('Specialization', 'ml');
+  const browser = localStorage.getItem(guestKey);
+  await openPrivate();
+  window.fetch
+    .mockResolvedValueOnce(response(null, 503))
+    .mockResolvedValueOnce(response(null, 409));
+  change('Specialization', 'hci');
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Keep this tab open',
+  );
+  click('Retry saving');
+  await screen.findByText(/changed elsewhere/);
+  expect(requests().slice(2)).toEqual(
+    Array(2).fill({
+      action: 'update',
+      id: record.id,
+      revision: record.revision,
+      plan: { ...plan, track: 'hci' },
+    }),
+  );
+  expect(screen.getByLabelText('Specialization')).toHaveValue('hci');
+  expect(localStorage.getItem(guestKey)).toBe(browser);
+  expect(sessionStorage.length).toBe(0);
+});
+
 it('keeps browser work local across sign-in until a named private copy is submitted', async () => {
   useAuth.mockReturnValue({ user: null });
   const view = render(page());

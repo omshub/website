@@ -1,6 +1,8 @@
 /** @jest-environment-options {"customExportConditions":["node","node-addons"]} */
 
 import { afterEach, beforeEach, expect, it } from '@jest/globals';
+import { MantineProvider } from '@mantine/core';
+import Planner from '../../../app/planner/Planner';
 import { render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { usePathname } from 'next/navigation';
@@ -48,6 +50,32 @@ it('serves the planner directly without replay or analytics imports', () => {
   expect(screen.getByText('My courses')).toBeVisible();
   expect(container.querySelector('script')).toBeNull();
   expect(mockImports).not.toHaveBeenCalled();
+});
+
+it('renders a fragment only after hydration in an untracked planner document', () => {
+  const path = window.location.href;
+  window.history.replaceState(
+    null,
+    '',
+    '/planner#plan=v1.cs.ai.1.202702~CS-6515',
+  );
+  try {
+    const planner = page(
+      '/planner',
+      <MantineProvider>
+        <Planner schedule={null} />
+      </MantineProvider>,
+    );
+    expect(renderToStaticMarkup(planner)).not.toMatch(
+      /#plan=|CS[ -]6515|202702|Shared plan/,
+    );
+    const { container } = render(planner);
+    expect(screen.getByText('CS 6515')).toBeVisible();
+    expect(container.querySelector('script')).toBeNull();
+    expect(mockImports).not.toHaveBeenCalled();
+  } finally {
+    window.history.replaceState(null, '', path);
+  }
 });
 
 it('retains public trackers but never mounts a plan in a tracked document', async () => {

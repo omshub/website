@@ -11,7 +11,8 @@ import Worksheet, { type PlannerData } from './Worksheet';
 
 export default function Planner(data: PlannerData) {
   const auth = useAuth();
-  const owner = auth?.loading ? undefined : auth?.user?.id;
+  const owner =
+    auth?.loading || auth?.user?.is_anonymous ? undefined : auth?.user?.id;
   const guest = useGuestNotebook();
   const [generation, setGeneration] = useState(0);
   useEffect(() => {

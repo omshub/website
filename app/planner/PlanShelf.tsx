@@ -304,8 +304,8 @@ export default function PlanShelf({
         <div className={styles.notice} role='alert'>
           {active.state === 'failed' ? (
             <>
-              Changes are in memory only. Keep this tab open. Saving resumes
-              when you reconnect.{' '}
+              Changes are in memory only. Keep this tab open and retry when
+              private plans are available.{' '}
               <button type='button' onClick={profile.retry}>
                 Retry saving
               </button>

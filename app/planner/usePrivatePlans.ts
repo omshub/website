@@ -142,6 +142,8 @@ export function usePrivatePlans(owner: string | undefined): PrivatePlans {
           }
           setPlans(null);
           setError('The saved plan changed or was removed. Refresh your list.');
+        } else if (status === 503) {
+          setError('Private plans are unavailable. Try again later.');
         } else if (kind === 'create') {
           setError(
             'Could not confirm the new plan. Check My plans before trying again.',

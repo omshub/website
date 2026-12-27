@@ -187,6 +187,34 @@ it.each([null, {}, { sub: owner }, { sub: owner, is_anonymous: true }])(
   },
 );
 
+it.each([
+  ['PGRST205', 404],
+  ['42P01', 404],
+  ['PGRST204', 400],
+  ['42703', 400],
+] as const)(
+  'treats absent plan storage (%s) as unavailable, not a deleted plan',
+  async (code, status) => {
+    database.mockImplementation(async () =>
+      Response.json({ code, message: 'planner_plans' }, { status }),
+    );
+    await expect(listPlans(owner)).rejects.toMatchObject({ status: 503 });
+    await expect(createPlan(owner, 'New', plan)).rejects.toMatchObject({
+      status: 503,
+    });
+    await expect(updatePlan(owner, id, 1, plan)).rejects.toMatchObject({
+      status: 503,
+    });
+  },
+);
+
+it('does not confirm a write when the revision trigger is missing', async () => {
+  database.mockResolvedValueOnce(Response.json([row]));
+  await expect(updatePlan(owner, id, 1, plan)).rejects.toMatchObject({
+    status: 503,
+  });
+});
+
 it('reports a revoked database session even when the signed claims are still valid', async () => {
   database.mockResolvedValueOnce(
     Response.json({ message: 'Session expired' }, { status: 401 }),
