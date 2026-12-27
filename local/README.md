@@ -2,9 +2,10 @@
 
 Use this setup to check course pages, email sign-in, and review changes. Run
 commands from the repository root on the host, not in the app dev container.
-You need Node.js 24, pnpm 10.28.0, a local Docker engine with a Unix socket or
-named pipe, and Supabase CLI 2.95.4 on your `PATH`. Enable Git symlinks so the
-local project can read the existing [migrations](../supabase/migrations).
+[Install the app](../README.md#development) first. You also need a local Docker
+engine with a Unix socket or named pipe and Supabase CLI 2.95.4 on your `PATH`.
+Enable Git symlinks so the local project can read the existing
+[migrations](../supabase/migrations).
 
 Use a clean checkout and shell. The launcher refuses development environment
 files, deployment settings, database overrides, and explicit Docker host or
@@ -12,7 +13,6 @@ context overrides. It does not need a Supabase login, project link, or hosted
 credentials. Keep your existing settings in a separate checkout.
 
 ```sh
-pnpm install --frozen-lockfile
 pnpm dev:local
 ```
 
