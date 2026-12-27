@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
+import { getCoursesDataStatic } from '@/lib/staticData';
 
 export const runtime = 'edge';
 
@@ -22,10 +23,7 @@ export async function GET(
   const ratingLabel = `${avgOverall}/5`;
 
   try {
-    const response = await fetch(
-      'https://raw.githubusercontent.com/omshub/data/main/static/courses.json'
-    );
-    const courses = await response.json();
+    const courses: Record<string, { name: string }> = await getCoursesDataStatic();
     const course = courses[courseid];
     if (course) {
       courseName = course.name;

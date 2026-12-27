@@ -45,6 +45,7 @@ import {
 } from '@tabler/icons-react';
 import { TCourseId, TCourseStats } from '@/lib/types';
 import { CSS_STAT_COLORS, GT_COLORS } from '@/lib/theme';
+import { courseDataUrl } from '@/lib/courseDataUrl';
 import {
   getFutureCandidates,
   getInitialActiveSemester,
@@ -63,11 +64,8 @@ import {
   sharedTableHeaderHeight,
 } from '../../_components/tableStyles';
 
-// Data repository URL
-const DATA_REPO_BASE = 'https://raw.githubusercontent.com/omshub/data/main';
-
 async function hasAvailabilityData(termCode: string): Promise<boolean> {
-  const url = `${DATA_REPO_BASE}/data/${termCode}.json`;
+  const url = courseDataUrl(`data/${termCode}.json`);
 
   try {
     const headResponse = await fetch(url, {
@@ -106,7 +104,7 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&amp;/g, '&');
 }
 
-// Types for the data from omshub/data repo
+// Types for the public course data payloads
 interface RawCourseSection {
   crn: string;
   sectionNumber: string;
@@ -482,7 +480,7 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
 
     async function probeFutureSemesters() {
       const candidates = getFutureCandidates(3);
-      const registrationCalendarResponse = fetch(`${DATA_REPO_BASE}/static/registration-windows.json`, { cache: 'no-store' })
+      const registrationCalendarResponse = fetch(courseDataUrl('static/registration-windows.json'), { cache: 'no-store' })
         .catch(() => null);
       const [results, response] = await Promise.all([
         Promise.all(candidates.map(async (termCode) => ((await hasAvailabilityData(termCode)) ? termCode : null))),
@@ -543,10 +541,10 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
       try {
         // Fetch course metadata, availability, specializations, and programs in parallel
         const [metadataResponse, availabilityResponse, specializationsResponse, programsResponse] = await Promise.all([
-          fetch(`${DATA_REPO_BASE}/static/courses.json`),
-          fetch(`${DATA_REPO_BASE}/data/${activeSemester}.json`),
-          fetch(`${DATA_REPO_BASE}/static/specializations.json`),
-          fetch(`${DATA_REPO_BASE}/static/programs.json`),
+          fetch(courseDataUrl('static/courses.json')),
+          fetch(courseDataUrl(`data/${activeSemester}.json`)),
+          fetch(courseDataUrl('static/specializations.json')),
+          fetch(courseDataUrl('static/programs.json')),
         ]);
 
         if (cancelled) return;
@@ -1305,11 +1303,7 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
 
         {/* Data Source Attribution */}
         <Text size="xs" c="dimmed" ta="center" mt="xl">
-          Data sourced from{' '}
-          <Anchor href="https://github.com/omshub/data" target="_blank" size="xs" underline="always">
-            omshub/data
-          </Anchor>
-          {' '}repository, updated automatically from OSCAR.
+          Course availability data is maintained by OMSHub from Georgia Tech OSCAR.
         </Text>
       </Container>
     </>

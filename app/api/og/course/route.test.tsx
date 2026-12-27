@@ -1,17 +1,29 @@
+/** @jest-environment node */
+
 jest.mock('next/og', () => ({
   ImageResponse: jest.fn((element, options) => ({ element, options })),
 }));
 
-const PUBLIC_OG_CACHE_CONTROL = 'public, s-maxage=86400, stale-while-revalidate=604800';
+const PUBLIC_OG_CACHE_CONTROL =
+  'public, s-maxage=86400, stale-while-revalidate=604800';
 
 describe('course OG route', () => {
   beforeEach(() => {
     jest.resetModules();
-    global.fetch = jest.fn(async () => ({
-      json: async () => ({
-        'CS-6200': { name: 'Graduate Introduction to Operating Systems' },
+    global.fetch = jest.fn(async () =>
+      Response.json({
+        'CS-6200': {
+          courseId: 'CS-6200',
+          name: 'Graduate Introduction to Operating Systems',
+          departmentId: 'CS',
+          courseNumber: '6200',
+          url: null,
+          aliases: ['GIOS'],
+          isFoundational: true,
+          isDeprecated: false,
+        },
       }),
-    })) as any;
+    );
   });
 
   it('renders an image response with fetched course data', async () => {
@@ -22,8 +34,8 @@ describe('course OG route', () => {
       params: Promise.resolve({ courseid: 'CS-6200' }),
     });
 
-    expect(global.fetch).toHaveBeenCalledWith(
-      'https://raw.githubusercontent.com/omshub/data/main/static/courses.json'
+    expect(JSON.stringify(response)).toContain(
+      'Graduate Introduction to Operating Systems',
     );
     expect(response).toMatchObject({
       options: {
