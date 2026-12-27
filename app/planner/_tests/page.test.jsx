@@ -29,7 +29,9 @@ test.each([true, false])(
     expect(html).toMatch(/<h1[^>]*>Degree planner<\/h1>/);
     expect(html).toContain('6 specializations');
     expect(html.match(/3 tracks/g)).toHaveLength(2);
-    expect(html).toContain('Enable JavaScript');
+    expect(html.replace(/<noscript>.*?<\/noscript>/gs, '')).toContain(
+      'Enable JavaScript',
+    );
     for (const program of ['OMSCS', 'OMSA', 'OMSCyber'])
       expect(html).toContain(`<dt>${program} `);
     expect(html).toContain('30 credits');

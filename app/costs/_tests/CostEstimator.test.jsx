@@ -1,4 +1,5 @@
 import { MantineProvider } from '@mantine/core';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import CostEstimator from '../CostEstimator';
 import { estimateCost } from '../pricing';
@@ -6,6 +7,26 @@ import { defaultTerm } from '../term';
 import { syntheticSchedule } from './syntheticSchedule';
 
 const { terms } = syntheticSchedule;
+
+test('before hydration controls cannot diverge from the displayed amount', () => {
+  const root = document.createElement('div');
+  root.innerHTML = renderToStaticMarkup(
+    <MantineProvider>
+      <CostEstimator terms={terms} initialTerm='203202' />
+    </MantineProvider>,
+  );
+  const page = within(root);
+  expect(page.getByRole('spinbutton', { name: 'Credit hours' })).toHaveValue(3);
+  expect(page.getByRole('status')).toHaveTextContent('$310.14');
+  expect(page.getByRole('combobox', { name: 'Compare with' })).toBeDisabled();
+  for (const control of root.querySelectorAll('button, input, select')) {
+    expect(control).toBeDisabled();
+  }
+  expect(page.getByText(/Enable JavaScript/).closest('noscript')).toBeNull();
+  expect(root.querySelector('summary')).toHaveTextContent(
+    'Amounts and sources by term',
+  );
+});
 
 function calculator(history) {
   window.history.replaceState(null, '', '/costs?term=203202&lang=es');
@@ -54,6 +75,10 @@ test.each([
 
 test('adding a course includes the change of tier, not a second fee', () => {
   const receipt = calculator();
+  expect(
+    screen.getByRole('spinbutton', { name: 'Credit hours' }),
+  ).toBeEnabled();
+  expect(screen.queryByText(/Enable JavaScript/)).toBeNull();
   expect(receipt.getByText(/3-credit course/)).toHaveTextContent('$317.39');
   expect(screen.getByText(/At 4 credits/)).toHaveTextContent(
     'the fee rises by $17.36 from $10.11 to $27.47',

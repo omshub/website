@@ -18,7 +18,9 @@ type Props = { schedule: TuitionSchedule | null };
 export default function Planner({ schedule }: Props) {
   const [session, setSession] = useState<Session | null>(null);
   useEffect(() => setSession(openSession()), []);
-  if (!session) return null;
+  if (!session) {
+    return <p>Enable JavaScript to build and save a plan in this browser.</p>;
+  }
   const { book, status } = session;
   const plan = book.plans[book.active];
 

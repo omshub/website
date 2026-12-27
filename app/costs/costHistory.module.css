@@ -535,6 +535,12 @@
   }
 }
 
+fieldset:disabled .mode,
+fieldset:disabled .picker,
+fieldset:disabled .hint {
+  display: none;
+}
+
 @media print {
   .timeline,
   .figure,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { NativeSelect, TextInput } from '@mantine/core';
 import { IconCalendar } from '@tabler/icons-react';
@@ -18,6 +18,20 @@ import {
 } from './format';
 import { estimateCost, type Program, type Residency } from './pricing';
 import styles from './costs.module.css';
+
+function EstimateControls({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+
+  return (
+    <fieldset className={styles.estimator} disabled={!ready}>
+      {!ready && (
+        <p>Enable JavaScript to customize estimates and compare terms.</p>
+      )}
+      {children}
+    </fieldset>
+  );
+}
 
 export default function CostEstimator({
   terms,
@@ -60,17 +74,11 @@ export default function CostEstimator({
   }
 
   return (
-    <>
+    <EstimateControls>
       <section
         className={styles.calculator}
         aria-label={archiveOnly ? 'Historical costs' : 'Cost estimator'}
       >
-        <noscript>
-          <p>
-            Enable JavaScript to change the estimate. The rates and term
-            breakdowns below are available without it.
-          </p>
-        </noscript>
         <div className={styles.controls}>
           <NativeSelect
             size='md'
@@ -229,6 +237,6 @@ export default function CostEstimator({
           </Link>
         )}
       </div>
-    </>
+    </EstimateControls>
   );
 }

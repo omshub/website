@@ -36,9 +36,6 @@ export default async function PlannerPage() {
           Plans stay in this browser. No account required.
         </p>
       </header>
-      <noscript>
-        <p>Enable JavaScript to build and save a plan in this browser.</p>
-      </noscript>
       <Planner schedule={schedule} />
       <section aria-label='Program overview' className={styles.overview}>
         <h2 className={tools.sectionTitle}>Degree requirements by program</h2>

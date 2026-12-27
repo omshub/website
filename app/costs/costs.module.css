@@ -19,6 +19,17 @@
   max-width: 75ch;
 }
 
+.estimator {
+  display: contents;
+}
+
+.estimator:disabled :is(input, select, button) {
+  color: var(--st-ink);
+  opacity: 1;
+  pointer-events: none;
+  -webkit-text-fill-color: currentColor;
+}
+
 .calculator {
   margin-block: 1.5rem 2rem;
   border: 1px solid var(--st-line);
@@ -80,8 +91,7 @@
   margin: 0;
 }
 
-.receipt > p,
-.calculator noscript p {
+.receipt > p {
   padding: 1rem 1.5rem;
 }
 
