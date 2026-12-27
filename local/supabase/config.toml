@@ -1,0 +1,56 @@
+project_id = "omshub-website-local"
+
+[api]
+enabled = true
+port = 55421
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+
+[db]
+port = 55422
+shadow_port = 55420
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = ["http://127.0.0.1:3000/auth/callback"]
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+otp_length = 8
+
+[auth.email.template.confirmation]
+subject = "Confirm your local OMSHub account"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.magic_link]
+subject = "Sign in to local OMSHub"
+content_path = "./supabase/templates/code.html"
+
+[inbucket]
+enabled = true
+port = 55424
+
+[studio]
+enabled = false
+
+[storage]
+enabled = false
+
+[realtime]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
