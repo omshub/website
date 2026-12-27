@@ -1,9 +1,6 @@
 import React from 'react';
 import { Metadata, Viewport } from 'next';
-import { GoogleAnalytics } from '@next/third-parties/google';
-import { Analytics } from '@vercel/analytics/next';
-import { SpeedInsights } from '@vercel/speed-insights/next';
-import MicrosoftClarity from '@/components/analytics/MicrosoftClarity';
+import DocumentBoundary from '@/components/analytics/DocumentBoundary';
 import { ColorSchemeScript } from '@mantine/core';
 import { OrganizationSchema, WebsiteSchema } from '@/components/StructuredData';
 import Providers from '@/components/providers/Providers';
@@ -114,16 +111,9 @@ export default function RootLayout({
         <WebsiteSchema />
       </head>
       <body suppressHydrationWarning>
-        {/* Microsoft Clarity - beforeInteractive for session recording */}
-        {process.env.NEXT_PUBLIC_CLARITY_ID && (
-          <MicrosoftClarity projectId={process.env.NEXT_PUBLIC_CLARITY_ID} />
-        )}
-        <Providers>{children}</Providers>
-        {process.env.VERCEL && <Analytics />}
-        {process.env.VERCEL && <SpeedInsights />}
-        {process.env.NEXT_PUBLIC_GA_ID && (
-          <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} />
-        )}
+        <DocumentBoundary vercel={Boolean(process.env.VERCEL)}>
+          <Providers>{children}</Providers>
+        </DocumentBoundary>
       </body>
     </html>
   );
