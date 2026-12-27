@@ -23,17 +23,29 @@ export interface StudentGuides {
   }[];
 }
 
+type ResidencyRates<T> = { inState: T; outOfState: T; outOfCountry: T };
+type TuitionFee = { threshold: number; below: number; atOrAbove: number };
+
 export interface TuitionSchedule {
   schemaVersion: 1;
   asOf: string;
   terms: readonly {
     term: string;
-    rates: Record<
-      Program,
-      { inState: number; outOfState: number; outOfCountry: number }
-    >;
-    fee: { threshold: number; below: number; atOrAbove: number };
+    rates: Record<Program, ResidencyRates<number>>;
+    fee: TuitionFee;
     paymentDeadline: { date: string; time: string } | null;
+  }[];
+}
+
+export interface TuitionHistory {
+  schemaVersion: 1;
+  asOf: string;
+  entries: readonly {
+    term: string;
+    program: Program;
+    rate: number | ResidencyRates<number | null>;
+    fee: TuitionFee | null;
+    source: string;
   }[];
 }
 
@@ -130,13 +142,24 @@ function positiveInteger(value: unknown) {
   return value;
 }
 
-function rates(value: unknown) {
+function rates<T>(
+  value: unknown,
+  amount: (value: unknown) => T,
+): ResidencyRates<T> {
   const rate = row(value);
   return {
-    inState: positiveInteger(rate.inState),
-    outOfState: positiveInteger(rate.outOfState),
-    outOfCountry: positiveInteger(rate.outOfCountry),
+    inState: amount(rate.inState),
+    outOfState: amount(rate.outOfState),
+    outOfCountry: amount(rate.outOfCountry),
   };
+}
+
+function tuitionFee(value: unknown): TuitionFee {
+  const fee = row(value);
+  const below = positiveInteger(fee.below);
+  const atOrAbove = positiveInteger(fee.atOrAbove);
+  check(below <= atOrAbove);
+  return { threshold: positiveInteger(fee.threshold), below, atOrAbove };
 }
 
 function paymentDeadline(value: unknown, term: string) {
@@ -160,22 +183,61 @@ function projectTuition(value: unknown): TuitionSchedule {
     check(previous === undefined || previous > term);
     previous = term;
     const tuition = row(data.rates);
-    const fee = row(data.fee);
-    const below = positiveInteger(fee.below);
-    const atOrAbove = positiveInteger(fee.atOrAbove);
-    check(below <= atOrAbove);
     return {
       term,
       rates: {
-        cs: rates(tuition.cs),
-        a: rates(tuition.a),
-        cy: rates(tuition.cy),
+        cs: rates(tuition.cs, positiveInteger),
+        a: rates(tuition.a, positiveInteger),
+        cy: rates(tuition.cy, positiveInteger),
       },
-      fee: { threshold: positiveInteger(fee.threshold), below, atOrAbove },
+      fee: tuitionFee(data.fee),
       paymentDeadline: paymentDeadline(data.paymentDeadline, term),
     };
   });
   return { schemaVersion: 1, asOf, terms };
+}
+
+function historicalRate(value: unknown) {
+  if (typeof value === 'number') return positiveInteger(value);
+  const groups = rates(value, (amount) =>
+    amount === null ? null : positiveInteger(amount),
+  );
+  check(
+    groups.inState !== null ||
+      groups.outOfState !== null ||
+      groups.outOfCountry !== null,
+  );
+  return groups;
+}
+
+function projectTuitionHistory(value: unknown): TuitionHistory {
+  const root = row(value);
+  check(root.schemaVersion === 1);
+  const asOf = calendarDate(root.asOf);
+  let previous: TuitionHistory['entries'][number] | undefined;
+  const entries = items(root.entries, (entry) => {
+    const data = row(entry);
+    const term = termCode(data.term);
+    const id = program(data.program);
+    check(term < '202608');
+    check(
+      !previous ||
+        previous.term > term ||
+        (previous.term === term && previous.program < id),
+    );
+    const source = plainText(data.source);
+    check(source.length <= 120 && !/[/\\]/.test(source));
+    const charge = {
+      term,
+      program: id,
+      rate: historicalRate(data.rate),
+      fee: data.fee === null ? null : tuitionFee(data.fee),
+      source,
+    };
+    previous = charge;
+    return charge;
+  });
+  return { schemaVersion: 1, asOf, entries };
 }
 
 export const studentGuidesFile = {
@@ -187,5 +249,11 @@ export const studentGuidesFile = {
 export const tuitionFile = {
   path: 'static/tuition.json',
   project: projectTuition,
+  ttl: 60,
+} as const;
+
+export const tuitionHistoryFile = {
+  path: 'static/tuition-history.json',
+  project: projectTuitionHistory,
   ttl: 60,
 } as const;

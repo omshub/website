@@ -30,6 +30,29 @@ const tuition = {
   terms: [summer, spring],
 };
 
+const historicalEntry = {
+  term: '202605',
+  program: 'cs',
+  rate: 301,
+  fee: { threshold: 4, below: 210, atOrAbove: 210 },
+  source: 'Student Accounts, Summer fee schedule',
+};
+const tuitionHistory = {
+  schemaVersion: 1,
+  asOf: '2026-09-01',
+  entries: [
+    { ...historicalEntry, program: 'a', rate, fee: null },
+    historicalEntry,
+    {
+      ...historicalEntry,
+      program: 'cy',
+      rate: { inState: null, outOfState: 256, outOfCountry: null },
+      fee: spring.fee,
+    },
+    { ...historicalEntry, term: '202505' },
+  ],
+};
+
 const originalFetch = global.fetch;
 const upstream = jest.fn();
 
@@ -58,6 +81,7 @@ function request(path) {
 test.each([
   ['student-guides', 'loadStudentGuides', guides],
   ['tuition', 'loadTuition', tuition],
+  ['tuition-history', 'loadTuitionHistory', tuitionHistory],
 ])(
   '%s exposes only approved fields to server pages and previews',
   async (file, name, expected) => {
@@ -89,12 +113,18 @@ test.each([
 
 test('preview reads only projected public files without credentials', async () => {
   process.env.VERCEL_ENV = 'preview';
-  const { loadStudentGuides, loadTuition } = require('../studentResources');
+  const {
+    loadStudentGuides,
+    loadTuition,
+    loadTuitionHistory,
+  } = require('../studentResources');
   upstream
     .mockResolvedValueOnce(Response.json(guides))
-    .mockResolvedValueOnce(Response.json(tuition));
+    .mockResolvedValueOnce(Response.json(tuition))
+    .mockResolvedValueOnce(Response.json(tuitionHistory));
   await expect(loadStudentGuides()).resolves.toStrictEqual(guides);
   await expect(loadTuition()).resolves.toStrictEqual(tuition);
+  await expect(loadTuitionHistory()).resolves.toStrictEqual(tuitionHistory);
   expect(
     upstream.mock.calls.map(([url, options]) => [
       url.href,
@@ -103,6 +133,7 @@ test('preview reads only projected public files without credentials', async () =
   ).toEqual([
     ['https://www.omshub.org/api/course-data/static/student-guides.json', {}],
     ['https://www.omshub.org/api/course-data/static/tuition.json', {}],
+    ['https://www.omshub.org/api/course-data/static/tuition-history.json', {}],
   ]);
 });
 
@@ -111,6 +142,8 @@ test('nearby paths cannot read arbitrary private files', async () => {
     'static/tuition.json.bak',
     'static/tuition.json?raw=1',
     'static/%74uition.json',
+    'static/tuition-history.json.bak',
+    'static/tuition-history.json?ref=private',
     'static/student-guides.json/extra',
     'static/student-guides.private.json',
     'static/Student-guides.json',
@@ -185,6 +218,64 @@ test('malformed tuition and upstream failures do not leak or poison retries', as
   }
   upstream.mockResolvedValueOnce(Response.json(tuition));
   await expect(loadTuition()).resolves.toStrictEqual(tuition);
+});
+
+test('missing history does not block or replace current tuition', async () => {
+  const { loadTuition, loadTuitionHistory } = require('../studentResources');
+  upstream
+    .mockResolvedValueOnce(new Response('private-token', { status: 404 }))
+    .mockResolvedValueOnce(Response.json(tuition))
+    .mockResolvedValueOnce(Response.json(tuitionHistory));
+  await expect(loadTuitionHistory()).rejects.toThrow(
+    /^Tuition history unavailable$/,
+  );
+  await expect(loadTuition()).resolves.toStrictEqual(tuition);
+  await expect(loadTuitionHistory()).resolves.toStrictEqual(tuitionHistory);
+  await expect(loadTuition()).resolves.toStrictEqual(tuition);
+});
+
+test('history rejects overlaps, ambiguous ordering and unsupported charges', async () => {
+  const { loadTuitionHistory } = require('../studentResources');
+  const [analytics, computing, , older] = tuitionHistory.entries;
+  const invalidEntries = [
+    { term: '202608' },
+    { term: '202702' },
+    { term: '202503' },
+    { program: 'other' },
+    ...[0, -1, 1.5, null, '100', Number.MAX_SAFE_INTEGER + 1].map((rate) => ({
+      rate,
+    })),
+    { rate: { inState: null, outOfState: null, outOfCountry: null } },
+    { rate: { inState: 200, outOfState: null } },
+    { rate: { ...rate, outOfState: 0 } },
+    { fee: undefined },
+    { fee: { ...spring.fee, threshold: 2.5 } },
+    { fee: { ...spring.fee, below: 0 } },
+    { fee: { ...spring.fee, atOrAbove: 10 } },
+    { source: ' ' },
+    { source: 'x'.repeat(121) },
+    { source: 'Student Accounts https://private.example' },
+    { source: 'private/repo/refs/main' },
+    { source: '<b>Student Accounts</b>' },
+  ];
+  for (const invalid of [
+    { schemaVersion: 2 },
+    { asOf: '2026-02-29' },
+    { entries: [] },
+    { entries: [computing, computing] },
+    { entries: [computing, analytics] },
+    { entries: [older, computing] },
+    ...invalidEntries.map((fields) => ({
+      entries: [{ ...computing, ...fields }],
+    })),
+  ]) {
+    upstream.mockResolvedValueOnce(
+      Response.json({ ...tuitionHistory, ...invalid }),
+    );
+    await expect(loadTuitionHistory()).rejects.toThrow(
+      /^Tuition history unavailable$/,
+    );
+  }
 });
 
 test('malformed guides never publish partial or private content', async () => {

@@ -9,6 +9,7 @@ export interface CourseFile {
     | 'static/registration-windows.json'
     | 'static/student-guides.json'
     | 'static/tuition.json'
+    | 'static/tuition-history.json'
     | `data/${string}.json`;
   project: (value: unknown) => unknown;
   ttl: number;
