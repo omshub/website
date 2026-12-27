@@ -156,6 +156,31 @@ export function registrationWindows(value: unknown) {
   };
 }
 
+const publishedTermCode = /^20\d{2}(?:02|05|08)$/;
+
+export function publishedTerms(value: unknown) {
+  const index = row(value);
+  check(index.schemaVersion === 1);
+  check(Array.isArray(index.terms) && index.terms.length > 0);
+  const seen = new Set<string>();
+  let previous: string | undefined;
+  const terms = list(index.terms, (item) => {
+    const entry = row(item);
+    const term = text(entry.term);
+    check(publishedTermCode.test(term));
+    check(!seen.has(term));
+    if (previous !== undefined) check(previous > term);
+    seen.add(term);
+    previous = term;
+    const termName = text(entry.termName);
+    check(termName.trim().length > 0);
+    const lastUpdated = text(entry.lastUpdated);
+    check(Number.isFinite(Date.parse(lastUpdated)));
+    return { term, termName, lastUpdated };
+  });
+  return { schemaVersion: 1, terms };
+}
+
 export function snapshot(value: unknown, term: string) {
   const data = row(value);
   const lastUpdated = text(data.lastUpdated);

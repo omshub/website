@@ -7,6 +7,7 @@ import {
 import {
   courseCatalog,
   programs,
+  publishedTerms,
   registrationWindows,
   snapshot,
   specializations,
@@ -20,6 +21,7 @@ import {
 } from './courseDataFile';
 
 const files: CourseFile[] = [
+  { path: 'data/published-terms.json', project: publishedTerms, ttl: 60 },
   courseCatalog,
   { path: 'static/course-stats.json', project: stats, ttl: 300 },
   {
@@ -32,8 +34,9 @@ const files: CourseFile[] = [
 ];
 
 function fileFor(path: string): CourseFile | undefined {
-  if (!path.startsWith('data/'))
-    return files.find((file) => file.path === path);
+  const listed = files.find((file) => file.path === path);
+  if (listed) return listed;
+  if (!path.startsWith('data/')) return;
 
   const now = new Date();
   const terms = [

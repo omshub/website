@@ -27,6 +27,21 @@ const term = {
     'CS-6200': { courseId: 'CS-6200', name: 'OS', sections: [section] },
   },
 };
+const publishedTerms = {
+  schemaVersion: 1,
+  terms: [
+    {
+      term: '202702',
+      termName: 'Spring 2027',
+      lastUpdated: '2026-12-27T06:17:12.323Z',
+    },
+    {
+      term: '202608',
+      termName: 'Fall 2026',
+      lastUpdated: '2026-12-27T06:15:25.766Z',
+    },
+  ],
+};
 const catalog = { 'CS-6200': course };
 const upstream = jest.fn();
 const originalFetch = global.fetch;
@@ -79,8 +94,22 @@ test.each([
   'data/209908.json',
   'data/20258.json',
   'data/',
-  'data/published-terms.json',
   'data/202502/extra.json',
+  'data/catalog.json',
+  'data/published-terms.json?raw=1',
+  'data/published-terms.json/',
+  'data/published-terms.json/extra',
+  'data/published-terms.json.bak',
+  'data/published-terms.json%00',
+  'data/published-terms.js',
+  'data/PUBLISHED-TERMS.json',
+  'data/%70ublished-terms.json',
+  'data//published-terms.json',
+  'data/../catalog.json',
+  'data/%2e%2e/catalog.json',
+  'data/%252e%252e%252fcatalog.json',
+  'data/..%2fcatalog.json',
+  'data/published-terms.json/../../../static/courses.json',
   'constructor',
   'static//courses.json',
 ])('rejects %s without contacting a source', async (path) => {
@@ -138,6 +167,130 @@ test('returns only catalog fields and never forwards visitor credentials or sour
     accept: 'application/vnd.github.raw+json',
     authorization: 'Bearer test-only',
   });
+});
+
+test('serves only validated published term metadata on GET and HEAD', async () => {
+  upstream.mockResolvedValueOnce(
+    Response.json({
+      ...publishedTerms,
+      source: 'private',
+      path: 'private/path',
+      terms: publishedTerms.terms.map((entry) => ({
+        ...entry,
+        source: 'private',
+        url: 'https://private.example/term',
+        courses: { 'CS-6200': { sections: [] } },
+      })),
+    }),
+  );
+  const head = await request('data/published-terms.json', 'HEAD');
+  const response = await request('data/published-terms.json');
+
+  expect(head.status).toBe(200);
+  expect(response.status).toBe(200);
+  expect(head.body).toBeNull();
+  expect(Object.fromEntries(head.headers)).toEqual(
+    Object.fromEntries(response.headers),
+  );
+  expect(Array.from(response.headers.keys()).sort()).toEqual([
+    'cache-control',
+    'content-type',
+    'vercel-cdn-cache-control',
+    'x-content-type-options',
+  ]);
+  expect(response.headers.get('content-type')).toBe(
+    'application/json; charset=utf-8',
+  );
+  expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+  expect(response.headers.get('cache-control')).toBe('public, max-age=0');
+  expect(response.headers.get('vercel-cdn-cache-control')).toBe(
+    'public, s-maxage=60, stale-while-revalidate=60',
+  );
+  expect(await response.json()).toEqual(publishedTerms);
+  expect(upstream).toHaveBeenCalledTimes(1);
+  const [url, options] = upstream.mock.calls[0];
+  expect(url.href).toBe(
+    'https://api.github.com/repos/example/catalog/contents/data/published-terms.json',
+  );
+  expect(options.redirect).toBe('error');
+  expect(Object.fromEntries(options.headers)).toEqual({
+    accept: 'application/vnd.github.raw+json',
+    authorization: 'Bearer test-only',
+  });
+});
+
+test('rejects malformed or ambiguous published term indexes without caching failures', async () => {
+  const [newest, previous] = publishedTerms.terms;
+  const invalidIndexes = [
+    null,
+    [],
+    {},
+    { ...publishedTerms, schemaVersion: 2 },
+    { ...publishedTerms, schemaVersion: '1' },
+    { schemaVersion: 1 },
+    { schemaVersion: 1, terms: {} },
+    { schemaVersion: 1, terms: [] },
+    { schemaVersion: 1, terms: [null] },
+    { schemaVersion: 1, terms: [{ ...newest, term: '202701' }] },
+    { schemaVersion: 1, terms: [{ ...newest, term: '2027' }] },
+    { schemaVersion: 1, terms: [{ ...newest, term: 202702 }] },
+    { schemaVersion: 1, terms: [{ ...newest, term: '202702 ' }] },
+    { schemaVersion: 1, terms: [newest, newest] },
+    { schemaVersion: 1, terms: [previous, newest] },
+    { schemaVersion: 1, terms: [{ ...newest, termName: '' }] },
+    { schemaVersion: 1, terms: [{ ...newest, termName: '   ' }] },
+    { schemaVersion: 1, terms: [{ ...newest, termName: 2027 }] },
+    {
+      schemaVersion: 1,
+      terms: [{ ...newest, lastUpdated: 'not-a-date' }],
+    },
+    { schemaVersion: 1, terms: [{ ...newest, lastUpdated: 123 }] },
+    {
+      schemaVersion: 1,
+      terms: [{ term: '202702', termName: 'Spring 2027' }],
+    },
+  ];
+  for (const value of invalidIndexes) {
+    upstream.mockResolvedValueOnce(Response.json(value));
+  }
+  upstream.mockResolvedValueOnce(new Response('{'));
+  upstream.mockResolvedValueOnce(Response.json(publishedTerms));
+
+  for (let i = 0; i <= invalidIndexes.length; i++) {
+    const response = await request('data/published-terms.json');
+    expect(response.status).toBe(502);
+    expect(response.body).toBeNull();
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    expect(response.headers.get('location')).toBeNull();
+  }
+  expect(upstream).toHaveBeenCalledTimes(invalidIndexes.length + 1);
+
+  const recovered = await request('data/published-terms.json');
+  expect(recovered.status).toBe(200);
+  expect(await recovered.json()).toEqual(publishedTerms);
+});
+
+test('reports a missing published term index on both methods and retries after the cache interval', async () => {
+  const now = jest.spyOn(Date, 'now');
+  const start = Date.now();
+  upstream
+    .mockResolvedValueOnce(new Response('private', { status: 404 }))
+    .mockResolvedValueOnce(Response.json(publishedTerms));
+  for (const method of ['GET', 'HEAD']) {
+    const response = await request('data/published-terms.json', method);
+    expect(response.status).toBe(404);
+    expect(response.body).toBeNull();
+    expect(response.headers.get('cache-control')).toContain('no-store');
+  }
+  now.mockReturnValue(start + 31_000);
+  expect(await (await request('data/published-terms.json')).json()).toEqual(
+    publishedTerms,
+  );
+});
+
+test('exports only GET and HEAD so other methods are not served', () => {
+  const route = require('./[...path]/route');
+  expect(Object.keys(route).sort()).toEqual(['GET', 'HEAD']);
 });
 
 test('serves a term without any directory reads and preserves the actual timestamp and label', async () => {
