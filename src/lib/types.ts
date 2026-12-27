@@ -104,6 +104,8 @@ export type TPayloadCoursesDataDynamic = {
   [courseId in TCourseId]: CourseDataDynamic;
 };
 
+export type TCourseStats = Partial<Record<TCourseId, Partial<CourseDataDynamic>>>;
+
 export type TPayloadCourses = {
   [courseId in TCourseId]: Course;
 };
