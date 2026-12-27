@@ -37,7 +37,9 @@ test.each([true, false])(
     expect(html).toContain('30 credits');
     expect(html).toContain('href="/costs"');
     expect(html).toContain('href="/schedule"');
-    expect(html).not.toMatch(/<select|<input|CS-6515|href="https?:|\$0\.00/);
+    expect(html).not.toMatch(
+      /<select|<input|CS-6515|href="https?:|\$\d|Estimated total|Partial subtotal/,
+    );
     expect(global.fetch).toHaveBeenCalledTimes(1);
     expect(global.fetch.mock.calls[0][0].pathname).toMatch(/\/tuition.json$/);
   },
