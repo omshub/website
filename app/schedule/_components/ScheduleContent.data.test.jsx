@@ -1,3 +1,11 @@
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from '@jest/globals';
 import { StrictMode } from 'react';
 import {
   cleanup,
@@ -23,15 +31,8 @@ jest.mock('next/link', () => {
   const React = require('react');
   return {
     __esModule: true,
-    default: ({
-      href,
-      children,
-      ...rest
-    }: {
-      href: string;
-      children?: unknown;
-      [key: string]: unknown;
-    }) => React.createElement('a', { href, ...rest }, children),
+    default: ({ href, children, ...rest }) =>
+      React.createElement('a', { href, ...rest }, children),
   };
 });
 
@@ -91,19 +92,14 @@ const timestamps = {
   past: '2026-07-31T23:56:13.072Z',
 };
 
-const availability = (term: string, lastUpdated: string | undefined, courses: Record<string, unknown>) => ({
+const availability = (term, lastUpdated, courses) => ({
   term,
   termName: getTermLabel(term),
   ...(lastUpdated ? { lastUpdated } : {}),
   courses,
 });
 
-const section = (
-  crn: string,
-  instructor: string,
-  enrolled: number,
-  capacity: number,
-) => ({
+const section = (crn, instructor, enrolled, capacity) => ({
   crn,
   sectionNumber: 'O01',
   instructor,
@@ -142,7 +138,7 @@ const pastData = availability(pastTerm, timestamps.past, {
   },
 });
 
-const termDataByTerm: Record<string, unknown> = {
+const termDataByTerm = {
   [futureTerm]: futureData,
   [activeTerm]: activeData,
   [pastTerm]: pastData,
@@ -167,13 +163,11 @@ const registrationCalendar = {
   ],
 };
 
-const response = (status: number, data: unknown = {}) => ({
+const response = (status, data = {}) => ({
   status,
   ok: status >= 200 && status < 300,
   json: async () => data,
 });
-
-type Handler = (call: number) => unknown;
 
 const paths = {
   catalog: '/api/course-data/static/courses.json',
@@ -181,13 +175,13 @@ const paths = {
   programs: '/api/course-data/static/programs.json',
   calendar: '/api/course-data/static/registration-windows.json',
   index: '/api/course-data/data/published-terms.json',
-  term: (term: string) => `/api/course-data/data/${term}.json`,
+  term: (term) => `/api/course-data/data/${term}.json`,
 };
 
-function createFetch(overrides: Record<string, Handler> = {}) {
-  const counts = new Map<string, number>();
+function createFetch(overrides = {}) {
+  const counts = new Map();
   const fetchMock = jest.fn(
-    async (input: RequestInfo | URL) => {
+    async (input) => {
       const url = String(input);
       const count = (counts.get(url) ?? 0) + 1;
       counts.set(url, count);
@@ -214,7 +208,7 @@ function createFetch(overrides: Record<string, Handler> = {}) {
 }
 
 const renderSchedule = (
-  content: React.ReactNode = <ScheduleContent courseStats={courseStats} />,
+  content = <ScheduleContent courseStats={courseStats} />,
 ) =>
   render(
     <MantineProvider>
@@ -223,17 +217,17 @@ const renderSchedule = (
   );
 
 const mountSchedule = (
-  fetchMock: jest.Mock,
-  content: React.ReactNode = <ScheduleContent courseStats={courseStats} />,
+  fetchMock,
+  content = <ScheduleContent courseStats={courseStats} />,
 ) => {
-  global.fetch = fetchMock as unknown as typeof fetch;
+  global.fetch = fetchMock;
   return renderSchedule(content);
 };
 
 beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
-    value: jest.fn().mockImplementation((query: string) => ({
+    value: jest.fn().mockImplementation((query) => ({
       matches: false,
       media: query,
       onchange: null,
@@ -252,7 +246,7 @@ beforeAll(() => {
   window.HTMLElement.prototype.scrollIntoView = jest.fn();
 });
 
-let originalFetch: typeof fetch;
+let originalFetch;
 
 beforeEach(() => {
   originalFetch = global.fetch;

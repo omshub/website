@@ -1,4 +1,12 @@
 import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
+import {
   PUBLISHED_INDEX_STORAGE_KEY,
   formatPublishedTimestamp,
   getCourseCatalog,
@@ -11,7 +19,7 @@ import {
   resetCourseDataForTests,
 } from '../courseData';
 
-const response = (status: number, data: unknown = {}) => ({
+const response = (status, data = {}) => ({
   status,
   ok: status >= 200 && status < 300,
   json: async () => data,
@@ -33,13 +41,13 @@ const snapshot = {
 };
 
 const fetchMock = jest.fn();
-let originalFetch: typeof fetch;
+let originalFetch;
 
 beforeEach(() => {
   originalFetch = global.fetch;
   resetCourseDataForTests();
   fetchMock.mockReset();
-  global.fetch = fetchMock as unknown as typeof fetch;
+  global.fetch = fetchMock;
 });
 
 afterEach(() => {
@@ -49,7 +57,7 @@ afterEach(() => {
 describe('courseData loader', () => {
   it('deduplicates concurrent catalog reads and reuses the static cache', async () => {
     const catalog = { 'CS-6200': { name: 'Operating Systems' } };
-    let resolveFetch: ((value: unknown) => void) | undefined;
+    let resolveFetch;
     fetchMock.mockImplementationOnce(
       () => new Promise((resolve) => { resolveFetch = resolve; }),
     );
@@ -74,7 +82,7 @@ describe('courseData loader', () => {
     resetCourseDataForTests();
     fetchMock.mockClear();
     const primed = { 'CS-6200': { numReviews: 3 } };
-    primeCourseStats(primed as never);
+    primeCourseStats(primed);
     await expect(getCourseStats()).resolves.toBe(primed);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -118,7 +126,7 @@ describe('courseData loader', () => {
   });
 
   it('supports aborting one waiter without canceling another waiter on the same term', async () => {
-    let resolveFetch: ((value: unknown) => void) | undefined;
+    let resolveFetch;
     fetchMock.mockImplementationOnce(
       () => new Promise((resolve) => { resolveFetch = resolve; }),
     );
@@ -198,7 +206,7 @@ describe('courseData loader', () => {
   });
 
   it('ignores malformed or unsupported saved indexes when refresh fails', async () => {
-    const rejectionMessage = async (request: Promise<unknown>) => {
+    const rejectionMessage = async (request) => {
       try {
         await request;
         return null;

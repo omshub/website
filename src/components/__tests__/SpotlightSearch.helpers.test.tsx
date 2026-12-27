@@ -13,16 +13,6 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 
-jest.mock('@/lib/courseData', () => ({
-  getCourseCatalog: jest.fn(),
-  getCourseStats: jest.fn(),
-}));
-
-import { getCourseCatalog, getCourseStats } from '@/lib/courseData';
-import type {
-  TPayloadCoursesDataDynamic,
-  TPayloadCoursesDataStatic,
-} from '@/lib/types';
 import {
   buildSpotlightActions,
   fetchSimpleCourses,
@@ -30,6 +20,7 @@ import {
   formatSpotlightRating,
   mapInitialCourses,
 } from '@/components/SpotlightSearch';
+import { resetCourseDataForTests } from '@/lib/courseData';
 
 const courses = [
   {
@@ -72,17 +63,21 @@ const courseStats = {
 };
 
 describe('SpotlightSearch helpers', () => {
-  const mockedGetCourseCatalog = jest.mocked(getCourseCatalog);
-  const mockedGetCourseStats = jest.mocked(getCourseStats);
+  let fetchMock: jest.Mock;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    mockedGetCourseCatalog.mockResolvedValue(
-      staticCourses as unknown as TPayloadCoursesDataStatic
-    );
-    mockedGetCourseStats.mockResolvedValue(
-      courseStats as unknown as TPayloadCoursesDataDynamic
-    );
+    fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/course-data/static/course-stats.json') {
+        return { ok: true, json: async () => courseStats };
+      }
+      if (url === '/api/course-data/static/courses.json') {
+        return { ok: true, json: async () => staticCourses };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    resetCourseDataForTests();
   });
 
   it('maps initial and fetched courses into simple course rows', async () => {
@@ -95,17 +90,31 @@ describe('SpotlightSearch helpers', () => {
       expect.objectContaining({ courseId: 'CS-6200', name: 'Operating Systems', avgWorkload: 11.8 }),
       expect.objectContaining({ courseId: 'CS-9999', name: 'CS-9999', numReviews: 0 }),
     ]);
-    expect(mockedGetCourseCatalog).toHaveBeenCalledTimes(1);
-    expect(mockedGetCourseStats).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual([
+      '/api/course-data/static/course-stats.json',
+      '/api/course-data/static/courses.json',
+    ]);
 
-    mockedGetCourseStats.mockResolvedValueOnce({} as TPayloadCoursesDataDynamic);
+    resetCourseDataForTests();
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/course-data/static/course-stats.json') {
+        return { ok: false, status: 503, json: async () => ({}) };
+      }
+      return { ok: true, json: async () => staticCourses };
+    });
     await expect(fetchSimpleCourses()).resolves.toEqual(
       expect.arrayContaining([expect.objectContaining({ courseId: 'CS-6200', numReviews: 0 })])
     );
 
-    mockedGetCourseCatalog.mockRejectedValueOnce(
-      new Error('Failed to fetch courses.json: 404')
-    );
+    resetCourseDataForTests();
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/course-data/static/courses.json') {
+        return { ok: false, status: 404, json: async () => ({}) };
+      }
+      return { ok: true, json: async () => courseStats };
+    });
     await expect(fetchSimpleCourses()).rejects.toThrow('Failed to fetch courses.json: 404');
   });
 

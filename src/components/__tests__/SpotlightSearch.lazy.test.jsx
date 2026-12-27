@@ -1,4 +1,12 @@
 import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from '@jest/globals';
+import {
   act,
   cleanup,
   fireEvent,
@@ -39,7 +47,7 @@ const mockedGetCourseStats = jest.mocked(getCourseStats);
 beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
-    value: jest.fn().mockImplementation((query: string) => ({
+    value: jest.fn().mockImplementation((query) => ({
       matches: false,
       media: query,
       onchange: null,
@@ -60,8 +68,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockedGetCourseCatalog.mockResolvedValue(catalog as never);
-  mockedGetCourseStats.mockResolvedValue(stats as never);
+  mockedGetCourseCatalog.mockResolvedValue(catalog);
+  mockedGetCourseStats.mockResolvedValue(stats);
   act(() => spotlight.close());
 });
 
