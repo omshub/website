@@ -1,0 +1,99 @@
+import { beforeAll, expect, it } from '@jest/globals';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MantineProvider } from '@mantine/core';
+import { usePathname } from 'next/navigation';
+import { NavBarMantine } from '../NavBarMantine';
+import AutoBreadcrumbs from '../AutoBreadcrumbs';
+import Footer from '../Footer';
+import NotFound from '../../../app/not-found';
+
+jest.mock('next/navigation', () => ({
+  usePathname: jest.fn(),
+  useRouter: jest.fn(),
+}));
+jest.mock('@/context/AuthContext', () => ({
+  useAuth: () => ({ user: null, loading: false }),
+}));
+jest.mock('@/context/MenuContext', () => ({
+  useMenu: () => ({ handleLoginOpen: jest.fn() }),
+}));
+
+beforeAll(() => {
+  window.matchMedia = () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  });
+  global.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+function expectResources(container) {
+  for (const [name, href] of [
+    ['Documents', '/documents'],
+    ['Costs', '/costs'],
+  ]) {
+    const link = within(container).getByRole('link', { name });
+    expect(link).toHaveAttribute('href', href);
+    expect(link.tabIndex).toBe(0);
+  }
+}
+
+it.each([
+  ['/documents', 'Documents'],
+  ['/costs', 'Costs'],
+])(
+  'keeps header, mobile drawer and footer local on %s',
+  async (path, label) => {
+    usePathname.mockReturnValue(path);
+    render(
+      <MantineProvider>
+        <NavBarMantine />
+        <AutoBreadcrumbs />
+        <Footer />
+      </MantineProvider>,
+    );
+    expectResources(screen.getByRole('navigation', { name: 'Main' }));
+    expectResources(screen.getByRole('contentinfo'));
+    expect(screen.getByText(label, { selector: 'p' })).toBeVisible();
+    expect(screen.queryByTitle('GitHub')).toBeNull();
+    const menu = screen.getByRole('button', { name: 'Open navigation menu' });
+    menu.focus();
+    expect(menu).toHaveFocus();
+    fireEvent.click(menu);
+    const drawer = await screen.findByRole('dialog');
+    expectResources(drawer);
+    expect(
+      within(drawer).getByRole('link', { name: 'Schedule' }),
+    ).toHaveAttribute('href', '/schedule');
+    await waitFor(() => expect(drawer).toBeVisible());
+    expect(within(drawer).getByRole('button', { name: 'Sign In' })).toBeVisible();
+    for (const link of document.querySelectorAll('a')) {
+      expect(link.origin).toBe(location.origin);
+      expect(link.target).toBe('');
+    }
+  },
+);
+
+it('keeps community links on other pages and offers both resources on a missing page', () => {
+  usePathname.mockReturnValue('/missing');
+  render(
+    <MantineProvider>
+      <NavBarMantine />
+      <main>
+        <NotFound />
+      </main>
+      <Footer />
+    </MantineProvider>,
+  );
+  expectResources(screen.getByRole('main'));
+  expect(screen.getByTitle('GitHub')).toBeInTheDocument();
+  expect(screen.getByText('Community')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute(
+    'href',
+    '/privacy',
+  );
+});

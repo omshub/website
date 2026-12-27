@@ -14,6 +14,7 @@ import {
 import { IconHome, IconSearch, IconArrowLeft } from '@tabler/icons-react';
 import { spotlight } from '@mantine/spotlight';
 import { useRouter } from 'next/navigation';
+import { studentResourceLinks } from '@/components/studentResourceLinks';
 
 export default function NotFound() {
   const router = useRouter();
@@ -125,6 +126,19 @@ export default function NotFound() {
                 >
                   Course Schedule
                 </Button>
+                {studentResourceLinks.map(({ label, href }) => (
+                  <Button
+                    key={href}
+                    variant="subtle"
+                    color="gray"
+                    size="xs"
+                    component={Link}
+                    href={href}
+                    prefetch={false}
+                  >
+                    {label}
+                  </Button>
+                ))}
                 <Button
                   variant="subtle"
                   color="gray"

@@ -69,6 +69,8 @@ module.exports = {
         changefreq: 'daily',
         priority: 0.8,
       },
+      { loc: '/documents', changefreq: 'weekly', priority: 0.8 },
+      { loc: '/costs', changefreq: 'weekly', priority: 0.8 },
     ];
     if (process.env.VERCEL_ENV !== 'production') return paths;
     const { readCourseFile } = require('./src/lib/courseDataFile.ts');

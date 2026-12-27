@@ -29,7 +29,7 @@ describe('course sitemap', () => {
     );
   });
 
-  it('skips catalog I/O in untrusted builds while listing the public schedule', async () => {
+  it('skips catalog I/O in untrusted builds while listing public resources', async () => {
     jest.replaceProperty(process, 'env', {
       ...process.env,
       VERCEL_ENV: 'preview',
@@ -38,6 +38,8 @@ describe('course sitemap', () => {
     const paths = await config.additionalPaths();
     expect(paths).toEqual([
       { loc: '/schedule', changefreq: 'daily', priority: 0.8 },
+      { loc: '/documents', changefreq: 'weekly', priority: 0.8 },
+      { loc: '/costs', changefreq: 'weekly', priority: 0.8 },
     ]);
     expect(paths.filter((entry) => entry.loc === '/schedule')).toHaveLength(1);
     expect(paths.some((entry) => entry.loc.startsWith('/availability'))).toBe(false);
@@ -73,6 +75,8 @@ describe('course sitemap', () => {
     );
     expect(await config.additionalPaths()).toEqual([
       { loc: '/schedule', changefreq: 'daily', priority: 0.8 },
+      { loc: '/documents', changefreq: 'weekly', priority: 0.8 },
+      { loc: '/costs', changefreq: 'weekly', priority: 0.8 },
       { loc: '/course/CS-6200', changefreq: 'weekly', priority: 0.9 },
     ]);
   });

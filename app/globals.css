@@ -19,3 +19,15 @@
   --stat-color-yellow: #ffe066;
   --stat-color-red: #ffa8a8;
 }
+
+@media print {
+  body:has(#documents-index) {
+    background: white;
+  }
+
+  body:has(#documents-index) > header,
+  body:has(#documents-index) > header + div,
+  body:has(#documents-index) > footer {
+    display: none;
+  }
+}

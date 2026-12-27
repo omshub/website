@@ -46,14 +46,17 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useMenu } from '@/context/MenuContext';
 import { GT_COLORS } from '@/lib/theme';
+import { studentResourceLinks, useStudentResourcePage } from './studentResourceLinks';
 
 const navLinks = [
   { label: 'Recents', href: '/recents', icon: IconClock },
   { label: 'Schedule', href: '/schedule', icon: IconCalendar },
+  ...studentResourceLinks,
   { label: 'About', href: '/about', icon: IconInfoCircle },
 ];
 
 export function NavBarMantine() {
+  const localOnly = useStudentResourcePage();
   const [drawerOpened, { toggle: toggleDrawer, close: closeDrawer }] = useDisclosure(false);
   const [mounted, setMounted] = useState(false);
   const { colorScheme, setColorScheme } = useMantineColorScheme();
@@ -114,7 +117,7 @@ export function NavBarMantine() {
             </Link>
 
             {/* Desktop Navigation */}
-            <Group gap={4} visibleFrom="md">
+            <Group gap={4} visibleFrom="lg" component="nav" aria-label="Main">
               {navLinks.map((link) => (
                 <Button
                   key={link.href}
@@ -123,6 +126,7 @@ export function NavBarMantine() {
                   prefetch={false}
                   variant="subtle"
                   size="sm"
+                  px="xs"
                   fw={500}
                   leftSection={<link.icon size={16} />}
                   styles={{
@@ -171,7 +175,7 @@ export function NavBarMantine() {
 
             <Divider orientation="vertical" color="rgba(255,255,255,0.15)" h={24} style={{ alignSelf: 'center' }} />
 
-            <Menu shadow="md" width={220} position="bottom-end" radius="md">
+            {!localOnly && <Menu shadow="md" width={220} position="bottom-end" radius="md">
               <Menu.Target>
                 <ActionIcon
                   variant="subtle"
@@ -239,7 +243,7 @@ export function NavBarMantine() {
                   Flag Inappropriate Review
                 </Menu.Item>
               </Menu.Dropdown>
-            </Menu>
+            </Menu>}
 
             <Menu shadow="md" width={160} position="bottom-end" radius="md">
               <Menu.Target>
@@ -359,7 +363,7 @@ export function NavBarMantine() {
           <Burger
             opened={drawerOpened}
             onClick={toggleDrawer}
-            hiddenFrom="sm"
+            hiddenFrom="lg"
             color="white"
             size="sm"
             aria-label={drawerOpened ? 'Close navigation menu' : 'Open navigation menu'}
@@ -388,7 +392,7 @@ export function NavBarMantine() {
             </Text>
           </Group>
         }
-        hiddenFrom="sm"
+        hiddenFrom="lg"
         zIndex={1000}
         styles={{
           header: {
@@ -469,8 +473,7 @@ export function NavBarMantine() {
 
           <Divider />
 
-          {/* GitHub */}
-          <Stack gap="xs">
+          {!localOnly && <Stack gap="xs">
             <Text size="sm" fw={500} c="dimmed">GitHub</Text>
             <Button
               variant="subtle"
@@ -542,9 +545,8 @@ export function NavBarMantine() {
             >
               Flag Inappropriate Review
             </Button>
-          </Stack>
-
-          <Divider />
+            <Divider />
+          </Stack>}
 
           {/* Auth */}
           {!loading && !user && (

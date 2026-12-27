@@ -25,6 +25,7 @@ import {
 } from '@tabler/icons-react';
 import { SOCIAL_LINKS } from '@/lib/socialLinks';
 import { GT_COLORS } from '@/lib/theme';
+import { studentResourceLinks, useStudentResourcePage } from './studentResourceLinks';
 
 interface NavLink {
   label: string;
@@ -37,7 +38,7 @@ interface NavSection {
   links: NavLink[];
 }
 
-const navLinks: NavSection[] = [
+const localSections: NavSection[] = [
   {
     title: 'Courses',
     links: [
@@ -49,10 +50,15 @@ const navLinks: NavSection[] = [
   {
     title: 'Resources',
     links: [
+      ...studentResourceLinks,
       { label: 'About OMSHub', href: '/about' },
       { label: 'Privacy Policy', href: '/privacy' },
     ],
   },
+];
+
+const navLinks: NavSection[] = [
+  ...localSections,
   {
     title: 'Community',
     links: [
@@ -73,6 +79,7 @@ const socialLinks = [
 ];
 
 export default function Footer() {
+  const localOnly = useStudentResourcePage();
   const currentYear = new Date().getFullYear();
 
   return (
@@ -86,7 +93,7 @@ export default function Footer() {
       <Container size="xl" py="xl">
         {/* Main Footer Content */}
         <SimpleGrid
-          cols={{ base: 1, sm: 2, md: 4 }}
+          cols={{ base: 1, sm: 2, md: localOnly ? 3 : 4 }}
           spacing="xl"
           mb="xl"
         >
@@ -109,7 +116,7 @@ export default function Footer() {
               Community-driven course reviews for Georgia Tech's Online Master's programs. Helping students make informed decisions since 2022.
             </Text>
             {/* Social Icons */}
-            <Group gap="xs" mt="xs">
+            {!localOnly && <Group gap="xs" mt="xs">
               {socialLinks.map((social) => (
                 <ActionIcon
                   key={social.label}
@@ -134,11 +141,11 @@ export default function Footer() {
                   <social.icon size={20} stroke={1.5} />
                 </ActionIcon>
               ))}
-            </Group>
+            </Group>}
           </Stack>
 
           {/* Navigation Sections */}
-          {navLinks.map((section) => (
+          {(localOnly ? localSections : navLinks).map((section) => (
             <Stack key={section.title} gap="xs">
               <Text fw={600} c="white" size="sm" tt="uppercase" style={{ letterSpacing: 0.5 }}>
                 {section.title}

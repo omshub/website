@@ -2,9 +2,11 @@
 
 import { usePathname } from 'next/navigation';
 import Breadcrumbs, { BreadcrumbItem } from '@/components/Breadcrumbs';
+import { studentResourceLinks } from './studentResourceLinks';
 
 // Map path segments to display names
 const pathLabels: Record<string, string> = {
+  ...Object.fromEntries(studentResourceLinks.map(({ href, label }) => [href.slice(1), label])),
   about: 'About',
   recents: 'Recent Reviews',
   privacy: 'Privacy Policy',

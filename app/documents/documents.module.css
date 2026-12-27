@@ -1,0 +1,225 @@
+.library {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 2rem 1.25rem 4rem;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  --link: var(--mantine-color-boldBlue-5);
+}
+
+:global([data-mantine-color-scheme='dark']) .library {
+  --link: var(--mantine-color-boldBlue-2);
+}
+
+.library :is(h1, h2, h3) {
+  margin: 0;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.library h1 {
+  font-size: clamp(2rem, 5vw, 2.5rem);
+}
+
+.library a {
+  color: var(--link);
+  text-underline-offset: 0.2em;
+}
+
+.library :focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 4px;
+}
+
+.library :is(article, nav, a, input, select, button) {
+  scroll-margin-block-start: 5rem;
+}
+
+.library form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  padding-block: 0.5rem 1.75rem;
+  margin-bottom: 2rem;
+  border-bottom: 2px solid var(--mantine-color-techGold-5);
+}
+
+.library label {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.library label:first-child {
+  flex: 2 1 18rem;
+}
+
+.library :is(input, select, button) {
+  min-height: 2.75rem;
+  border: 1px solid var(--mantine-color-dimmed);
+  border-radius: var(--mantine-radius-md);
+  font: inherit;
+  font-size: 1rem;
+  padding-inline: 0.75rem;
+}
+
+.library :is(input, select) {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  background: var(--mantine-color-body);
+  color: inherit;
+  font-weight: 400;
+}
+
+.library button {
+  background: var(--mantine-color-techGold-5);
+  color: var(--mantine-color-navy-5);
+  border-color: transparent;
+  font-weight: 700;
+  cursor: pointer;
+  padding-inline: 1.5rem;
+}
+
+.library button:hover {
+  background: var(--mantine-color-buzzGold-5);
+}
+
+.reading {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) minmax(0, 2.4fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  align-items: start;
+}
+
+.reading nav {
+  position: sticky;
+  top: 5rem;
+  max-height: calc(100dvh - 6rem);
+  overflow: auto;
+  padding: 0.5rem;
+  margin: -0.5rem;
+}
+
+.reading nav h2 {
+  font-size: 1rem;
+}
+
+.reading ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.reading li + li {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.reading li a,
+.actions a,
+.library form a {
+  display: block;
+  padding-block: 0.625rem;
+  line-height: 1.5;
+}
+
+.reading article {
+  max-width: 70ch;
+}
+
+.reading article + article {
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 2px solid var(--mantine-color-techGold-5);
+}
+
+.reading article h2 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.reading article h3 {
+  margin-top: 1.75rem;
+}
+
+.reading p {
+  margin: 0.75rem 0;
+}
+
+.summary {
+  font-size: 1.125rem;
+}
+
+.scope,
+.evidence {
+  color: var(--mantine-color-dimmed);
+  font-size: 0.9rem;
+}
+
+.scope {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+.evidence {
+  margin-block: 1.5rem 0.5rem;
+  padding-inline-start: 1rem;
+  border-inline-start: 3px solid var(--mantine-color-techGold-5);
+}
+
+.actions {
+  display: flex;
+  gap: 0 1.5rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 48em) {
+  .reading {
+    display: block;
+  }
+
+  .reading nav {
+    position: static;
+    max-height: none;
+    margin-bottom: 1.5rem;
+  }
+}
+
+@media print {
+  .library :is(form, nav),
+  .intro,
+  .actions,
+  .reading:has(article:target) article:not(:target) {
+    display: none;
+  }
+
+  .library,
+  .scope,
+  .evidence {
+    background: white;
+    color: black;
+  }
+
+  .library,
+  .reading {
+    display: block;
+    padding: 0;
+    font-size: 11pt;
+  }
+
+  .reading article + article:not(:target) {
+    break-before: page;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
+  .library :is(h1, h2, h3, .scope) {
+    break-after: avoid;
+  }
+
+  .evidence {
+    break-inside: avoid;
+  }
+}
