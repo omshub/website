@@ -27,6 +27,19 @@ export function getCourseTableRows(courses: TPayloadCourses): CourseTableRow[] {
   }));
 }
 
+export function getHeroStats(rows: readonly CourseTableRow[], hoursSuffered?: number) {
+  return {
+    totalCourses: rows.length,
+    totalReviews: rows.reduce((sum, course) => sum + (course.numReviews || 0), 0),
+    hoursSuffered: hoursSuffered ?? Math.round(
+      rows.reduce(
+        (sum, course) => sum + (course.avgWorkload || 0) * (course.numReviews || 0),
+        0
+      )
+    ),
+  };
+}
+
 export interface CoursesTableProps {
   rows: readonly CourseTableRow[];
 }

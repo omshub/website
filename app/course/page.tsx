@@ -3,6 +3,7 @@ import { getCoursesDataStatic, getCourseStats } from '@/lib/staticData';
 import { buildPageMetadata } from '@/lib/siteMetadata';
 import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
 import { getCourseTableRows } from '../_components/courseTableRows';
+import BrowserCourseList from '../_components/BrowserCourseList';
 import CoursesTable from '../_components/CoursesTable';
 import { GT_COLORS } from '@/lib/theme';
 
@@ -13,7 +14,8 @@ export const metadata = buildPageMetadata({
   path: '/course',
 });
 
-export default async function CoursesPage() {
+async function courseTable() {
+  if (process.env.browserCourseData === 'true') return <BrowserCourseList />;
   const [coursesDataDynamic, coursesDataStatic] = await Promise.all([
     getCourseStats(),
     getCoursesDataStatic(),
@@ -22,7 +24,10 @@ export default async function CoursesPage() {
     coursesDataDynamic,
     coursesDataStatic
   );
+  return <CoursesTable rows={getCourseTableRows(coursesData)} />;
+}
 
+export default async function CoursesPage() {
   return (
     <Box>
       {/* Hero Section */}
@@ -52,7 +57,7 @@ export default async function CoursesPage() {
         </Container>
       </Box>
 
-      <CoursesTable rows={getCourseTableRows(coursesData)} />
+      {await courseTable()}
     </Box>
   );
 }

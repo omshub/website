@@ -46,7 +46,7 @@ const metadata = {
     name: 'Software Analysis and Test',
     departmentId: 'CS',
     courseNumber: '6035',
-    url: 'https://example.test/cs-6035',
+    url: 'https://omscs.gatech.edu/cs-6035',
     isFoundational: true,
     aliases: ['SAT'],
     isDeprecated: false,
@@ -259,6 +259,21 @@ afterEach(() => {
 });
 
 describe('ScheduleContent public data loading', () => {
+  it('loads review metrics and direct course links in preview without server data', async () => {
+    jest.replaceProperty(process, 'env', { ...process.env, browserCourseData: 'true' });
+    try {
+      const { fetchMock } = createFetch({
+        '/api/course-data/static/course-stats.json': () => response(200, courseStats),
+      });
+      mountSchedule((url) => fetchMock(new URL(url).pathname), <ScheduleContent />);
+      await screen.findByText('25470');
+      expect(screen.getByText('4.5')).toBeVisible();
+      expect(document.querySelector('a[href="/course/CS-6035"]')).toBeVisible();
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
   it('fetches the catalog and only the selected published term without speculative probes', async () => {
     const { fetchMock, counts, urls } = createFetch();
     mountSchedule(fetchMock);

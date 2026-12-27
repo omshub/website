@@ -7,7 +7,8 @@ import {
   SITE_URL,
 } from '@/lib/siteMetadata';
 import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
-import { getCourseTableRows } from './_components/courseTableRows';
+import { getCourseTableRows, getHeroStats } from './_components/courseTableRows';
+import BrowserCourseList from './_components/BrowserCourseList';
 import HeroSection from './_components/HeroSection';
 import CoursesTable from './_components/CoursesTable';
 import AuthErrorNotification from './_components/AuthErrorNotification';
@@ -48,6 +49,18 @@ export default async function HomePage({
   }>;
 }) {
   const { error, error_description, reason, message } = await searchParams;
+  const notification = error && (
+    <AuthErrorNotification
+      error={error}
+      errorDescription={error_description}
+      reason={reason}
+      message={message}
+    />
+  );
+  if (process.env.browserCourseData === 'true') {
+    return <>{notification}<BrowserCourseList home /></>;
+  }
+
   const [coursesDataDynamic, coursesDataStatic, globalStats] = await Promise.all([
     getCourseStats(),
     getCoursesDataStatic(),
@@ -58,35 +71,11 @@ export default async function HomePage({
     coursesDataStatic
   );
 
-  // Calculate stats on server
   const coursesArray = getCourseTableRows(coursesData);
-  const stats = {
-    totalCourses: coursesArray.length,
-    totalReviews: coursesArray.reduce(
-      (sum, course) => sum + (course.numReviews || 0),
-      0
-    ),
-    // Use global stats for hoursSuffered (accounts for semester weeks), fallback to simple calculation
-    hoursSuffered: globalStats?.hoursSuffered ?? Math.round(
-      coursesArray.reduce(
-        (sum, course) => sum + ((course.avgWorkload || 0) * (course.numReviews || 0)),
-        0
-      )
-    ),
-  };
-
   return (
     <>
-      {error && (
-        <AuthErrorNotification
-          error={error}
-          errorDescription={error_description}
-          reason={reason}
-          message={message}
-        />
-      )}
-      {/* Hero renders immediately on server - no JS required */}
-      <HeroSection stats={stats} />
+      {notification}
+      <HeroSection stats={getHeroStats(coursesArray, globalStats?.hoursSuffered)} />
 
       <CoursesTable rows={coursesArray} />
     </>

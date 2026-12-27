@@ -12,6 +12,7 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function SchedulePage() {
+  if (process.env.browserCourseData === 'true') return <ScheduleContent />;
   const [courseStats, initialData] = await Promise.all([
     getCourseStats(),
     getInitialScheduleData().catch(() => undefined),

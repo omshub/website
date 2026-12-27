@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getCoursesDataStatic } from '@/lib/staticData';
 import { buildPageMetadata } from '@/lib/siteMetadata';
 import RecentsContent from './_components/RecentsContent';
+import BrowserRecents from './_components/BrowserRecents';
 import { mapSupabaseReviewsToArray } from '@/lib/supabase/mappers';
 import {
   EMPTY_PUBLIC_REVIEW_PAGE,
@@ -26,10 +27,13 @@ export default async function RecentsPage() {
       console.error('Unable to load recent public reviews:', error);
       return EMPTY_PUBLIC_REVIEW_PAGE;
     }),
-    getCoursesDataStatic(),
+    process.env.browserCourseData === 'true' ? null : getCoursesDataStatic(),
   ]);
 
   const initialReviews = mapSupabaseReviewsToArray(reviewPage.reviews);
+  if (!coursesDataStatic) {
+    return <BrowserRecents initialReviews={initialReviews} initialHasMore={reviewPage.hasMore} />;
+  }
 
   return (
     <RecentsContent

@@ -5,6 +5,7 @@ import { loadTuition } from '@/lib/studentResources';
 import { programs as labels } from '../costs/format';
 import { programs } from './_lib';
 import Planner from './Planner';
+import BrowserPlanner from './BrowserPlanner';
 import styles from './planner.module.css';
 
 export async function generateMetadata({
@@ -23,10 +24,13 @@ export async function generateMetadata({
 }
 
 export default async function PlannerPage() {
-  const schedule = await loadTuition().catch((error: unknown) => {
-    unstable_rethrow(error);
-    return null;
-  });
+  const schedule =
+    process.env.browserCourseData === 'true'
+      ? undefined
+      : await loadTuition().catch((error: unknown) => {
+          unstable_rethrow(error);
+          return null;
+        });
 
   return (
     <div className={`${tools.workspace} ${styles.page}`}>
@@ -36,7 +40,11 @@ export default async function PlannerPage() {
           Plans stay in this browser. No account required.
         </p>
       </header>
-      <Planner schedule={schedule} />
+      {schedule === undefined ? (
+        <BrowserPlanner />
+      ) : (
+        <Planner schedule={schedule} />
+      )}
       <section aria-label='Program overview' className={styles.overview}>
         <h2 className={tools.sectionTitle}>Degree requirements by program</h2>
         <p>
