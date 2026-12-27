@@ -258,6 +258,7 @@ it.each(['#plan=v1.cs.ai.1.202702~CS-6515', '#plan=bad'])(
     const set = jest.spyOn(Storage.prototype, 'setItem');
     render(page());
     expect(screen.queryByLabelText('Specialization')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Find a course' })).toBeNull();
     expect(get.mock.calls.some(([key]) => key === guestKey)).toBe(false);
     expect(set.mock.calls.some(([key]) => key === guestKey)).toBe(false);
     expect(window.fetch).not.toHaveBeenCalled();

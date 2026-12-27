@@ -187,6 +187,13 @@ it.each([null, {}, { sub: owner }, { sub: owner, is_anonymous: true }])(
   },
 );
 
+it('reports a revoked database session even when the signed claims are still valid', async () => {
+  database.mockResolvedValueOnce(
+    Response.json({ message: 'Session expired' }, { status: 401 }),
+  );
+  await expect(listPlans(owner)).rejects.toMatchObject({ status: 401 });
+});
+
 it('refuses to create under another session after a cookie change', async () => {
   await expect(createPlan(other, 'Private', plan)).rejects.toMatchObject({
     status: 403,

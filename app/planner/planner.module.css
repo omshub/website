@@ -681,7 +681,17 @@
     flex: none;
   }
 }
+.page .find {
+  width: 100%;
+  margin-bottom: 1rem;
+}
+.page .search input {
+  scroll-margin-block-start: 8rem;
+}
 @media (min-width: 65em) {
+  .page .find {
+    display: none;
+  }
   .seasons {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

@@ -6,6 +6,13 @@ import Planner from '../Planner';
 import PlannerError from '../error';
 import { semesterChoices } from '../Timeline';
 
+beforeAll(() => {
+  HTMLElement.prototype.scrollIntoView = jest.fn();
+});
+afterAll(() => {
+  delete HTMLElement.prototype.scrollIntoView;
+});
+
 beforeEach(() => {
   window.history.replaceState(null, '', '/planner');
   window.localStorage.clear();
@@ -72,6 +79,8 @@ test('search, add, edit and undo by keyboard without publishing a course or addi
   change('Residency for estimates', 'inState');
   expect(progress()).toEqual(['Completed 0', 'Planned 0', 'Remaining 30']);
   const search = screen.getByLabelText('Search courses');
+  click('Find a course');
+  expect(search).toHaveFocus();
   change('Search courses', 'not a valid course');
   expect(screen.getByText(/No match in this track/)).toBeVisible();
   fireEvent.keyDown(search, { key: 'Escape' });

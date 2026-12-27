@@ -24,7 +24,8 @@ function failure(status: number) {
   return uncachedApiJson({ error: 'Could not access saved plans' }, { status });
 }
 
-function databaseFailure(error: { code: string }) {
+function databaseFailure(error: { code: string }, status: number) {
+  if (status === 401 || status === 403) return failure(status);
   return failure(error.code === '42501' ? 403 : 500);
 }
 
@@ -74,30 +75,30 @@ export async function POST(request: Request) {
 
     const plans = db.from('planner_plans');
     if (input.action === 'list') {
-      const { data, error } = await plans
+      const { data, error, status } = await plans
         .select(summaryColumns)
         .eq('owner_id', auth.userId)
         .order('updated_at', { ascending: false })
         .order('id');
-      if (error) return databaseFailure(error);
+      if (error) return databaseFailure(error, status);
       return uncachedApiJson(data.map(summary));
     }
     if (input.action === 'create') {
-      const { data, error } = await plans
+      const { data, error, status } = await plans
         .insert({ name: input.name, plan: planJson(input.plan) })
         .select(planColumns)
         .single();
-      if (error) return databaseFailure(error);
+      if (error) return databaseFailure(error, status);
       if (!data) return failure(500);
       return saved(data);
     }
     if (input.action === 'open') {
-      const { data, error } = await plans
+      const { data, error, status } = await plans
         .select(planColumns)
         .eq('owner_id', auth.userId)
         .eq('id', input.id)
         .maybeSingle();
-      if (error) return databaseFailure(error);
+      if (error) return databaseFailure(error, status);
       return data ? saved(data) : failure(404);
     }
 
@@ -107,19 +108,22 @@ export async function POST(request: Request) {
       revision: input.revision,
     };
     if (input.action === 'delete') {
-      const { data, error } = await plans.delete().match(match).select('id');
-      if (error) return databaseFailure(error);
+      const { data, error, status } = await plans
+        .delete()
+        .match(match)
+        .select('id');
+      if (error) return databaseFailure(error, status);
       if (data.length) return uncachedApiJson(null);
     } else {
       const changes =
         input.action === 'rename'
           ? { name: input.name }
           : { plan: planJson(input.plan) };
-      const { data, error } = await plans
+      const { data, error, status } = await plans
         .update(changes)
         .match(match)
         .select(planColumns);
-      if (error) return databaseFailure(error);
+      if (error) return databaseFailure(error, status);
       if (data.length) return saved(data[0]);
     }
 
@@ -130,7 +134,7 @@ export async function POST(request: Request) {
       .eq('owner_id', auth.userId)
       .eq('id', input.id)
       .maybeSingle();
-    if (current.error) return databaseFailure(current.error);
+    if (current.error) return databaseFailure(current.error, current.status);
     if (!current.data) return failure(404);
     return failure(current.data.revision === input.revision ? 403 : 409);
   } catch {

@@ -26,6 +26,12 @@ type Props = PlannerData & {
   actions?: ReactNode;
 };
 
+function focusAtTop(element: HTMLElement | null) {
+  if (!element) return;
+  element.focus({ preventScroll: true });
+  element.scrollIntoView({ block: 'start' });
+}
+
 export default function Worksheet(props: Props) {
   const [residency, setResidency] = useState<Residency>();
   return (
@@ -80,7 +86,7 @@ function ProgramPlan({
   const returnTo = useRef<HTMLElement | string | null>(null);
 
   useEffect(() => {
-    if (courseId) heading.current?.focus();
+    if (courseId) focusAtTop(heading.current);
     else if (typeof returnTo.current === 'string')
       document.getElementById(returnTo.current)?.focus();
     else returnTo.current?.focus();
@@ -98,7 +104,12 @@ function ProgramPlan({
     if (item && !preferred) setYear(item.term.slice(0, 4));
     setCourseId(id);
     setMessage('');
-    if (id === courseId) heading.current?.focus();
+    if (id === courseId) focusAtTop(heading.current);
+  }
+
+  function browse(term = '') {
+    setPreferred(term);
+    focusAtTop(search.current);
   }
 
   function close(destination: HTMLElement | string | null) {
@@ -126,6 +137,13 @@ function ProgramPlan({
 
   return (
     <>
+      <button
+        type='button'
+        className={`${styles.primary} ${styles.find}`}
+        onClick={() => browse()}
+      >
+        Find a course
+      </button>
       <div className={styles.settings}>
         <div className={styles.pair}>
           {switchProgram ? (
@@ -351,13 +369,7 @@ function ProgramPlan({
               </div>
             </>
           ) : (
-            <button
-              type='button'
-              onClick={() => {
-                setPreferred('');
-                search.current?.focus();
-              }}
-            >
+            <button type='button' onClick={() => browse()}>
               Explore courses
             </button>
           )}
@@ -377,10 +389,7 @@ function ProgramPlan({
             change,
             select,
           }}
-          browse={(term) => {
-            setPreferred(term);
-            search.current?.focus();
-          }}
+          browse={browse}
           apply={(next, term) => {
             change(
               next,

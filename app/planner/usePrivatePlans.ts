@@ -58,7 +58,7 @@ export function usePrivatePlans(owner: string | undefined): PrivatePlans {
       setActive(null);
       setPlans(null);
       setError(
-        'Your session changed. Reload the page and sign in again to open private plans.',
+        'Your session changed. Sign out, then sign in again to open private plans.',
       );
     }
     return status;
