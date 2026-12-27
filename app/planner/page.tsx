@@ -1,0 +1,72 @@
+import { unstable_rethrow } from 'next/navigation';
+import { studentResourceMetadata } from '@/lib/studentResourceMetadata';
+import { loadTuition } from '@/lib/studentResources';
+import { programs as labels } from '../costs/format';
+import { programs } from './_lib';
+import Planner from './Planner';
+import styles from './planner.module.css';
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const metadata = studentResourceMetadata(
+    '/planner',
+    'Georgia Tech degree planner for OMSCS, OMSA and OMSCyber',
+    'Plan courses by semester, check track requirements and estimate tuition and fees for Georgia Tech’s online master’s programs.',
+  );
+  return Object.keys(await searchParams).length
+    ? { ...metadata, robots: { index: false, follow: true } }
+    : metadata;
+}
+
+export default async function PlannerPage() {
+  const schedule = await loadTuition().catch((error: unknown) => {
+    unstable_rethrow(error);
+    return null;
+  });
+
+  return (
+    <div className={styles.page}>
+      <h1>Degree planner</h1>
+      <p className={styles.intro}>
+        Map out Georgia Tech courses by semester and see which requirements you
+        still need. No account required.
+      </p>
+      <noscript>
+        <p>Enable JavaScript to build and save a plan in this browser.</p>
+      </noscript>
+      <Planner schedule={schedule} />
+      <section aria-label='Program overview' className={styles.overview}>
+        <h2>Degree requirements by program</h2>
+        <p>
+          This is a planning aid, not an official degree audit. Confirm your
+          catalog year, grades and any exceptions with your advisor.
+        </p>
+        <dl>
+          {labels.map(({ value, label }) => {
+            const program = programs[value];
+            return (
+              <div key={value}>
+                <dt>
+                  {label} · {program.name}
+                </dt>
+                <dd>
+                  <strong>{program.credits} credits.</strong> Choose one of{' '}
+                  {program.tracks.length} tracks:{' '}
+                  {program.tracks.map((track) => track.name).join(', ')}.
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+        <p>
+          A planned course is not a confirmed offering. Check the{' '}
+          <a href='/schedule'>course schedule</a> and review{' '}
+          <a href='/costs'>tuition and fees</a> before registering.
+        </p>
+      </section>
+    </div>
+  );
+}

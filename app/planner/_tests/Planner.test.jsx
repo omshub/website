@@ -1,0 +1,288 @@
+import { MantineProvider } from '@mantine/core';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { syntheticSchedule } from '../../costs/_tests/syntheticSchedule';
+import { programs } from '../_lib';
+import Planner from '../Planner';
+import PlannerError from '../error';
+import { semesterChoices } from '../Timeline';
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '/planner');
+  window.localStorage.clear();
+});
+
+afterEach(() => jest.restoreAllMocks());
+
+function planner(schedule = syntheticSchedule) {
+  return render(
+    <MantineProvider>
+      <Planner schedule={schedule} />
+    </MantineProvider>,
+  );
+}
+
+function change(label, value) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function click(name) {
+  fireEvent.click(screen.getByRole('button', { name }));
+}
+
+function add(code, term = '203202') {
+  change('Search courses', code);
+  change('Semester', term);
+  click('Add course');
+}
+
+function progress() {
+  return within(screen.getByRole('region', { name: 'Degree progress' }))
+    .getAllByRole('listitem')
+    .map((el) => el.textContent);
+}
+
+test('search, add, edit and undo by keyboard without publishing a course or adding it twice', () => {
+  const network = jest.fn();
+  const original = window.fetch;
+  window.fetch = network;
+  const { container } = planner();
+  expect(progress()).toEqual(['Completed 0', 'Planned 0', 'Remaining 30']);
+  const search = screen.getByLabelText('Search courses');
+  change('Search courses', 'not a valid course');
+  expect(screen.getByText(/No match in this track/)).toBeVisible();
+  fireEvent.keyDown(search, { key: 'Escape' });
+  expect(search).toHaveValue('');
+  change('Search courses', 'cs6515');
+  fireEvent.keyDown(search, { key: 'Enter' });
+  expect(screen.getByLabelText('Semester')).toHaveFocus();
+  expect(screen.getByText(/No courses yet/)).toBeVisible();
+  change('Semester', '202308');
+  click('Add course');
+  expect(search).toHaveFocus();
+  expect(progress()).toEqual(['Completed 0', 'Planned 3', 'Remaining 27']);
+  change('Search courses', 'CS-6515');
+  expect(screen.getByText(/Already in Fall 2023/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Add course' })).toBeDisabled();
+  click('Mark complete: CS 6515');
+  expect(progress()).toEqual(['Completed 3', 'Planned 0', 'Remaining 27']);
+  click('Edit: CS 6515');
+  change('Move CS 6515 to', '203205');
+  click('Move');
+  expect(screen.getByRole('heading', { name: 'Summer 2032' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Fall 2023' })).toBeNull();
+  click('Undo completion: CS 6515');
+  expect(progress()[1]).toBe('Planned 3');
+  click('Edit: CS 6515');
+  click('Remove course');
+  expect(progress()[2]).toBe('Remaining 30');
+  expect(window.location.href).toBe('http://localhost/planner');
+  window.fetch = original;
+  expect(network).not.toHaveBeenCalled();
+  expect(container.querySelector('form')).toBeNull();
+  expect(
+    Array.from(container.querySelectorAll('a'), (el) =>
+      el.getAttribute('href'),
+    ),
+  ).toEqual(['/schedule', '/costs']);
+});
+
+test('retains independent plans, tracks and completion after reload, then clears only with consent', () => {
+  const first = planner();
+  add('6515');
+  click('Mark complete: CS 6515');
+  change('Track', 'ml');
+  expect(
+    screen.getByRole('button', { name: 'Undo completion: CS 6515' }),
+  ).toBeVisible();
+  change('Program', 'a');
+  expect(screen.getByText(/No courses yet/)).toBeVisible();
+  change('Track', 'business');
+  const options = screen.getByLabelText('Course').options;
+  change('Course', options[1].value);
+  click('Add course');
+  first.unmount();
+  planner();
+  expect(screen.getByLabelText('Program')).toHaveValue('a');
+  expect(screen.getByLabelText('Track')).toHaveValue('business');
+  expect(screen.getByRole('button', { name: /Mark complete:/ })).toBeVisible();
+  change('Program', 'cs');
+  expect(screen.getByLabelText('Track')).toHaveValue('ml');
+  expect(progress()[0]).toBe('Completed 3');
+  jest
+    .spyOn(window, 'confirm')
+    .mockReturnValueOnce(false)
+    .mockReturnValueOnce(true);
+  click('Clear plan');
+  expect(progress()[0]).toBe('Completed 3');
+  click('Clear plan');
+  expect(progress()[0]).toBe('Completed 0');
+  change('Program', 'a');
+  expect(screen.getByRole('button', { name: /Mark complete:/ })).toBeVisible();
+});
+
+test.each(Object.values(programs))(
+  '$name tracks offer real choices through the requirement list',
+  (program) => {
+    planner();
+    change('Program', program.id);
+    for (const track of program.tracks) {
+      change('Track', track.id);
+      const requirements = screen.getByRole('region', {
+        name: 'Track requirements',
+      });
+      const group = requirements.querySelector('details');
+      fireEvent.click(group.querySelector('summary'));
+      const choice = group.querySelector('button');
+      fireEvent.click(choice);
+      expect(screen.getByLabelText('Semester')).toHaveFocus();
+      expect(
+        screen.getByLabelText('Course').selectedOptions[0].textContent,
+      ).toBe(choice.textContent);
+      expect(screen.getByRole('button', { name: 'Add course' })).toBeEnabled();
+      expect(requirements).toHaveTextContent(program.source);
+    }
+  },
+);
+
+test('combines all term credits under one fee, uses residency and never reuses a different term’s rate', () => {
+  planner();
+  change('Residency for estimates', 'inState');
+  add('6515');
+  expect(screen.getByText('Estimated $310.14')).toBeVisible();
+  add('7641');
+  expect(screen.getByText('Estimated $627.53')).toBeVisible();
+  change('Residency for estimates', 'outOfState');
+  expect(screen.getByText('Estimated $687.59')).toBeVisible();
+  click('Edit: CS 6515');
+  change('Move CS 6515 to', '202308');
+  click('Move');
+  expect(screen.getByText('Estimate unavailable')).toBeVisible();
+  expect(screen.getByText('Estimated $340.17')).toBeVisible();
+  expect(
+    screen.getAllByRole('heading', { level: 3 }).map((el) => el.textContent),
+  ).toEqual(['Fall 2023', 'Spring 2032']);
+});
+
+test('a specific topics section is distinct from other courses with the same number', () => {
+  planner();
+  change('Search courses', 'CS 8803');
+  expect(screen.getByRole('button', { name: 'Add course' })).toBeDisabled();
+  add('CS 8803 O08');
+  expect(
+    screen.getByRole('button', { name: 'Edit: CS 8803 O08' }),
+  ).toBeVisible();
+  expect(progress()[1]).toBe('Planned 3');
+});
+
+test('five practicum credits do not grant eligibility or count again under a different prefix', () => {
+  planner();
+  change('Program', 'cy');
+  change('Residency for estimates', 'outOfCountry');
+  add('CS 6727');
+  expect(progress()).toEqual(['Completed 0', 'Planned 5', 'Remaining 27']);
+  expect(screen.getByText('Estimated $1,627.92')).toBeVisible();
+  expect(
+    screen.getByText(/eight completed courses before the practicum/),
+  ).toBeVisible();
+  add('ECE 6727');
+  expect(progress()[1]).toBe('Planned 5');
+  expect(screen.getByText(/Possible overlap/)).toBeVisible();
+  expect(screen.getByText(/does not verify permits/)).toBeVisible();
+});
+
+test('a failed tuition load leaves a working plan', () => {
+  planner(null);
+  add('6515');
+  expect(progress()[1]).toBe('Planned 3');
+  expect(screen.getByText(/Tuition estimates are unavailable/)).toBeVisible();
+  expect(screen.queryByText(/\$/)).toBeNull();
+});
+
+test('defaults use Georgia time even when the UTC month is already May', () => {
+  expect(semesterChoices(new Date('2032-05-01T03:59Z'), null).initial).toBe(
+    '203202',
+  );
+  expect(semesterChoices(new Date('2032-05-01T04:00Z'), null).initial).toBe(
+    '203205',
+  );
+  expect(
+    semesterChoices(new Date('2032-01-21T04:00Z'), syntheticSchedule).initial,
+  ).toBe('203205');
+});
+
+test.each(['getItem', 'setItem'])(
+  'denied %s retains edits in memory and offers retry',
+  (method) => {
+    const denied = jest
+      .spyOn(Storage.prototype, method)
+      .mockImplementation(() => {
+        throw new DOMException('Denied');
+      });
+    const first = planner();
+    add('6515');
+    change('Program', 'cy');
+    change('Program', 'cs');
+    expect(progress()[1]).toBe('Planned 3');
+    expect(screen.getByRole('alert')).toHaveTextContent('memory only');
+    denied.mockRestore();
+    click('Retry saving');
+    first.unmount();
+    planner();
+    expect(progress()[1]).toBe('Planned 3');
+  },
+);
+
+test('recovers valid courses from damaged storage and preserves the original until confirmed', () => {
+  const first = planner();
+  add('6515');
+  first.unmount();
+  const key = localStorage.key(0);
+  const stored = JSON.parse(localStorage.getItem(key));
+  stored.plans.cs.items.push(
+    null,
+    { ...stored.plans.cs.items[0], term: '203209' },
+    { ...stored.plans.cs.items[0], completed: true },
+  );
+  const damaged = JSON.stringify(stored);
+  localStorage.setItem(key, damaged);
+  const recovered = planner();
+  expect(progress()).toEqual(['Completed 3', 'Planned 0', 'Remaining 27']);
+  add('7641');
+  expect(localStorage.getItem(key)).toBe(damaged);
+  jest.spyOn(window, 'confirm').mockReturnValue(true);
+  click('Save recovered plans');
+  recovered.unmount();
+  planner();
+  expect(progress()).toEqual(['Completed 3', 'Planned 3', 'Remaining 24']);
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('malformed JSON and concurrent edits are not overwritten', () => {
+  const first = planner();
+  add('6515');
+  first.unmount();
+  const key = localStorage.key(0);
+  localStorage.setItem(key, '{');
+  const next = planner();
+  add('7641');
+  expect(localStorage.getItem(key)).toBe('{');
+  next.unmount();
+  localStorage.clear();
+  planner();
+  localStorage.setItem(key, 'different tab');
+  add('6515');
+  expect(screen.getByRole('alert')).toHaveTextContent('another tab');
+  expect(localStorage.getItem(key)).toBe('different tab');
+});
+
+test('route retry resets without exposing exception data', () => {
+  const reset = jest.fn();
+  render(
+    <MantineProvider>
+      <PlannerError error={new Error('CS-6515')} reset={reset} />
+    </MantineProvider>,
+  );
+  expect(screen.queryByText(/CS-6515/)).toBeNull();
+  click('Try again');
+  expect(reset).toHaveBeenCalledTimes(1);
+});
