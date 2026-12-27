@@ -1,8 +1,7 @@
 import { Metadata } from 'next';
 import LazyScheduleContent from './_components/LazyScheduleContent';
 
-import { getCoursesDataStatic, getCourseStats } from '@/lib/staticData';
-import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
+import { getCourseStats } from '@/lib/staticData';
 
 export const metadata: Metadata = {
   title: 'Course Schedule - OMSHub',
@@ -10,14 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SchedulePage() {
-  const [coursesDataDynamic, coursesDataStatic] = await Promise.all([
-    getCourseStats(),
-    getCoursesDataStatic(),
-  ]);
-  const coursesData = mapDynamicCoursesDataToCourses(
-    coursesDataDynamic,
-    coursesDataStatic
-  );
+  const courseStats = await getCourseStats();
 
-  return <LazyScheduleContent allCourseData={coursesData} />;
+  return <LazyScheduleContent courseStats={courseStats} />;
 }

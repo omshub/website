@@ -43,8 +43,8 @@ import {
   IconChevronDown,
   IconSelector,
 } from '@tabler/icons-react';
-import { Course, TCourseId } from '@/lib/types';
-import { GT_COLORS } from '@/lib/theme';
+import { TCourseId, TCourseStats } from '@/lib/types';
+import { CSS_STAT_COLORS, GT_COLORS } from '@/lib/theme';
 import {
   getFutureCandidates,
   getInitialActiveSemester,
@@ -216,12 +216,12 @@ interface GroupedScheduleSections {
 }
 
 interface ScheduleContentProps {
-  allCourseData?: Partial<Record<TCourseId, Course>>;
+  courseStats?: TCourseStats;
 }
 
 const scheduleTableHeaderHeight = sharedTableHeaderHeight;
-const currentScheduleTableColumns = '90px 80px minmax(250px, 2fr) minmax(120px, 1fr) 90px 85px 75px 120px 75px';
-const historicalScheduleTableColumns = '90px minmax(250px, 2fr) minmax(120px, 1fr) 90px 85px 75px 120px 75px';
+const currentScheduleTableColumns = '100px 100px minmax(250px, 2fr) minmax(120px, 1fr) 90px 85px 75px 120px 75px';
+const historicalScheduleTableColumns = '100px minmax(250px, 2fr) minmax(120px, 1fr) 90px 85px 75px 120px 75px';
 
 export function getScheduleTablePaperProps() {
   return getSharedTablePaperProps();
@@ -347,12 +347,98 @@ export function getSearchScore(section: CourseSection, query: string): number {
   return 0; // No match
 }
 
-type SortField = 'courseId' | 'difficulty' | 'workload' | 'overall';
+export type SortField = 'courseId' | 'difficulty' | 'workload' | 'overall';
+
+export function compareScheduleSections(
+  a: CourseSection,
+  b: CourseSection,
+  sortBy: SortField | null,
+  reverseSortDirection: boolean
+): number {
+  const compareNullableMetric = (left: number | null | undefined, right: number | null | undefined) => {
+    const leftMissing = left === null || left === undefined;
+    const rightMissing = right === null || right === undefined;
+    if (leftMissing && rightMissing) return 0;
+    if (leftMissing) return 1;
+    if (rightMissing) return -1;
+    return reverseSortDirection ? right - left : left - right;
+  };
+
+  switch (sortBy) {
+    case 'difficulty':
+      return compareNullableMetric(a.avgDifficulty, b.avgDifficulty);
+    case 'workload':
+      return compareNullableMetric(a.avgWorkload, b.avgWorkload);
+    case 'overall':
+      return compareNullableMetric(a.avgOverall, b.avgOverall);
+    case 'courseId': {
+      const comparison = a.courseId.localeCompare(b.courseId);
+      return reverseSortDirection ? -comparison : comparison;
+    }
+    default: {
+      const comparison = a.courseId.localeCompare(b.courseId);
+      return reverseSortDirection ? -comparison : comparison;
+    }
+  }
+}
+
+export interface ScheduleFilterSortOptions {
+  searchQuery: string;
+  showFoundationalOnly: boolean;
+  hasSelectedSpecialization: boolean;
+  sortBy: SortField | null;
+  reverseSortDirection: boolean;
+}
+
+export function filterAndSortScheduleSections(
+  sections: CourseSection[],
+  options: ScheduleFilterSortOptions
+): CourseSection[] {
+  if (!Array.isArray(sections)) {
+    return [];
+  }
+
+  const {
+    searchQuery,
+    showFoundationalOnly,
+    hasSelectedSpecialization,
+    sortBy,
+    reverseSortDirection,
+  } = options;
+
+  // The foundational toggle is only visible in All Courses; a selected
+  // specialization must never inherit a hidden filter.
+  const foundationalSections =
+    showFoundationalOnly && !hasSelectedSpecialization
+      ? sections.filter((section) => section.isFoundational)
+      : sections;
+
+  const scored = foundationalSections.map((section) => ({
+    section,
+    score: getSearchScore(section, searchQuery),
+  }));
+
+  return scored
+    .filter((item) => item.score > 0)
+    .sort((a, b) => {
+      if (searchQuery && b.score !== a.score) {
+        return b.score - a.score;
+      }
+      return compareScheduleSections(a.section, b.section, sortBy, reverseSortDirection);
+    })
+    .map((item) => item.section);
+}
 
 function SortableHeader({ children, reversed, sorted, onSort, ta = 'left', px = 'sm', py = 'sm' }: any) {
   const Icon = sorted ? (reversed ? IconChevronUp : IconChevronDown) : IconSelector;
   return (
-    <Box role="columnheader" px={px} py={py} style={getScheduleHeaderCellStyle(ta)}>
+    <Box
+      role="columnheader"
+      aria-sort={sorted ? (reversed ? 'descending' : 'ascending') : undefined}
+      px={px}
+      py={py}
+      style={getScheduleHeaderCellStyle(ta)}
+    >
       {onSort ? (
         <UnstyledButton onClick={onSort} style={{ display: 'flex', alignItems: 'center', gap: 4, justifyContent: ta === 'center' ? 'center' : 'flex-start', width: '100%' }}>
           <Text fw={600} size="sm" c="white" style={{ whiteSpace: 'nowrap' }}>
@@ -369,7 +455,7 @@ function SortableHeader({ children, reversed, sorted, onSort, ta = 'left', px = 
   );
 }
 
-export default function ScheduleContent({ allCourseData = {} }: ScheduleContentProps) {
+export default function ScheduleContent({ courseStats = {} }: ScheduleContentProps) {
   const pastSemesters = useMemo(() => getPastSemesters(), []);
   const initialActiveSemester = getInitialActiveSemester(pastSemesters);
   const [semesters, setSemesters] = useState(pastSemesters);
@@ -523,7 +609,7 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
           const sections = courseData.sections || [];
 
           for (const section of sections) {
-            const extraData = allCourseData?.[courseId as TCourseId] || ({} as Partial<Course>);
+            const stats = courseStats[courseId as TCourseId];
             combinedSections.push({
               crn: section.crn,
               courseId,
@@ -536,11 +622,11 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
               seatsAvailable: section.seatsAvailable,
               waitlist: section.waitCount || 0,
               url: courseInfo?.url || null,
-              isFoundational: courseInfo?.isFoundational || extraData?.isFoundational || false,
-              avgDifficulty: extraData?.avgDifficulty || null,
-              avgWorkload: extraData?.avgWorkload || null,
-              avgOverall: extraData?.avgOverall || null,
-              numReviews: extraData?.numReviews || 0,
+              isFoundational: Boolean(courseInfo?.isFoundational),
+              avgDifficulty: stats?.avgDifficulty ?? null,
+              avgWorkload: stats?.avgWorkload ?? null,
+              avgOverall: stats?.avgOverall ?? null,
+              numReviews: stats?.numReviews ?? 0,
             });
           }
         }
@@ -605,48 +691,17 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
   }, [selectedSpec]);
 
   // Filter and sort with alias priority
-  const filteredAndSortedSections = useMemo(() => {
-    if (!Array.isArray(sections)) {
-      return [];
-    }
-
-    const filteredByFoundational = showFoundationalOnly
-      ? sections.filter(s => s.isFoundational)
-      : sections;
-
-    const scored = filteredByFoundational.map((section) => ({
-      section,
-      score: getSearchScore(section, searchQuery),
-    }));
-
-    return scored
-      .filter((item) => item.score > 0)
-      .sort((a, b) => {
-        if (searchQuery && b.score !== a.score) {
-          return b.score - a.score;
-        }
-
-        let comparison = 0;
-        switch (sortBy) {
-          case 'courseId':
-            comparison = a.section.courseId.localeCompare(b.section.courseId);
-            break;
-          case 'difficulty':
-            comparison = (a.section.avgDifficulty || 0) - (b.section.avgDifficulty || 0);
-            break;
-          case 'workload':
-            comparison = (a.section.avgWorkload || 0) - (b.section.avgWorkload || 0);
-            break;
-          case 'overall':
-            comparison = (a.section.avgOverall || 0) - (b.section.avgOverall || 0);
-            break;
-          default:
-            comparison = a.section.courseId.localeCompare(b.section.courseId);
-        }
-        return reverseSortDirection ? -comparison : comparison;
-      })
-      .map((item) => item.section);
-  }, [sections, searchQuery, showFoundationalOnly, sortBy, reverseSortDirection]);
+  const filteredAndSortedSections = useMemo(
+    () =>
+      filterAndSortScheduleSections(sections, {
+        searchQuery,
+        showFoundationalOnly,
+        hasSelectedSpecialization: Boolean(selectedSpec),
+        sortBy,
+        reverseSortDirection,
+      }),
+    [sections, searchQuery, showFoundationalOnly, selectedSpec, sortBy, reverseSortDirection]
+  );
 
   const setSorting = (field: SortField) => {
     const reversed = field === sortBy ? !reverseSortDirection : false;
@@ -729,9 +784,9 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
     if (value === null || value === undefined) return <Text size="sm" c="dimmed">-</Text>;
     const maxWorkload = 30;
     const percentage = Math.min((value / maxWorkload) * 100, 100);
-    let textColor = '#0d6650', progressColor = 'teal';
-    if (value >= 20) { textColor = '#c92a2a'; progressColor = 'red'; }
-    else if (value >= 12) { textColor = '#7a5d00'; progressColor = 'yellow'; }
+    let textColor: string = CSS_STAT_COLORS.teal, progressColor = 'teal';
+    if (value >= 20) { textColor = CSS_STAT_COLORS.orange; progressColor = 'red'; }
+    else if (value >= 12) { textColor = CSS_STAT_COLORS.gold; progressColor = 'yellow'; }
     return (
       <Tooltip label={`${value.toFixed(1)} hours per week`}>
         <Box w={65}>
@@ -745,14 +800,14 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
   // Get overall rating display
   const getOverallDisplay = (value: number | null | undefined, numReviews: number | undefined, courseId: string) => {
     if (value === null || value === undefined) return <Text size="sm" c="dimmed">-</Text>;
-    let textColor = '#c92a2a', iconColor = 'var(--mantine-color-red-filled)';
-    if (value >= 4) { textColor = '#256029'; iconColor = 'var(--mantine-color-green-filled)'; }
-    else if (value >= 3) { textColor = '#0d6650'; iconColor = 'var(--mantine-color-teal-filled)'; }
+    let textColor: string = CSS_STAT_COLORS.orange, iconColor: string = CSS_STAT_COLORS.orange;
+    if (value >= 4) { textColor = CSS_STAT_COLORS.lime; iconColor = CSS_STAT_COLORS.lime; }
+    else if (value >= 3) { textColor = CSS_STAT_COLORS.teal; iconColor = CSS_STAT_COLORS.teal; }
     return (
       <Tooltip label={numReviews ? `${numReviews} reviews` : 'No reviews'}>
         <Anchor component={Link} href={`/course/${courseId}`} style={{ textDecoration: 'none' }}>
           <Group gap={4} justify="center" wrap="nowrap">
-            <IconStar size={14} fill={iconColor} color={iconColor} />
+            <IconStar size={14} style={{ color: iconColor, fill: iconColor }} />
             <Text size="sm" fw={600} style={{ color: textColor }}>{value.toFixed(1)}</Text>
           </Group>
         </Anchor>
@@ -924,7 +979,7 @@ export default function ScheduleContent({ allCourseData = {} }: ScheduleContentP
       <Box
         role="table"
         style={{
-          minWidth: isLatestAvailableSemester ? 985 : 905,
+          minWidth: isLatestAvailableSemester ? 1015 : 915,
           ['--table-border-color' as string]: sharedTableBorderColor,
           ['--table-header-border-color' as string]: sharedTableHeaderBorderColor,
         }}

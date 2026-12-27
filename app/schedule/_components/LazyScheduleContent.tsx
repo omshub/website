@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { Container, Skeleton, Stack } from '@mantine/core';
+import { TCourseStats } from '@/lib/types';
 
 const ScheduleContent = dynamic(() => import('./ScheduleContent'), {
   ssr: false,
@@ -16,12 +17,10 @@ const ScheduleContent = dynamic(() => import('./ScheduleContent'), {
   ),
 });
 
-import { Course, TCourseId } from '@/lib/types';
-
 interface LazyScheduleContentProps {
-  allCourseData: Record<TCourseId, Course>;
+  courseStats?: TCourseStats;
 }
 
-export default function LazyScheduleContent({ allCourseData }: LazyScheduleContentProps) {
-  return <ScheduleContent allCourseData={allCourseData} />;
+export default function LazyScheduleContent({ courseStats }: LazyScheduleContentProps) {
+  return <ScheduleContent courseStats={courseStats} />;
 }
