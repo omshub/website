@@ -22,6 +22,10 @@ jobs:
   eslint:
     name: Run eslint scanning
     runs-on: ubuntu-latest
+    # GitHub uses the matrix key and value to compare SARIF results with main.
+    strategy:
+      matrix:
+        node-version: [24.x]
     permissions:
       contents: read
       security-events: write
