@@ -111,6 +111,115 @@ test.each([
   },
 );
 
+const byteLimit = 512 * 1024;
+const guidePath = 'static/student-guides.json';
+
+function chunked(...chunks) {
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(chunk);
+        controller.close();
+      },
+    }),
+  );
+}
+
+const multilingualGuides = {
+  schemaVersion: 1,
+  guides: [{ ...guide, title: 'Résumé' }],
+};
+
+function guideBytes(size) {
+  const body = Buffer.from(
+    '\uFEFF' +
+      JSON.stringify({ ...multilingualGuides, notes: 'é'.repeat(150000) }),
+  );
+  return Buffer.concat([body, Buffer.alloc(size - body.length, 32)]);
+}
+
+test('accepts the exact byte limit with a split BOM and UTF-8 sequence', async () => {
+  const bytes = guideBytes(byteLimit);
+  const split = bytes.indexOf('é') + 1;
+  upstream.mockResolvedValueOnce(
+    chunked(
+      bytes.subarray(0, 1),
+      bytes.subarray(1, split),
+      bytes.subarray(split),
+    ),
+  );
+  expect(await (await request(guidePath)).json()).toEqual(multilingualGuides);
+});
+
+test('rejects chunked multibyte overruns and invalid UTF-8 without caching errors', async () => {
+  const invalid = Buffer.from(JSON.stringify(guides));
+  invalid[invalid.indexOf(guide.title)] = 0xff;
+  const oversized = guideBytes(555860);
+  const extraByte = guideBytes(byteLimit + 1);
+  upstream
+    .mockResolvedValueOnce(
+      chunked(oversized.subarray(0, 200000), oversized.subarray(200000)),
+    )
+    .mockResolvedValueOnce(
+      chunked(extraByte.subarray(0, byteLimit), extraByte.subarray(byteLimit)),
+    )
+    .mockResolvedValueOnce(chunked(invalid))
+    .mockResolvedValueOnce(
+      chunked(Buffer.from(JSON.stringify(guides)), Buffer.from([0xe2, 0x82])),
+    )
+    .mockResolvedValueOnce(Response.json(guides));
+  for (let i = 0; i < 4; i++) {
+    const response = await request(guidePath);
+    expect(response.status).toBe(502);
+    expect(response.body).toBeNull();
+    expect(response.headers.get('cache-control')).toContain('no-store');
+  }
+  expect(await (await request(guidePath)).json()).toEqual(guides);
+});
+
+test.each([
+  [
+    'oversized header',
+    { 'Content-Length': String(byteLimit + 1) },
+    Buffer.from(' '),
+  ],
+  [
+    'underreported body',
+    { 'Content-Length': '1' },
+    Buffer.alloc(byteLimit + 1, 32),
+  ],
+  ['invalid encoding', {}, Buffer.from([0xff])],
+])('stops reading on %s', async (_reason, headers, chunk) => {
+  const cancel = jest.fn();
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(chunk);
+    },
+    cancel,
+  });
+  upstream.mockResolvedValueOnce(new Response(stream, { headers }));
+  expect((await request(guidePath)).status).toBe(502);
+  expect(cancel).toHaveBeenCalledTimes(1);
+  expect(stream.locked).toBe(false);
+});
+
+test('an aborted stream never publishes a partial body and can be retried', async () => {
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(Buffer.from(JSON.stringify(tuition)));
+    },
+    pull(controller) {
+      controller.error(new DOMException('Aborted', 'AbortError'));
+    },
+  });
+  upstream
+    .mockResolvedValueOnce(new Response(stream))
+    .mockResolvedValueOnce(Response.json(tuition));
+  const { loadTuition } = require('../studentResources');
+  await expect(loadTuition()).rejects.toThrow(/^Tuition unavailable$/);
+  await expect(loadTuition()).resolves.toStrictEqual(tuition);
+});
+
 test('preview reads only projected public files without credentials', async () => {
   process.env.VERCEL_ENV = 'preview';
   const {
