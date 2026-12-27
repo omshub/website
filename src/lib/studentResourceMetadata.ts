@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export function studentResourceMetadata(
-  path: '/documents' | '/costs',
+  path: '/documents' | '/costs' | '/planner',
   title: string,
   description: string,
 ): Metadata {
