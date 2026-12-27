@@ -44,8 +44,8 @@ const snapshot = {
 const index = {
   schemaVersion: 1,
   terms: [
-    { term: '202702', termName: 'Spring 2027', lastUpdated: '2026-11-03T20:14:55Z' },
-    { term: '202608', termName: 'Fall 2026', lastUpdated: '2026-10-01T12:00:00Z' },
+    { term: '202702', termName: 'Spring 2027', lastUpdated: '2026-11-03T20:14:55.000Z' },
+    { term: '202608', termName: 'Fall 2026', lastUpdated: '2026-10-01T12:00:00.000Z' },
   ],
 };
 
@@ -137,7 +137,7 @@ describe('registration data', () => {
     expect(result.notice).toEqual({
       kind: 'stale-index',
       message: expect.stringContaining(
-        formatPublishedTimestamp('2026-11-03T20:14:55Z'),
+        formatPublishedTimestamp('2026-11-03T20:14:55.000Z'),
       ),
     });
     expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(

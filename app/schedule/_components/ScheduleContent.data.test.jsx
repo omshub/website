@@ -334,6 +334,57 @@ describe('ScheduleContent public data loading', () => {
     expect(counts.get(paths.term(futureTerm))).toBe(1);
   });
 
+  it.each([
+    [
+      'mismatched label',
+      { term: '202702', termName: 'Summer 2023', lastUpdated: timestamps.future },
+    ],
+    [
+      'zero timestamp',
+      { term: '202702', termName: 'Spring 2027', lastUpdated: '0' },
+    ],
+    [
+      'invalid calendar date',
+      { term: '202702', termName: 'Spring 2027', lastUpdated: '2026-02-30T00:00:00.000Z' },
+    ],
+  ])(
+    'ignores corrupt saved metadata (%s) on 503 and keeps the visible term and request consistent',
+    async (_label, corruptTerm) => {
+      sessionStorage.setItem(
+        PUBLISHED_INDEX_STORAGE_KEY,
+        JSON.stringify({ schemaVersion: 1, terms: [corruptTerm] }),
+      );
+      const { fetchMock, counts, urls } = createFetch({
+        [paths.index]: () => response(503),
+      });
+      mountSchedule(fetchMock);
+
+      await screen.findByText('25469');
+      const semesterSelect = screen
+        .getAllByLabelText('Semester')
+        .find((element) => element.tagName === 'INPUT');
+      if (!semesterSelect) throw new Error('Semester select input not found');
+
+      const requestedTerms = urls()
+        .map((url) => url.match(/^\/api\/course-data\/data\/(20\d{2}(?:02|05|08))\.json$/))
+        .filter(Boolean)
+        .map((match) => match[1]);
+      expect(requestedTerms).toEqual([futureTerm]);
+      const expectedLabel = getTermLabel(requestedTerms[0]);
+      expect(semesterSelect.value).toBe(expectedLabel);
+      expect(screen.getByText(`${expectedLabel} Courses`)).toBeTruthy();
+      expect(screen.queryByText('Published term list is stale')).toBeNull();
+      expect(screen.getByText('Published term list unavailable')).toBeTruthy();
+      expect(
+        screen.getByText(
+          new RegExp(`Using the current registration term ${getTermLabel(futureTerm)}`),
+        ),
+      ).toBeTruthy();
+      expect(counts.get(paths.term(futureTerm))).toBe(1);
+      expect(sessionStorage.getItem(PUBLISHED_INDEX_STORAGE_KEY)).toBe(null);
+    },
+  );
+
   it('ignores malformed or unsupported saved term indexes and falls back to the current registration term', async () => {
     sessionStorage.setItem(
       PUBLISHED_INDEX_STORAGE_KEY,

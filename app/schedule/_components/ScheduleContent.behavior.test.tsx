@@ -5,7 +5,7 @@ import ScheduleContent, {
   filterAndSortScheduleSections,
 } from './ScheduleContent';
 import { resetCourseDataForTests } from '@/lib/courseData';
-import { getInitialActiveSemester, getPastSemesters } from '../_lib/semesters';
+import { getInitialActiveSemester, getPastSemesters, getTermLabel } from '../_lib/semesters';
 import { CSS_STAT_COLORS } from '@/lib/theme';
 
 jest.mock('next/link', () => {
@@ -326,7 +326,7 @@ const setupFetch = () => {
           terms: [
             {
               term: activeTerm,
-              termName: 'Current Term',
+              termName: getTermLabel(activeTerm),
               lastUpdated: '2026-12-26T12:00:00.000Z',
             },
           ],

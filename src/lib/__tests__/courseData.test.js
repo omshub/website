@@ -215,25 +215,34 @@ describe('courseData loader', () => {
       }
     };
 
-    sessionStorage.setItem(PUBLISHED_INDEX_STORAGE_KEY, '{not-json');
-    fetchMock.mockResolvedValueOnce(response(503));
-    expect(await rejectionMessage(getPublishedTermsIndex())).toBe(
-      'Failed to fetch published term list: 503',
-    );
-    expect(sessionStorage.getItem(PUBLISHED_INDEX_STORAGE_KEY)).toBe(null);
-
-    sessionStorage.setItem(
-      PUBLISHED_INDEX_STORAGE_KEY,
+    const invalidSavedIndexes = [
+      '{not-json',
       JSON.stringify({
         schemaVersion: 1,
         terms: [{ term: '210002', termName: 'Spring 2100', lastUpdated: '2026-12-27T06:17:12.323Z' }],
       }),
-    );
-    fetchMock.mockResolvedValueOnce(response(503));
-    expect(await rejectionMessage(getPublishedTermsIndex())).toBe(
-      'Failed to fetch published term list: 503',
-    );
-    expect(sessionStorage.getItem(PUBLISHED_INDEX_STORAGE_KEY)).toBe(null);
+      JSON.stringify({
+        schemaVersion: 1,
+        terms: [{ term: '202702', termName: 'Summer 2023', lastUpdated: '2026-12-27T06:17:12.323Z' }],
+      }),
+      JSON.stringify({
+        schemaVersion: 1,
+        terms: [{ term: '202702', termName: 'Spring 2027', lastUpdated: '0' }],
+      }),
+      JSON.stringify({
+        schemaVersion: 1,
+        terms: [{ term: '202702', termName: 'Spring 2027', lastUpdated: '2026-02-30T00:00:00.000Z' }],
+      }),
+    ];
+
+    for (const saved of invalidSavedIndexes) {
+      sessionStorage.setItem(PUBLISHED_INDEX_STORAGE_KEY, saved);
+      fetchMock.mockResolvedValueOnce(response(503));
+      expect(await rejectionMessage(getPublishedTermsIndex())).toBe(
+        'Failed to fetch published term list: 503',
+      );
+      expect(sessionStorage.getItem(PUBLISHED_INDEX_STORAGE_KEY)).toBe(null);
+    }
   });
 
   it('uses a stored last known good index when refresh fails', async () => {
