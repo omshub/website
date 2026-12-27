@@ -10,7 +10,7 @@ describe('CoursesTable', () => {
   it('renders course tables without a sticky header offset gap', () => {
     expect(source).not.toContain('stickyHeader');
     expect(source).not.toContain('stickyHeaderOffset');
-    expect(source).toContain('type="native"');
+    expect(source).toMatch(/type=['"]native['"]/);
   });
 
   it('uses the schedule table visual treatment for the home page table', () => {

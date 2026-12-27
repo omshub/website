@@ -1,7 +1,6 @@
 import { getCoursesDataStatic, getCourseStats, getGlobalStats } from '@/lib/staticData';
 import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
-import { courseFields } from '@/lib/constants';
-import { mapPayloadToArray } from '@/utilities';
+import { getCourseTableRows } from './_components/courseTableRows';
 import HeroSection from './_components/HeroSection';
 import LazyCoursesTable from './_components/LazyCoursesTable';
 import AuthErrorNotification from './_components/AuthErrorNotification';
@@ -28,7 +27,7 @@ export default async function HomePage({
   );
 
   // Calculate stats on server
-  const coursesArray = mapPayloadToArray(coursesData, courseFields.NAME);
+  const coursesArray = getCourseTableRows(coursesData);
   const stats = {
     totalCourses: coursesArray.length,
     totalReviews: coursesArray.reduce(
@@ -57,7 +56,7 @@ export default async function HomePage({
       {/* Hero renders immediately on server - no JS required */}
       <HeroSection stats={stats} />
 
-      <LazyCoursesTable allCourseData={coursesData} />
+      <LazyCoursesTable rows={coursesArray} />
     </>
   );
 }
