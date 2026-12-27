@@ -54,9 +54,4 @@ else
   fi
 fi
 
-# Install Node dependencies using pnpm.
-pnpm install
-pnpm build
-
-# Install Firebase CLI
-sudo npm install -g firebase-tools
+pnpm install --frozen-lockfile

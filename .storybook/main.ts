@@ -1,4 +1,6 @@
+import { resolve } from 'node:path';
 import type { StorybookConfig } from '@storybook/nextjs-vite';
+import { mergeConfig } from 'vite';
 const config: StorybookConfig = {
   stories: ['../src/**/*.mdx', '../src/**/*.stories.@(js|jsx|ts|tsx)'],
 
@@ -20,22 +22,14 @@ const config: StorybookConfig = {
     reactDocgen: 'react-docgen-typescript',
   },
 
-  viteFinal: async (config) => {
-    return {
-      ...config,
+  viteFinal: (config) =>
+    mergeConfig(config, {
       resolve: {
-        ...config.resolve,
+        // The app tsconfig excludes stories, so its path plugin skips their imports.
+        alias: { '@': resolve('src') },
         preserveSymlinks: false,
       },
-      optimizeDeps: {
-        ...config.optimizeDeps,
-        include: [
-          ...(config.optimizeDeps?.include || []),
-          '@mantine/core',
-          '@mantine/hooks',
-        ],
-      },
-    };
-  },
+      optimizeDeps: { include: ['@mantine/core', '@mantine/hooks'] },
+    }),
 };
 export default config;

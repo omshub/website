@@ -1,0 +1,7 @@
+{
+  "name": "@omshub/sarif",
+  "private": true,
+  "devDependencies": {
+    "@microsoft/eslint-formatter-sarif": "3.1.0"
+  }
+}
