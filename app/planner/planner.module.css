@@ -568,7 +568,7 @@
     left: calc(-0.875rem - 9px);
   }
   .termTitle strong {
-    margin-left: 0;
+    flex-basis: 100%;
   }
   .row,
   .empty,
