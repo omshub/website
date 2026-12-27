@@ -9,13 +9,18 @@ describe('course sitemap', () => {
     jest.restoreAllMocks();
   });
 
-  it('skips catalog I/O in untrusted builds', async () => {
+  it('skips catalog I/O in untrusted builds while listing the public schedule', async () => {
     jest.replaceProperty(process, 'env', {
       ...process.env,
       VERCEL_ENV: 'preview',
     });
     global.fetch = jest.fn();
-    expect(await config.additionalPaths()).toEqual([]);
+    const paths = await config.additionalPaths();
+    expect(paths).toEqual([
+      { loc: '/schedule', changefreq: 'daily', priority: 0.8 },
+    ]);
+    expect(paths.filter((entry) => entry.loc === '/schedule')).toHaveLength(1);
+    expect(paths.some((entry) => entry.loc.startsWith('/availability'))).toBe(false);
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
@@ -47,6 +52,7 @@ describe('course sitemap', () => {
       'Course sitemap unavailable',
     );
     expect(await config.additionalPaths()).toEqual([
+      { loc: '/schedule', changefreq: 'daily', priority: 0.8 },
       { loc: '/course/CS-6200', changefreq: 'weekly', priority: 0.9 },
     ]);
   });
@@ -55,7 +61,7 @@ describe('course sitemap', () => {
 describe('next-sitemap robots config', () => {
   it('blocks crawler-heavy dynamic surfaces without blocking normal pages', () => {
     expect(config.exclude).toEqual(
-      expect.arrayContaining(['/api/*', '/user/*']),
+      expect.arrayContaining(['/api/*', '/user/*', '/availability']),
     );
     expect(config.robotsTxtOptions.policies).toEqual(
       expect.arrayContaining([
@@ -71,5 +77,6 @@ describe('next-sitemap robots config', () => {
         }),
       ]),
     );
+    expect(config.exclude).toContain('/availability');
   });
 });

@@ -101,17 +101,6 @@ export const PrivacyPage: Story = {
   },
 };
 
-// Availability page
-export const AvailabilityPage: Story = {
-  parameters: {
-    nextjs: {
-      navigation: {
-        pathname: '/availability',
-      },
-    },
-  },
-};
-
 // Home page (should render nothing)
 export const HomePage: Story = {
   parameters: {

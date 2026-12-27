@@ -6,6 +6,9 @@ import { getCourseStats } from '@/lib/staticData';
 export const metadata: Metadata = {
   title: 'Course Schedule - OMSHub',
   description: 'View Georgia Tech OMS course schedule and enrollment data by semester',
+  alternates: {
+    canonical: 'https://www.omshub.org/schedule',
+  },
 };
 
 export default async function SchedulePage() {

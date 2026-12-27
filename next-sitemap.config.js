@@ -7,7 +7,7 @@ module.exports = {
   changefreq: 'daily',
   priority: 0.7,
   sitemapSize: 5000,
-  exclude: ['/api/*', '/user/*'],
+  exclude: ['/api/*', '/user/*', '/availability'],
   robotsTxtOptions: {
     policies: [
       {
@@ -61,15 +61,25 @@ module.exports = {
     };
   },
   additionalPaths: async (_config) => {
-    if (process.env.VERCEL_ENV !== 'production') return [];
+    const paths = [
+      {
+        loc: '/schedule',
+        changefreq: 'daily',
+        priority: 0.8,
+      },
+    ];
+    if (process.env.VERCEL_ENV !== 'production') return paths;
     const { readCourseFile } = require('./src/lib/courseDataFile.ts');
     const { courseCatalog } = require('./src/lib/courseDataFields.ts');
     const result = await readCourseFile(courseCatalog).catch(() => null);
     if (result?.status !== 200) throw new Error('Course sitemap unavailable');
-    return Object.keys(result.data).map((courseId) => ({
-      loc: `/course/${courseId}`,
-      changefreq: 'weekly',
-      priority: 0.9,
-    }));
+    return [
+      ...paths,
+      ...Object.keys(result.data).map((courseId) => ({
+        loc: `/course/${courseId}`,
+        changefreq: 'weekly',
+        priority: 0.9,
+      })),
+    ];
   },
 };
