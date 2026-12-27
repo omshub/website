@@ -3,6 +3,7 @@ import { getCoursesDataStatic, getCourseStats } from '@/lib/staticData';
 import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
 import { getCourseTableRows } from '../_components/courseTableRows';
 import LazyCoursesTable from '../_components/LazyCoursesTable';
+import BrowserCourseList from '../_components/BrowserCourseList';
 import { GT_COLORS } from '@/lib/theme';
 
 export const metadata = {
@@ -10,7 +11,8 @@ export const metadata = {
   description: 'Browse all Georgia Tech OMS courses with reviews, ratings, difficulty scores, and workload information.',
 };
 
-export default async function CoursesPage() {
+async function courseTable() {
+  if (process.env.browserCourseData === 'true') return <BrowserCourseList />;
   const [coursesDataDynamic, coursesDataStatic] = await Promise.all([
     getCourseStats(),
     getCoursesDataStatic(),
@@ -19,7 +21,10 @@ export default async function CoursesPage() {
     coursesDataDynamic,
     coursesDataStatic
   );
+  return <LazyCoursesTable rows={getCourseTableRows(coursesData)} />;
+}
 
+export default async function CoursesPage() {
   return (
     <Box>
       {/* Hero Section */}
@@ -49,7 +54,7 @@ export default async function CoursesPage() {
         </Container>
       </Box>
 
-      <LazyCoursesTable rows={getCourseTableRows(coursesData)} />
+      {await courseTable()}
     </Box>
   );
 }

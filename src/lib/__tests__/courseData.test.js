@@ -8,6 +8,7 @@ import {
 } from '@jest/globals';
 import {
   PUBLISHED_INDEX_STORAGE_KEY,
+  fetchCourseData,
   formatPublishedTimestamp,
   getCourseCatalog,
   getCourseStats,
@@ -55,6 +56,60 @@ afterEach(() => {
 });
 
 describe('courseData loader', () => {
+  it.each([
+    [undefined, undefined],
+    ['1', 'preview'],
+    ['1', 'development'],
+  ])('uses only the public projection without credentials on Vercel %s, environment %s', async (vercel, environment) => {
+    jest.replaceProperty(process, 'env', { ...process.env, VERCEL: vercel, VERCEL_ENV: environment });
+    jest.isolateModules(() => {
+      process.env.browserCourseData = require('../../../next.config').env.browserCourseData;
+    });
+    try {
+      fetchMock.mockResolvedValue(response(503));
+      await expect(getCourseCatalog()).rejects.toThrow('Failed to fetch courses.json');
+      await expect(getPublishedTermsIndex()).rejects.toThrow('Failed to fetch published term list');
+      await expect(getTermSnapshot('202702')).rejects.toThrow('Failed to fetch course data');
+      expect(() => fetchCourseData('static/global-stats.json')).toThrow();
+      expect(() => fetchCourseData('https://example.org/static/courses.json')).toThrow();
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        'https://www.omshub.org/api/course-data/static/courses.json',
+        'https://www.omshub.org/api/course-data/data/published-terms.json',
+        'https://www.omshub.org/api/course-data/data/202702.json',
+      ]);
+      for (const [, options] of fetchMock.mock.calls) {
+        expect(options).toMatchObject({
+          credentials: 'omit',
+          redirect: 'error',
+          referrerPolicy: 'no-referrer',
+        });
+      }
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  it.each(['production', undefined])('keeps the same-origin path on Vercel with environment %s', async (environment) => {
+    jest.replaceProperty(process, 'env', { ...process.env, VERCEL: '1', VERCEL_ENV: environment });
+    try {
+      jest.isolateModules(() => {
+        process.env.browserCourseData = require('../../../next.config').env.browserCourseData;
+      });
+      fetchMock.mockResolvedValue(response(503));
+      await expect(getCourseCatalog()).rejects.toThrow('Failed to fetch courses.json');
+      expect(fetchMock).toHaveBeenCalledWith('/api/course-data/static/courses.json', undefined);
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  it('rejects an empty catalog instead of caching a successful empty listing', async () => {
+    fetchMock.mockResolvedValue(response(200, {}));
+    await expect(getCourseCatalog()).rejects.toThrow('Invalid courses.json');
+    await expect(getCourseCatalog()).rejects.toThrow('Invalid courses.json');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('deduplicates concurrent catalog reads and reuses the static cache', async () => {
     const catalog = { 'CS-6200': { name: 'Operating Systems' } };
     let resolveFetch;

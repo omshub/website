@@ -10,6 +10,7 @@ import { TCourseId } from '@/lib/types';
 import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
 import { CourseSchema, FAQSchema, BreadcrumbSchema } from '@/components/StructuredData';
 import CourseContent from './_components/CourseContent';
+import BrowserCourse from './_components/BrowserCourse';
 
 const PAGE_SIZE = 20;
 
@@ -23,6 +24,7 @@ interface CoursePageProps {
 // Generate dynamic metadata for SEO
 export async function generateMetadata({ params }: CoursePageProps): Promise<Metadata> {
   const { courseid } = await params;
+  if (process.env.browserCourseData === 'true') return { title: `${courseid} | OMSHub` };
   const courseId = courseid as TCourseId;
 
   const [allCourseDataDynamic, coursesDataStatic] = await Promise.all([
@@ -114,16 +116,26 @@ export default async function CoursePage({ params }: CoursePageProps) {
   const { courseid } = await params;
   const courseId = courseid as TCourseId;
 
-  // Fetch all data in parallel
+  const reviews = getPublicReviewsPage({ courseId, limit: PAGE_SIZE }).catch((error) => {
+    console.error('Unable to load public course reviews:', error);
+    return EMPTY_PUBLIC_REVIEW_PAGE;
+  });
+  if (process.env.browserCourseData === 'true') {
+    const page = await reviews;
+    return (
+      <BrowserCourse
+        courseId={courseId}
+        initialReviews={mapSupabaseReviewsToArray(page.reviews)}
+        initialHasMore={page.hasMore}
+      />
+    );
+  }
+
   const [allCourseDataDynamic, coursesDataStatic, reviewPage] = await Promise.all([
     getCourseStats(),
     getCoursesDataStatic(),
-    getPublicReviewsPage({ courseId, limit: PAGE_SIZE }).catch((error) => {
-      console.error('Unable to load public course reviews:', error);
-      return EMPTY_PUBLIC_REVIEW_PAGE;
-    }),
+    reviews,
   ]);
-
   const allCourseData = mapDynamicCoursesDataToCourses(
     allCourseDataDynamic,
     coursesDataStatic

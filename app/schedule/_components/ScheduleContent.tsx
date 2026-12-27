@@ -49,6 +49,7 @@ import { CSS_STAT_COLORS, GT_COLORS } from '@/lib/theme';
 import {
   formatPublishedTimestamp,
   getCourseCatalog,
+  getCourseStats,
   getLatestPublishedTimestamp,
   getPrograms,
   getPublishedTermsIndex,
@@ -621,9 +622,10 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
 
       try {
         // Course metadata is shared with search; availability stays independently fresh.
-        const [metadata, snapshot] = await Promise.all([
+        const [metadata, snapshot, statsByCourse] = await Promise.all([
           catalogPromise,
           getTermSnapshot(activeSemester, { signal: controller.signal }),
+          process.env.browserCourseData === 'true' ? getCourseStats() : courseStats,
         ]);
 
         if (cancelled) return;
@@ -659,7 +661,7 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
           const courseSections = rawCourseData.sections || [];
 
           for (const section of courseSections) {
-            const stats = courseStats[courseId as TCourseId];
+            const stats = statsByCourse[courseId as TCourseId];
             combinedSections.push({
               crn: section.crn,
               courseId,

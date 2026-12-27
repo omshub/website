@@ -12,8 +12,7 @@ const ALLOWED_PATHS: Record<string, true> = {
 const TERM_DATA_PATH = /^data\/20\d{2}(?:02|05|08)\.json$/;
 
 /**
- * Build a same-origin URL for an allowlisted public course-data resource.
- * Browser consumers must use this helper instead of absolute upstream URLs.
+ * Build the allowlisted path before selecting the deployment's origin.
  */
 export function courseDataUrl(path: string): string {
   const normalized = path.replace(/^\/+/, '');

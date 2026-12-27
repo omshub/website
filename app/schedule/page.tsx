@@ -12,6 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SchedulePage() {
+  if (process.env.browserCourseData === 'true') return <LazyScheduleContent />;
   const courseStats = await getCourseStats();
 
   return <LazyScheduleContent courseStats={courseStats} />;
