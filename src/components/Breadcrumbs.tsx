@@ -1,7 +1,6 @@
 'use client';
 
 import SiteLink from './SiteLink';
-import { useStudentResourcePage } from './studentResourceLinks';
 import { Breadcrumbs as MantineBreadcrumbs, Anchor, Text, Container, Box } from '@mantine/core';
 import { IconChevronRight, IconHome } from '@tabler/icons-react';
 import tools from './StudentTools.module.css';
@@ -17,29 +16,20 @@ interface BreadcrumbsProps {
 }
 
 export default function Breadcrumbs({ items, showHome = true }: BreadcrumbsProps) {
-  const studentResource = useStudentResourcePage();
   const allItems: BreadcrumbItem[] = showHome
     ? [{ label: 'Home', href: '/' }, ...items]
     : items;
 
   return (
-    <Box
-      className={studentResource ? tools.trail : undefined}
-      py={studentResource ? 0 : 'sm'}
-      style={
-        studentResource
-          ? undefined
-          : { borderBottom: '1px solid var(--mantine-color-default-border)' }
-      }
-    >
-      <Container size="xl" className={studentResource ? tools.frame : undefined}>
+    <Box className={tools.trail}>
+      <Container size="xl" className={tools.frame}>
         <MantineBreadcrumbs
           role="navigation"
           aria-label="Breadcrumb"
           separator={
             <IconChevronRight
               size={14}
-              color={studentResource ? 'var(--st-muted)' : 'var(--mantine-color-gray-5)'}
+              color="var(--st-muted)"
               aria-hidden
             />
           }
@@ -54,8 +44,8 @@ export default function Breadcrumbs({ items, showHome = true }: BreadcrumbsProps
                   key={item.label}
                   size="sm"
                   aria-current="page"
-                  c={studentResource ? 'var(--st-ink)' : 'grayMatter'}
-                  fw={studentResource ? 600 : 500}
+                  c="var(--st-ink)"
+                  fw={600}
                 >
                   {item.label}
                 </Text>
@@ -68,7 +58,7 @@ export default function Breadcrumbs({ items, showHome = true }: BreadcrumbsProps
                 component={SiteLink}
                 href={item.href || '/'}
                 size="sm"
-                c={studentResource ? 'var(--st-link)' : 'boldBlue'}
+                c="var(--st-link)"
                 style={{ display: 'flex', alignItems: 'center', gap: 4 }}
               >
                 {isHome && <IconHome size={14} aria-hidden />}

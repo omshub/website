@@ -1,7 +1,6 @@
 .heading,
 .body {
-  /* Match the 64px site navigation and its bottom border. */
-  --review-header-offset: calc(4rem * var(--mantine-scale, 1) + 1px);
+  --review-header-offset: calc(var(--site-header-height) + 1px);
 }
 
 .heading {

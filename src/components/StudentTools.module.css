@@ -105,7 +105,7 @@ footer .frame :focus-visible {
 header .frame nav a {
   color: #e8eff6;
   border-radius: 0;
-  height: 3.75rem;
+  height: var(--site-header-height);
   background: none;
 }
 
@@ -187,7 +187,6 @@ header .frame nav a:focus-visible {
 }
 
 @media print {
-  .trail,
   .drawer {
     display: none;
   }

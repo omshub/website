@@ -85,7 +85,7 @@ it.each([
     );
     expect(trail.getByText(label)).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Change theme' })).toBeEnabled();
-    expect(screen.queryByTitle('GitHub')).toBeNull();
+    expect(screen.queryByRole('button', { name: /GitHub/ })).toBeNull();
     const menu = screen.getByRole('button', { name: 'Open navigation menu' });
     menu.focus();
     expect(menu).toHaveFocus();
@@ -123,6 +123,48 @@ it.each([
     }
   },
 );
+
+it('keeps the same navigation controls when leaving and returning to student tools', async () => {
+  function navigation(path) {
+    usePathname.mockReturnValue(path);
+    return (
+      <MantineProvider>
+        <NavBarMantine />
+        <AutoBreadcrumbs />
+      </MantineProvider>
+    );
+  }
+
+  const { rerender } = render(navigation('/documents'));
+  for (const [path, label] of [
+    ['/recents', 'Recent Reviews'],
+    ['/costs', 'Costs'],
+    ['/about', 'About'],
+  ]) {
+    rerender(navigation(path));
+    const banner = within(screen.getByRole('banner'));
+    expect(banner.getByRole('button', { name: /^Search courses / })).toBeEnabled();
+    expect(banner.queryByRole('button', { name: /GitHub/ })).toBeNull();
+    expect(banner.getByRole('link', { current: 'page' })).toHaveAttribute(
+      'href',
+      path,
+    );
+    const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(trail.getByText(label)).toHaveAttribute('aria-current', 'page');
+    expect(trail.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+  }
+
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+  const drawer = within(
+    await screen.findByRole('dialog', { name: 'Navigation' }),
+  );
+  expect(drawer.getByRole('button', { name: 'Search courses' })).toBeEnabled();
+  expect(drawer.getByRole('link', { current: 'page' })).toHaveAttribute(
+    'href',
+    '/about',
+  );
+  expect(drawer.getByRole('button', { name: 'Sign In' })).toBeEnabled();
+});
 
 it('announces the theme chosen in the desktop menu when it reopens', async () => {
   usePathname.mockReturnValue('/documents');
@@ -175,7 +217,7 @@ it.each([
   expect(intercepted).toBe(false);
 });
 
-it('keeps community links on other pages and offers resources on a missing page', () => {
+it('keeps community links on other pages and offers resources on a missing page', async () => {
   usePathname.mockReturnValue('/missing');
   render(
     <MantineProvider>
@@ -187,7 +229,24 @@ it('keeps community links on other pages and offers resources on a missing page'
     </MantineProvider>,
   );
   expectResources(screen.getByRole('main'));
-  expect(screen.getByTitle('GitHub')).toBeInTheDocument();
+  const footer = within(screen.getByRole('contentinfo'));
+  expect(footer.getAllByRole('link', { name: 'GitHub' })[0]).toHaveAttribute(
+    'href',
+    'https://github.com/omshub',
+  );
+  fireEvent.click(footer.getByRole('button', { name: 'GitHub & reports' }));
+  const menu = within(await screen.findByRole('menu'));
+  for (const [name, target] of [
+    ['View Repository', ''],
+    ['Report a Bug', 'issues/new?template=bug_report.yml'],
+    ['Request a Feature', 'issues/new?template=feature_request.yml'],
+    ['Report Course Data Issue', 'issues/new?template=course_data.yml'],
+    ['Flag Inappropriate Review', 'issues/new?template=flag_review.yml'],
+  ]) {
+    const link = menu.getByRole('menuitem', { name });
+    expect(link.href).toBe(`https://github.com/omshub/website/${target}`);
+    expect(link.relList.contains('noreferrer')).toBe(true);
+  }
   expect(screen.getByText('Community')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute(
     'href',

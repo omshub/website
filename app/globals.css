@@ -1,4 +1,6 @@
-/* Global CSS overrides for WCAG compliance */
+:root {
+  --site-header-height: 3.75rem;
+}
 
 /* Override Mantine's dimmed color for better contrast (4.5:1 on white) */
 :root,

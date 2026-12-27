@@ -10,11 +10,18 @@ import {
   Divider,
   Box,
   ActionIcon,
+  Button,
+  Menu,
   SimpleGrid,
   ThemeIcon,
 } from '@mantine/core';
 import {
   IconBrandGithub,
+  IconChevronDown,
+  IconBug,
+  IconSparkles,
+  IconTable,
+  IconFlag,
   IconBrandDiscord,
   IconBrandReddit,
   IconBrandSlack,
@@ -78,6 +85,46 @@ const socialLinks = [
   { icon: IconBrandReddit, href: SOCIAL_LINKS.reddit, label: 'Reddit' },
   { icon: IconMail, href: SOCIAL_LINKS.email, label: 'Email' },
 ];
+
+const githubActions = [
+  { label: 'View Repository', icon: IconExternalLink, path: '' },
+  { label: 'Report a Bug', icon: IconBug, path: 'issues/new?template=bug_report.yml' },
+  { label: 'Request a Feature', icon: IconSparkles, path: 'issues/new?template=feature_request.yml' },
+  { label: 'Report Course Data Issue', icon: IconTable, path: 'issues/new?template=course_data.yml' },
+  { label: 'Flag Inappropriate Review', icon: IconFlag, path: 'issues/new?template=flag_review.yml' },
+];
+
+function GitHubMenu() {
+  return (
+    <Menu shadow="md" width={260} position="top" radius="md">
+      <Menu.Target>
+        <Button
+          variant="outline"
+          color="white"
+          h={44}
+          rightSection={<IconChevronDown size={16} aria-hidden />}
+        >
+          GitHub &amp; reports
+        </Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        {githubActions.map(({ label, icon: Icon, path }) => (
+          <Menu.Item
+            key={label}
+            component="a"
+            href={`https://github.com/omshub/website/${path}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            leftSection={<Icon size={16} aria-hidden />}
+            mih={44}
+          >
+            {label}
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
 
 export default function Footer() {
   const localOnly = useStudentResourcePage();
@@ -147,6 +194,7 @@ export default function Footer() {
                 </ActionIcon>
               ))}
             </Group>}
+            {!localOnly && <GitHubMenu />}
           </Stack>
 
           {/* Navigation Sections */}
