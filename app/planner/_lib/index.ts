@@ -95,52 +95,87 @@ interface Match {
   decision: Decision;
 }
 
-function assign(decisions: Decision[], items: Candidate[], program: ProgramId) {
-  const matches = new Map<string, Match>();
-  let outsideCredits = 0;
+interface Assignment {
+  counts: number[];
+  outside: number;
+  completed: number;
+  matches: Match[];
+}
 
-  // Fill specific requirements first. Move an earlier choice only if it has a
-  // replacement, so every successful path adds one distinct course.
-  function fill(decision: Decision, seen: Set<string>): boolean {
-    for (const reassign of [false, true]) {
-      for (const item of items) {
-        const { creditKey, courseId } = item;
-        if (seen.has(creditKey) || !decision.options.includes(courseId))
-          continue;
-        const previous = matches.get(creditKey);
-        if (previous) {
-          if (!reassign) continue;
-          seen.add(creditKey);
-          if (!fill(previous.decision, seen)) continue;
-        } else if (program === 'cs' && !/^CSE?-/.test(courseId)) {
-          if (outsideCredits + item.credits > 6) continue;
-          outsideCredits += item.credits;
+function better(a: Assignment, b: Assignment) {
+  if (a.matches.length !== b.matches.length)
+    return a.matches.length > b.matches.length;
+  if (a.completed !== b.completed) return a.completed > b.completed;
+  // Prefer the earlier, more specific requirements over free electives.
+  const i = a.counts.findIndex((count, index) => count !== b.counts[index]);
+  return i !== -1 && a.counts[i] > b.counts[i];
+}
+
+function assign(decisions: Decision[], items: Candidate[], program: ProgramId) {
+  const groups = new Map<string, Candidate[]>();
+  for (const item of items) {
+    const group = groups.get(item.creditKey);
+    if (group) group.push(item);
+    else groups.set(item.creditKey, [item]);
+  }
+
+  let best: Assignment = {
+    counts: decisions.map(() => 0),
+    outside: 0,
+    completed: 0,
+    matches: [],
+  };
+  const states = new Map([['', best]]);
+  // At each credit group, only requirement counts and the CS cap constrain
+  // later choices. Retain the most completed plan per such state.
+  groups.forEach((group) => {
+    const prior = Array.from(states.values());
+    for (const item of group) {
+      const outsideCredits =
+        program === 'cs' && !/^CSE?-/.test(item.courseId) ? item.credits : 0;
+      // Prefer putting the later course in a broader slot when two paths tie.
+      for (let index = decisions.length - 1; index >= 0; index--) {
+        const decision = decisions[index];
+        if (!decision.options.includes(item.courseId)) continue;
+        for (const state of prior) {
+          const outside = state.outside + outsideCredits;
+          if (outside > 6 || state.counts[index] === decision.required)
+            continue;
+          const counts = state.counts.slice();
+          counts[index]++;
+          const key = `${outside}:${counts.join(',')}`;
+          const completed = state.completed + Number(item.completed);
+          const previous = states.get(key);
+          if (previous && previous.completed >= completed) continue;
+          const next = {
+            counts,
+            outside,
+            completed,
+            matches: [...state.matches, { item, decision }],
+          };
+          states.set(key, next);
+          if (better(next, best)) best = next;
         }
-        matches.set(creditKey, { item, decision });
-        return true;
       }
     }
-    return false;
-  }
-
-  for (const decision of decisions) {
-    for (let slot = 0; slot < decision.required; slot++) {
-      if (!fill(decision, new Set())) break;
-    }
-  }
-  return matches;
+  });
+  return new Map(best.matches.map((match) => [match.item.creditKey, match]));
 }
 
 function checkPracticum(
   plan: Plan,
-  matches: Map<string, Match>,
+  items: Candidate[],
   practicum: Candidate,
-  warnings: string[],
+  progress: Progress,
 ) {
-  const prior = new Set<string>();
-  matches.forEach(({ item }) => {
-    if (item.term < practicum.term && item.completed) prior.add(item.courseId);
-  });
+  const { decisions, warnings } = progress;
+  const earlier = items.filter(
+    (item) =>
+      item.completed &&
+      item.term < practicum.term &&
+      item.creditKey !== practicum.creditKey,
+  );
+  const prior = assign(decisions, earlier, plan.program);
   const core =
     plan.program === 'a' ? ['CSE-6242', 'MGT-6203'] : ['CS-6035', 'PUBP-6725'];
   if (prior.size < 8 || core.some((id) => !prior.has(id))) {
@@ -206,7 +241,7 @@ export function getProgress(plan: Plan): Progress {
     }
     progress.remainingCredits -= item.credits;
     if (match.decision.id === 'practicum') {
-      checkPracticum(plan, matches, item, progress.warnings);
+      checkPracticum(plan, items, item, progress);
     }
   }
   return progress;

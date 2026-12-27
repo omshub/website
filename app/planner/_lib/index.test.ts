@@ -178,6 +178,142 @@ describe('degree plans', () => {
     expect(plan('cy', 'policy', ids.reverse())).toEqual(result);
   });
 
+  const policyBeforePracticum = [
+    item('CS-6035', true, '202302'),
+    item('PUBP-6725', true, '202302'),
+    item('MGT-6727', true, '202305'),
+    item('PUBP-6501', true, '202305'),
+    item('PUBP-6502', true, '202308'),
+    item('INTA-6450', true, '202308'),
+    item('CS-6260', true, '202402'),
+    item('CS-6750', true, '202402'),
+  ];
+  const policyPlan = [
+    ...policyBeforePracticum,
+    item('INTA-6742', false, '202405'),
+    item('PUBP-6727', false, '202502'),
+  ];
+  const policyCases: [string, PlanItem[], number, number][] = [
+    ['the original eight completions', policyPlan, 24, 8],
+    [
+      'an extra planned elective',
+      [...policyPlan, item('CS-6400', false, '202408')],
+      24,
+      8,
+    ],
+    [
+      'an elective completed after the practicum',
+      [...policyPlan, item('CS-6400', true, '202505')],
+      27,
+      5,
+    ],
+    [
+      'an extra planned elective after completing the degree plan',
+      [
+        ...policyPlan.map((course) => ({ ...course, completed: true })),
+        item('CS-6400', false, '202505'),
+      ],
+      32,
+      0,
+    ],
+  ];
+  for (const [scenario, items, completed, planned] of policyCases) {
+    it(`preserves Policy credit and practicum timing with ${scenario}`, () => {
+      for (const order of [
+        items,
+        [...items].reverse(),
+        [...items.slice(7), ...items.slice(0, 7)],
+      ]) {
+        const result = getProgress({
+          program: 'cy',
+          track: 'policy',
+          items: order,
+        });
+        expect(result.completedCredits).toBe(completed);
+        expect(result.plannedCredits).toBe(planned);
+        expect(result.remainingCredits).toBe(0);
+        expect(
+          result.decisions.find((d) => d.id === 'flexible')?.completed,
+        ).toEqual(['CS-6750']);
+        expect(result.warnings.join(' ')).not.toContain('eight completed');
+      }
+    });
+  }
+
+  it('does not let a later cross-listing erase an earlier eligible completion', () => {
+    const items = [
+      ...policyBeforePracticum.filter(
+        ({ courseId }) => courseId !== 'INTA-6450',
+      ),
+      item('CS-6239', true, '202405'),
+      item('PUBP-8833', true, '202505'),
+      item('CS-6400', true, '202505'),
+      item('PUBP-6727', false, '202502'),
+    ];
+    const result = getProgress({ program: 'cy', track: 'policy', items });
+    expect(result.completedCredits).toBe(27);
+    expect(result.warnings.join(' ')).not.toContain('eight completed');
+    expect(result.decisions.find((d) => d.id === 'policy')?.matched).toContain(
+      'PUBP-8833',
+    );
+  });
+
+  it('does not inflate prior completions with duplicate, unsupported or concurrent courses', () => {
+    const items = [
+      ...policyBeforePracticum.slice(0, 7),
+      item('CS-6260', true, '202408'),
+      item('MGT-6203', true, '202408'),
+      item('CS-6750', true, '202502'),
+      item('PUBP-6727', false, '202502'),
+    ];
+    const result = getProgress({ program: 'cy', track: 'policy', items });
+    expect(result.warnings.join(' ')).toContain('eight completed');
+    expect(result.plannedCredits).toBe(5);
+  });
+
+  it('preserves completed electives under the CS cap unless another valid slot can be filled', () => {
+    const items = [
+      item('ISYE-6501'),
+      item('MGT-6311'),
+      item('ISYE-6420', false),
+      item('CS-6150'),
+      item('CS-6200'),
+      item('CS-6238'),
+    ];
+    const result = getProgress({ program: 'cs', track: 'ml', items });
+    expect(result.completedCredits).toBe(15);
+    expect(result.plannedCredits).toBe(0);
+    const expanded = getProgress({
+      program: 'cs',
+      track: 'ml',
+      items: [...items, item('CS-6250', false)],
+    });
+    expect(expanded.completedCredits).toBe(12);
+    expect(expanded.plannedCredits).toBe(6);
+    expect(
+      expanded.decisions.find((d) => d.id === 'electives')?.matched,
+    ).toEqual(['ISYE-6420']);
+  });
+
+  it('keeps completed specialization choices ahead of later free electives on tied plans', () => {
+    const result = getProgress({
+      program: 'cs',
+      track: 'ml',
+      items: [
+        item('CS-7642'),
+        item('CS-7643'),
+        item('CS-7646'),
+        item('CS-7650', false, '202608'),
+      ],
+    });
+    expect(
+      result.decisions.find((d) => d.id === 'electives')?.completed,
+    ).toEqual(['CS-7642', 'CS-7643', 'CS-7646']);
+    expect(result.decisions.find((d) => d.id === 'free')?.matched).toEqual([
+      'CS-7650',
+    ]);
+  });
+
   it('requires a robotics course even when ten courses and three perception electives are present', () => {
     const result = plan('cs', 'robotics', [
       'CS-6515',
