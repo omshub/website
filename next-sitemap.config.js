@@ -25,6 +25,7 @@ module.exports = {
     ],
   },
   transform: async (config, path) => {
+    if (/^\/planner[/?#]/.test(path)) return null;
     // Higher priority for individual course pages
     if (path.startsWith('/course/') && path !== '/course') {
       return {
@@ -69,6 +70,7 @@ module.exports = {
         changefreq: 'daily',
         priority: 0.8,
       },
+      { loc: '/planner', changefreq: 'weekly', priority: 0.8 },
       { loc: '/documents', changefreq: 'weekly', priority: 0.8 },
       { loc: '/costs', changefreq: 'weekly', priority: 0.8 },
     ];

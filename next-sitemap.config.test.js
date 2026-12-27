@@ -38,12 +38,27 @@ describe('course sitemap', () => {
     const paths = await config.additionalPaths();
     expect(paths).toEqual([
       { loc: '/schedule', changefreq: 'daily', priority: 0.8 },
+      { loc: '/planner', changefreq: 'weekly', priority: 0.8 },
       { loc: '/documents', changefreq: 'weekly', priority: 0.8 },
       { loc: '/costs', changefreq: 'weekly', priority: 0.8 },
     ]);
     expect(paths.filter((entry) => entry.loc === '/schedule')).toHaveLength(1);
-    expect(paths.some((entry) => entry.loc.startsWith('/availability'))).toBe(false);
+    expect(paths.some((entry) => entry.loc.startsWith('/availability'))).toBe(
+      false,
+    );
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('publishes the Planner landing page without plan-specific URLs', async () => {
+    const page = await config.transform(config, '/planner');
+    expect(page.loc).toBe('/planner');
+    for (const path of [
+      '/planner?course=CS-6515',
+      '/planner#plan',
+      '/planner/plan',
+    ]) {
+      await expect(config.transform(config, path)).resolves.toBeNull();
+    }
   });
 
   it('keeps production course URLs and refuses to publish an incomplete sitemap', async () => {
@@ -75,6 +90,7 @@ describe('course sitemap', () => {
     );
     expect(await config.additionalPaths()).toEqual([
       { loc: '/schedule', changefreq: 'daily', priority: 0.8 },
+      { loc: '/planner', changefreq: 'weekly', priority: 0.8 },
       { loc: '/documents', changefreq: 'weekly', priority: 0.8 },
       { loc: '/costs', changefreq: 'weekly', priority: 0.8 },
       { loc: '/course/CS-6200', changefreq: 'weekly', priority: 0.9 },
