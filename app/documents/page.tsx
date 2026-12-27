@@ -1,3 +1,10 @@
+import {
+  IconBook,
+  IconCalendar,
+  IconChevronDown,
+  IconCurrencyDollar,
+  IconSearch,
+} from '@tabler/icons-react';
 import { unstable_rethrow } from 'next/navigation';
 import { studentResourceMetadata } from '@/lib/studentResourceMetadata';
 import { loadStudentGuides, type StudentGuides } from '@/lib/studentResources';
@@ -15,12 +22,15 @@ type Filters = { q?: string | string[]; topic?: string | string[] };
 
 const programNames = { cs: 'OMSCS', a: 'OMSA', cy: 'OMSCyber' };
 const destinations = [
-  { href: '/costs', label: 'Tuition and costs' },
   { href: '/schedule', label: 'Course schedule' },
   { href: '/course', label: 'Course catalog' },
   { href: '/recents', label: 'Recent reviews' },
 ] as const;
 const searchLimit = 100;
+const reviewed = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'long',
+  timeZone: 'UTC',
+});
 
 function matches(guide: Guide, words: string[]) {
   if (!words.length) return true;
@@ -41,10 +51,11 @@ function matches(guide: Guide, words: string[]) {
   return words.every((word) => text.includes(word));
 }
 
-function GuideArticle({ guide }: { guide: Guide }) {
+function GuideArticle({ guide, page }: { guide: Guide; page: number }) {
   const links = destinations.filter(({ href }) => guide.related.includes(href));
   return (
     <article
+      data-page={page}
       id={`guide-${guide.slug}`}
       aria-labelledby={`title-${guide.slug}`}
       tabIndex={-1}
@@ -55,28 +66,105 @@ function GuideArticle({ guide }: { guide: Guide }) {
         {guide.term && ` · ${getTermLabel(guide.term)}`}
       </div>
       <h2 id={`title-${guide.slug}`}>{guide.title}</h2>
+      <p className={styles.byline}>
+        By OMSHub · Reviewed{' '}
+        <time dateTime={guide.verifiedOn}>
+          {reviewed.format(new Date(guide.verifiedOn))}
+        </time>
+      </p>
       <p className={styles.summary}>{guide.summary}</p>
+      {guide.sections.length > 1 && (
+        <nav aria-label='In this guide' className={styles.outline}>
+          <strong>In this guide</strong>
+          {guide.sections.map(({ heading }, index) => (
+            <a key={index} href={`#section-${index}-${guide.slug}`}>
+              {heading}
+            </a>
+          ))}
+        </nav>
+      )}
       {guide.sections.map(({ heading, paragraphs }, index) => (
         <section key={index}>
-          <h3>{heading}</h3>
+          <h3 id={`section-${index}-${guide.slug}`} tabIndex={-1}>
+            {heading}
+          </h3>
           {paragraphs.map((paragraph, line) => (
             <p key={line}>{paragraph}</p>
           ))}
         </section>
       ))}
       <div className={styles.evidence}>
-        Checked <time dateTime={guide.verifiedOn}>{guide.verifiedOn}</time>
-        <div>Sources: {guide.sources.join('; ')}</div>
+        <strong>Sources</strong>
+        <ul>
+          {guide.sources.map((source, index) => (
+            <li key={index}>{source}</li>
+          ))}
+        </ul>
       </div>
       <div className={styles.actions}>
+        <a href='#documents-index'>Back to index</a>
+        <a href={`#guide-${guide.slug}`}>Top of guide</a>
+        {guide.related.includes('/costs') && (
+          <a href='/costs'>Check rates and payment deadlines</a>
+        )}
         {links.map(({ href, label }) => (
           <a key={href} href={href}>
             {label}
           </a>
         ))}
-        <a href='#documents-index'>Back to index</a>
       </div>
     </article>
+  );
+}
+
+function Handbook({ guides }: { guides: StudentGuides['guides'] }) {
+  const count = `${guides.length} ${guides.length === 1 ? 'guide' : 'guides'}`;
+  // Fragments never reach the server. Pair each index row with its article by position only.
+  const selection = guides
+    .map((_, index) => {
+      const article = `[data-page="${index}"]`;
+      return `.${styles.reading}:has(${article}:target, ${article} :target) [data-entry="${index}"]`;
+    })
+    .join(', ');
+  return (
+    <div className={styles.reading}>
+      <style>{`${selection} { --current: inline; --marker: #b3a369; --fill: var(--wash); }`}</style>
+      <nav
+        id='documents-index'
+        aria-label='Guide index'
+        tabIndex={-1}
+        className={styles.index}
+      >
+        <h2>{count}</h2>
+        <a className={styles.browse} href='#documents-index'>
+          Browse {count} <IconChevronDown size={18} aria-hidden />
+        </a>
+        <ul>
+          {guides.map(({ slug, title, summary }, index) => (
+            <li key={slug}>
+              <a
+                data-entry={index}
+                href={`#guide-${slug}`}
+                className={styles.entry}
+                aria-label={title}
+                aria-describedby={`preview-${slug}`}
+              >
+                <strong>{title}</strong>
+                <span id={`preview-${slug}`} className={styles.preview}>
+                  <span className={styles.current}>Reading: </span>
+                  {summary}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className={styles.pages}>
+        {guides.map((guide, index) => (
+          <GuideArticle key={guide.slug} guide={guide} page={index} />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -113,18 +201,29 @@ export default async function DocumentsPage({
 
   return (
     <div className={styles.library}>
-      <h1>Documents</h1>
-      <p className={styles.intro}>
-        Student guides for OMSCS, OMSA and OMSCyber. For rates and payment
-        deadlines, see <a href='/costs'>Tuition and costs</a>.
-      </p>
+      <div className={styles.heading}>
+        <h1>
+          <IconBook aria-hidden size={30} />
+          Documents
+        </h1>
+        <div className={styles.tools}>
+          <a href='/planner'>
+            <IconCalendar aria-hidden size={18} />
+            Degree planner
+          </a>
+          <a href='/costs'>
+            <IconCurrencyDollar aria-hidden size={18} />
+            Tuition and costs
+          </a>
+        </div>
+      </div>
       <form
         action='/documents'
         method='get'
         role='search'
         aria-label='Student guides'
       >
-        <label>
+        <label className={styles.search}>
           Search guides
           <input
             type='search'
@@ -142,8 +241,12 @@ export default async function DocumentsPage({
               <option key={name}>{name}</option>
             ))}
           </select>
+          <IconChevronDown aria-hidden size={18} />
         </label>
-        <button type='submit'>Search</button>
+        <button type='submit'>
+          <IconSearch aria-hidden size={18} />
+          Search
+        </button>
         {(query || selected) && <a href='/documents'>Clear filters</a>}
       </form>
       {guides.length === 0 ? (
@@ -151,25 +254,7 @@ export default async function DocumentsPage({
           No guides match. Try fewer words or choose another topic.
         </p>
       ) : (
-        <div className={styles.reading}>
-          <nav id='documents-index' aria-label='Guide index' tabIndex={-1}>
-            <h2>
-              {guides.length} {guides.length === 1 ? 'guide' : 'guides'}
-            </h2>
-            <ul>
-              {guides.map(({ slug, title }) => (
-                <li key={slug}>
-                  <a href={`#guide-${slug}`}>{title}</a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div>
-            {guides.map((guide) => (
-              <GuideArticle key={guide.slug} guide={guide} />
-            ))}
-          </div>
-        </div>
+        <Handbook guides={guides} />
       )}
     </div>
   );
