@@ -1,6 +1,7 @@
 'use client';
 
-import { NativeSelect } from '@mantine/core';
+import { IconListCheck } from '@tabler/icons-react';
+import tools from '@/components/StudentTools.module.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TuitionSchedule } from '@/lib/studentResources';
 import { programs as programLabels, residencies } from '../costs/format';
@@ -8,7 +9,8 @@ import type { Residency } from '../costs/pricing';
 import { getProgress, programs, type Plan } from './_lib';
 import { openSession, save, type Session } from './storage';
 import { CreditKey, Requirements } from './Requirements';
-import { CoursePicker, Timeline, semesterChoices } from './Timeline';
+import { Timeline, semesterChoices } from './Timeline';
+import CoursePicker from './CoursePicker';
 import styles from './planner.module.css';
 
 type Props = { schedule: TuitionSchedule | null };
@@ -75,7 +77,6 @@ export default function Planner({ schedule }: Props) {
         </div>
       )}
       <Worksheet
-        key={plan.program}
         plan={plan}
         schedule={schedule}
         update={update}
@@ -101,8 +102,8 @@ function Worksheet({
   const [calendar] = useState(() => semesterChoices(new Date(), schedule));
   const [residency, setResidency] = useState<Residency>();
   const [message, setMessage] = useState('');
-  const [selection, select] = useState({ query: '', courseId: '' });
-  const semester = useRef<HTMLSelectElement>(null);
+  const [draft, setDraft] = useState({ query: '', courseId: '' });
+  const select = (courseId: string) => setDraft({ query: '', courseId });
   const search = useRef<HTMLInputElement>(null);
 
   function change(next: Plan, announcement: string) {
@@ -113,35 +114,46 @@ function Worksheet({
   return (
     <>
       <div className={styles.settings}>
-        <NativeSelect
-          label='Program'
-          size='md'
-          data={programLabels}
-          value={plan.program}
-          onChange={(event) =>
-            switchProgram(
-              programLabels[event.currentTarget.selectedIndex].value,
-            )
-          }
-        />
-        <NativeSelect
-          label='Track'
-          size='md'
-          value={plan.track}
-          onChange={(event) => {
-            select({ query: '', courseId: '' });
-            change(
-              { ...plan, track: event.currentTarget.value },
-              'Requirements updated. Courses kept.',
-            );
-          }}
-        >
-          {program.tracks.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </NativeSelect>
+        <div className={styles.pair}>
+          <label>
+            Program
+            <select
+              value={plan.program}
+              onChange={(event) => {
+                select('');
+                setMessage('');
+                switchProgram(
+                  programLabels[event.currentTarget.selectedIndex].value,
+                );
+              }}
+            >
+              {programLabels.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {plan.program === 'cs' ? 'Specialization' : 'Track'}
+            <select
+              value={plan.track}
+              onChange={(event) => {
+                select('');
+                change(
+                  { ...plan, track: event.currentTarget.value },
+                  'Requirements updated. Courses kept.',
+                );
+              }}
+            >
+              {program.tracks.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <CreditKey progress={progress} credits={program.credits} />
       </div>
       <p className={styles.printOnly}>
@@ -150,36 +162,42 @@ function Worksheet({
           `, ${residencies.find((entry) => entry.value === residency)?.label}`}
       </p>
       <div className={styles.columns}>
-        <div>
+        <section aria-labelledby='semesters'>
+          <div className={styles.timelineHeading}>
+            <h2 id='semesters' className={tools.sectionTitle}>
+              Semester plan
+            </h2>
+            <button
+              type='button'
+              className={styles.jump}
+              onClick={() => document.getElementById('requirements')?.focus()}
+            >
+              <IconListCheck aria-hidden size={18} /> Requirements
+            </button>
+          </div>
           <CoursePicker
-            key={plan.track}
+            key={`${plan.program}-${plan.track}`}
+            {...{ plan, progress, calendar, change, draft, setDraft, search }}
+          />
+          <p className={styles.feedback} role='status' aria-atomic='true'>
+            {message}
+          </p>
+          <Timeline
+            key={plan.program}
             {...{
               plan,
-              progress,
-              selection,
-              select,
-              semester,
-              search,
+              schedule,
+              residency,
               calendar,
               change,
+              progress,
+              select,
             }}
           />
-          <div className={styles.feedback} role='status'>
-            {message}
-          </div>
-          <button
-            type='button'
-            className={styles.jump}
-            onClick={() => document.getElementById('requirements')?.focus()}
-          >
-            Review requirements
-          </button>
-          <div className={styles.timelineHeading}>
-            <h2>Semester plan</h2>
-            {schedule && (
-              <NativeSelect
-                label='Residency for estimates'
-                size='sm'
+          {schedule?.terms.length ? (
+            <label className={styles.residency}>
+              Residency for estimates
+              <select
                 value={residency ?? ''}
                 onChange={(event) =>
                   setResidency(
@@ -193,17 +211,13 @@ function Worksheet({
                     {label}
                   </option>
                 ))}
-              </NativeSelect>
-            )}
-          </div>
-          {!schedule && (
-            <p>
+              </select>
+            </label>
+          ) : (
+            <p className={styles.caption}>
               Tuition estimates are unavailable. You can still plan courses.
             </p>
           )}
-          <Timeline
-            {...{ plan, schedule, residency, calendar, change, progress }}
-          />
           <p className={styles.caption}>
             {residency &&
               'Estimates use all credits in a semester and one mandatory fee. '}
@@ -211,7 +225,9 @@ function Worksheet({
             <a href='/costs'>costs</a> for published rates.
           </p>
           <div className={styles.tools}>
-            <span>Separate plans for each program, only in this browser.</span>
+            <button type='button' onClick={() => window.print()}>
+              Print plan
+            </button>
             {plan.items.length > 0 && (
               <button
                 type='button'
@@ -233,15 +249,8 @@ function Worksheet({
               </button>
             )}
           </div>
-        </div>
-        <Requirements
-          plan={plan}
-          progress={progress}
-          choose={(id) => {
-            select({ query: '', courseId: id });
-            semester.current?.focus();
-          }}
-        />
+        </section>
+        <Requirements plan={plan} progress={progress} choose={select} />
       </div>
     </>
   );

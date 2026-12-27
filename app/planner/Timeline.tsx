@@ -1,5 +1,5 @@
-import { Button, NativeSelect, TextInput } from '@mantine/core';
-import { useMemo, useRef, useState, type RefObject } from 'react';
+import { IconCheck, IconCalendar } from '@tabler/icons-react';
+import { useRef, useState } from 'react';
 import type { TuitionSchedule } from '@/lib/studentResources';
 import { money } from '../costs/format';
 import { estimateCost, type Residency } from '../costs/pricing';
@@ -10,7 +10,7 @@ import {
   getTermLabel,
   type SemesterOption,
 } from '../schedule/_lib/semesters';
-import { courses, type Plan, type PlanItem, type Progress } from './_lib';
+import { type Plan, type PlanItem, type Progress } from './_lib';
 import { catalog } from './storage';
 import styles from './planner.module.css';
 
@@ -37,146 +37,12 @@ export function semesterChoices(now: Date, schedule: TuitionSchedule | null) {
   };
 }
 
-type Editor = {
+export type Editor = {
   plan: Plan;
   progress: Progress;
   calendar: { initial: string; options: SemesterOption[] };
   change: (next: Plan, message: string) => void;
 };
-
-type Selection = { query: string; courseId: string };
-
-function searchKey(text: string) {
-  return text.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-export function CoursePicker({
-  plan,
-  progress,
-  calendar,
-  change,
-  selection,
-  select,
-  semester,
-  search,
-}: Editor & {
-  selection: Selection;
-  select: (selection: Selection) => void;
-  semester: RefObject<HTMLSelectElement | null>;
-  search: RefObject<HTMLInputElement | null>;
-}) {
-  const [term, setTerm] = useState(calendar.initial);
-  const picker = useRef<HTMLSelectElement>(null);
-  const eligibleCourses = useMemo(() => {
-    const eligible = new Set(
-      progress.decisions.flatMap(({ options }) => options),
-    );
-    return courses.filter(({ id }) => eligible.has(id));
-  }, [progress]);
-  const query = searchKey(selection.query);
-  const matches = query
-    ? eligibleCourses.filter(
-        ({ code, title, id }) =>
-          searchKey(`${code} ${title}`).includes(query) ||
-          searchKey(id).includes(query),
-      )
-    : eligibleCourses;
-  const selected =
-    matches.length === 1
-      ? matches[0]
-      : matches.find(({ id }) => id === selection.courseId);
-  const duplicate = plan.items.find(
-    ({ courseId }) => courseId === selected?.id,
-  );
-
-  function reset() {
-    select({ query: '', courseId: '' });
-    search.current?.focus();
-  }
-
-  function add() {
-    if (!selected || duplicate) return;
-    const item = { courseId: selected.id, term, completed: false };
-    change(
-      { ...plan, items: [...plan.items, item] },
-      `Added ${selected.code} to ${getTermLabel(term)}.`,
-    );
-    reset();
-  }
-
-  return (
-    <section aria-label='Add a course' className={styles.picker}>
-      <TextInput
-        label='Search courses'
-        ref={search}
-        size='md'
-        type='search'
-        autoComplete='off'
-        spellCheck={false}
-        placeholder='Course code or title'
-        value={selection.query}
-        onChange={(event) =>
-          select({ courseId: '', query: event.currentTarget.value })
-        }
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') reset();
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-            if (selected) semester.current?.focus();
-            else picker.current?.focus();
-          }
-        }}
-      />
-      <NativeSelect
-        label='Course'
-        size='md'
-        ref={picker}
-        disabled={!matches.length}
-        value={selected?.id ?? ''}
-        onChange={(event) =>
-          select({ ...selection, courseId: event.currentTarget.value })
-        }
-      >
-        <option value='' disabled>
-          {matches.length
-            ? `Choose from ${matches.length} courses`
-            : 'No courses found'}
-        </option>
-        {matches.map(({ id, code, title }) => (
-          <option key={id} value={id}>
-            {code} {title}
-          </option>
-        ))}
-      </NativeSelect>
-      <div aria-live='polite' className={styles.result}>
-        {!matches.length &&
-          'No match in this track. Try another code or title.'}
-        {selected &&
-          `${selected.code} ${selected.title}, ${selected.credits} credits.`}
-        {duplicate &&
-          ` Already in ${getTermLabel(duplicate.term)}. Edit the course below to move it.`}
-      </div>
-      <div className={styles.add}>
-        <NativeSelect
-          label='Semester'
-          size='md'
-          data={calendar.options}
-          ref={semester}
-          value={term}
-          onChange={(event) => setTerm(event.currentTarget.value)}
-        />
-        <Button
-          variant='filled'
-          size='md'
-          color='#006DAA'
-          disabled={!selected || !!duplicate}
-          onClick={add}
-        >
-          Add course
-        </Button>
-      </div>
-    </section>
-  );
-}
 
 function CourseRow({
   item,
@@ -191,16 +57,33 @@ function CourseRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [term, setTerm] = useState(item.term);
+  const edit = useRef<HTMLButtonElement>(null);
   const { code, title, credits } = catalog[item.courseId];
   const action = item.completed ? 'Undo completion' : 'Mark complete';
   return (
-    <li className={styles.row}>
-      <div>
-        <strong>{code}</strong> {title}
-        <p className={styles.caption}>
-          {credits} credits. {item.completed ? 'Completed' : 'Planned'}.{' '}
-          {group ?? 'Not counted toward this track.'}
-        </p>
+    <li
+      className={styles.row}
+      onKeyDown={(event) => {
+        if (editing && event.key === 'Escape') {
+          setEditing(false);
+          edit.current?.focus();
+        }
+      }}
+    >
+      <div className={styles.course}>
+        <strong>{code}</strong>
+        <span className={item.completed ? styles.done : styles.pending}>
+          {item.completed ? (
+            <IconCheck size={16} aria-hidden />
+          ) : (
+            <IconCalendar size={16} aria-hidden />
+          )}
+          {item.completed ? 'Completed' : 'Planned'}
+        </span>
+        <span className={styles.courseTitle}>{title}</span>
+        <span className={styles.caption}>
+          {credits} credits · {group ?? 'Not counted toward this track'}
+        </span>
       </div>
       <div className={styles.actions}>
         <button
@@ -217,6 +100,7 @@ function CourseRow({
         </button>
         <button
           type='button'
+          ref={edit}
           aria-expanded={editing}
           aria-label={`${editing ? 'Cancel edit' : 'Edit'}: ${code}`}
           onClick={() => {
@@ -229,17 +113,25 @@ function CourseRow({
       </div>
       {editing && (
         <div className={styles.edit}>
-          <NativeSelect
-            size='md'
-            label={`Move ${code} to`}
-            data={options}
-            value={term}
-            onChange={(event) => setTerm(event.currentTarget.value)}
-          />
-          <Button
-            variant='filled'
-            size='md'
-            color='#006DAA'
+          <label>
+            Move {code} to
+            <select
+              value={term}
+              onChange={(event) => setTerm(event.currentTarget.value)}
+            >
+              {!options.some(({ value }) => value === item.term) && (
+                <option value={item.term}>{getTermLabel(item.term)}</option>
+              )}
+              {options.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type='button'
+            className={styles.primary}
             disabled={term === item.term}
             onClick={() =>
               update(
@@ -249,7 +141,7 @@ function CourseRow({
             }
           >
             Move
-          </Button>
+          </button>
           <button
             type='button'
             onClick={() => update(null, `Removed ${code}.`)}
@@ -269,7 +161,9 @@ export function Timeline({
   change,
   schedule,
   residency,
+  select,
 }: Editor & {
+  select: (id: string) => void;
   schedule: TuitionSchedule | null;
   residency?: Residency;
 }) {
@@ -282,11 +176,20 @@ export function Timeline({
   }
   return (
     <div ref={timeline} tabIndex={-1} className={styles.timeline}>
-      {!plan.items.length && (
-        <p>
-          No courses yet. Choose a course above or open a requirement to find
-          options.
-        </p>
+      {!plan.items.length && progress.decisions[0] && (
+        <div className={styles.empty}>
+          <p>No courses yet. Start with a requirement:</p>
+          <strong>{progress.decisions[0].label}</strong>
+          <ul className={styles.choices}>
+            {progress.decisions[0].options.map((id) => (
+              <li key={id}>
+                <button type='button' onClick={() => select(id)}>
+                  <strong>{catalog[id].code}</strong> {catalog[id].title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {Array.from(terms)
         .sort(([a], [b]) => a.localeCompare(b))

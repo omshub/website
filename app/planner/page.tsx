@@ -1,4 +1,5 @@
 import { unstable_rethrow } from 'next/navigation';
+import tools from '@/components/StudentTools.module.css';
 import { studentResourceMetadata } from '@/lib/studentResourceMetadata';
 import { loadTuition } from '@/lib/studentResources';
 import { programs as labels } from '../costs/format';
@@ -28,18 +29,19 @@ export default async function PlannerPage() {
   });
 
   return (
-    <div className={styles.page}>
-      <h1>Degree planner</h1>
-      <p className={styles.intro}>
-        Map out Georgia Tech courses by semester and see which requirements you
-        still need. No account required.
-      </p>
+    <div className={`${tools.workspace} ${styles.page}`}>
+      <header className={styles.masthead}>
+        <h1 className={tools.title}>Degree planner</h1>
+        <p className={tools.subtitle}>
+          Plans stay in this browser. No account required.
+        </p>
+      </header>
       <noscript>
         <p>Enable JavaScript to build and save a plan in this browser.</p>
       </noscript>
       <Planner schedule={schedule} />
       <section aria-label='Program overview' className={styles.overview}>
-        <h2>Degree requirements by program</h2>
+        <h2 className={tools.sectionTitle}>Degree requirements by program</h2>
         <p>
           This is a planning aid, not an official degree audit. Confirm your
           catalog year, grades and any exceptions with your advisor.
@@ -50,11 +52,12 @@ export default async function PlannerPage() {
             return (
               <div key={value}>
                 <dt>
-                  {label} · {program.name}
+                  {label} ({program.name})
                 </dt>
                 <dd>
                   <strong>{program.credits} credits.</strong> Choose one of{' '}
-                  {program.tracks.length} tracks:{' '}
+                  {program.tracks.length}{' '}
+                  {value === 'cs' ? 'specializations' : 'tracks'}:{' '}
                   {program.tracks.map((track) => track.name).join(', ')}.
                 </dd>
               </div>

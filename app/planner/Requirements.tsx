@@ -1,3 +1,5 @@
+import { IconCheck, IconChevronDown } from '@tabler/icons-react';
+import tools from '@/components/StudentTools.module.css';
 import { programs, type Plan, type Progress } from './_lib';
 import { catalog } from './storage';
 import styles from './planner.module.css';
@@ -24,11 +26,18 @@ export function CreditKey({
   ];
   return (
     <section aria-label='Degree progress' className={styles.creditKey}>
-      <h2>{credits} credits required</h2>
+      <div className={styles.balance}>
+        <h2 className={tools.kicker}>Degree progress</h2>
+        <span>
+          <strong>{credits}</strong> credits required
+        </span>
+      </div>
       <div className={styles.rail} aria-hidden='true'>
-        {parts.map(({ label, count, color }) => (
-          <span key={label} className={color} style={{ flexGrow: count }} />
-        ))}
+        {parts.map(({ label, count, color }) =>
+          Array.from({ length: count }, (_, i) => (
+            <span key={`${label}-${i}`} className={color} />
+          )),
+        )}
       </div>
       <ul>
         {parts.map(({ label, count, color }) => (
@@ -59,12 +68,15 @@ export function Requirements({
   );
   return (
     <section aria-labelledby='requirements' className={styles.requirements}>
-      <h2 id='requirements' tabIndex={-1}>
-        Track requirements
+      <h2 id='requirements' className={tools.sectionTitle} tabIndex={-1}>
+        {plan.program === 'cs'
+          ? 'Specialization requirements'
+          : 'Track requirements'}
       </h2>
+      <strong className={styles.trackName}>{track?.name}</strong>
       <p>
         {missing.length
-          ? `Each course counts once. Choose courses for ${missing.length} open ${missing.length === 1 ? 'group' : 'groups'}.`
+          ? `${missing.length} ${missing.length === 1 ? 'group needs' : 'groups need'} courses. Each course counts once.`
           : 'Credit totals alone do not confirm degree eligibility.'}
       </p>
       {progress.warnings.map((text) => (
@@ -77,9 +89,28 @@ export function Requirements({
           <details key={`${plan.track}-${id}`}>
             <summary>
               <span>{label}</span>
+              <span className={styles.slots} aria-hidden='true'>
+                {Array.from({ length: required }, (_, index) => (
+                  <span
+                    key={index}
+                    className={
+                      index < completed.length
+                        ? styles.completed
+                        : index < matched.length
+                          ? styles.planned
+                          : styles.remaining
+                    }
+                  >
+                    {index < completed.length && (
+                      <IconCheck size={12} aria-hidden />
+                    )}
+                  </span>
+                ))}
+              </span>
               <strong>
                 {matched.length} of {required}
               </strong>
+              <IconChevronDown size={18} aria-hidden />
             </summary>
             <div>
               <p>
@@ -88,10 +119,14 @@ export function Requirements({
                 {required - matched.length} remaining.
               </p>
               {note && <p>{note}</p>}
-              <ul>
+              <ul className={styles.choices}>
                 {options.map((option) => {
                   const course = catalog[option];
-                  const name = `${course.code} ${course.title}`;
+                  const name = (
+                    <>
+                      <strong>{course.code}</strong> {course.title}
+                    </>
+                  );
                   return (
                     <li key={option}>
                       {included.has(option) ? (
@@ -118,7 +153,10 @@ export function Requirements({
           </details>
         ),
       )}
-      <div className={styles.notes}>
+      <details className={styles.notes}>
+        <summary>
+          Program rules and sources <IconChevronDown size={18} aria-hidden />
+        </summary>
         {track?.notes.map((note) => (
           <p key={note}>{note}</p>
         ))}
@@ -126,7 +164,7 @@ export function Requirements({
           <p key={note}>{note}</p>
         ))}
         <p className={styles.caption}>Source: {program.source}</p>
-      </div>
+      </details>
     </section>
   );
 }

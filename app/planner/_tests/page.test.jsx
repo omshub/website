@@ -26,7 +26,9 @@ test.each([true, false])(
     const html = renderToStaticMarkup(
       <MantineProvider>{page}</MantineProvider>,
     );
-    expect(html).toContain('<h1>Degree planner</h1>');
+    expect(html).toMatch(/<h1[^>]*>Degree planner<\/h1>/);
+    expect(html).toContain('6 specializations');
+    expect(html.match(/3 tracks/g)).toHaveLength(2);
     expect(html).toContain('Enable JavaScript');
     for (const program of ['OMSCS', 'OMSA', 'OMSCyber'])
       expect(html).toContain(`<dt>${program} `);

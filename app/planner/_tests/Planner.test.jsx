@@ -90,15 +90,16 @@ test('retains independent plans, tracks and completion after reload, then clears
   const first = planner();
   add('6515');
   click('Mark complete: CS 6515');
-  change('Track', 'ml');
+  change('Specialization', 'ml');
   expect(
     screen.getByRole('button', { name: 'Undo completion: CS 6515' }),
   ).toBeVisible();
   change('Program', 'a');
   expect(screen.getByText(/No courses yet/)).toBeVisible();
   change('Track', 'business');
-  const options = screen.getByLabelText('Course').options;
-  change('Course', options[1].value);
+  click('Browse');
+  const results = screen.getByRole('list', { name: 'Matching courses' });
+  fireEvent.click(within(results).getAllByRole('button')[0]);
   click('Add course');
   first.unmount();
   planner();
@@ -106,7 +107,7 @@ test('retains independent plans, tracks and completion after reload, then clears
   expect(screen.getByLabelText('Track')).toHaveValue('business');
   expect(screen.getByRole('button', { name: /Mark complete:/ })).toBeVisible();
   change('Program', 'cs');
-  expect(screen.getByLabelText('Track')).toHaveValue('ml');
+  expect(screen.getByLabelText('Specialization')).toHaveValue('ml');
   expect(progress()[0]).toBe('Completed 3');
   jest
     .spyOn(window, 'confirm')
@@ -126,9 +127,12 @@ test.each(Object.values(programs))(
     planner();
     change('Program', program.id);
     for (const track of program.tracks) {
-      change('Track', track.id);
+      change(program.id === 'cs' ? 'Specialization' : 'Track', track.id);
       const requirements = screen.getByRole('region', {
-        name: 'Track requirements',
+        name:
+          program.id === 'cs'
+            ? 'Specialization requirements'
+            : 'Track requirements',
       });
       const group = requirements.querySelector('details');
       fireEvent.click(group.querySelector('summary'));
@@ -136,8 +140,8 @@ test.each(Object.values(programs))(
       fireEvent.click(choice);
       expect(screen.getByLabelText('Semester')).toHaveFocus();
       expect(
-        screen.getByLabelText('Course').selectedOptions[0].textContent,
-      ).toBe(choice.textContent);
+        screen.getByRole('region', { name: 'Add a course' }),
+      ).toHaveTextContent(choice.textContent);
       expect(screen.getByRole('button', { name: 'Add course' })).toBeEnabled();
       expect(requirements).toHaveTextContent(program.source);
     }
@@ -187,6 +191,7 @@ test('five practicum credits do not grant eligibility or count again under a dif
   add('ECE 6727');
   expect(progress()[1]).toBe('Planned 5');
   expect(screen.getByText(/Possible overlap/)).toBeVisible();
+  fireEvent.click(screen.getByText('Program rules and sources'));
   expect(screen.getByText(/does not verify permits/)).toBeVisible();
 });
 
@@ -273,6 +278,112 @@ test('malformed JSON and concurrent edits are not overwritten', () => {
   add('6515');
   expect(screen.getByRole('alert')).toHaveTextContent('another tab');
   expect(localStorage.getItem(key)).toBe('different tab');
+});
+
+test('keyboard result navigation and dismissal preserve the timeline and focus', () => {
+  planner();
+  const search = screen.getByRole('searchbox', { name: 'Search courses' });
+  change('Search courses', 'cs 8803');
+  fireEvent.keyDown(search, { key: 'ArrowDown' });
+  const list = within(screen.getByRole('list', { name: 'Matching courses' }));
+  const [first, second] = list.getAllByRole('button');
+  expect(first).toHaveFocus();
+  fireEvent.keyDown(first, { key: 'ArrowDown' });
+  expect(second).toHaveFocus();
+  fireEvent.keyDown(second, { key: 'ArrowUp' });
+  expect(first).toHaveFocus();
+  fireEvent.click(first);
+  const semester = screen.getByLabelText('Semester');
+  expect(semester).toHaveFocus();
+  fireEvent.keyDown(semester, { key: 'Escape' });
+  expect(search).toHaveFocus();
+  expect(screen.queryByLabelText('Semester')).toBeNull();
+  expect(progress()[1]).toBe('Planned 0');
+  add('CS 6265');
+  const timeline = within(
+    screen.getByRole('region', { name: 'Semester plan' }),
+  );
+  expect(
+    timeline.getByText(
+      'Information Security Lab: Reverse Engineering and Binary Exploitation',
+    ),
+  ).toBeVisible();
+  click('Edit: CS 6265');
+  fireEvent.keyDown(screen.getByLabelText('Move CS 6265 to'), {
+    key: 'Escape',
+  });
+  expect(screen.getByRole('button', { name: 'Edit: CS 6265' })).toHaveFocus();
+  expect(screen.queryByText('Remove course')).toBeNull();
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Added CS 6265 to Spring 2032.',
+  );
+});
+
+test('an exact course title can be added without reselecting it or hiding similar courses', () => {
+  planner();
+  change('Search courses', 'Machine Learning');
+  const results = within(
+    screen.getByRole('list', { name: 'Matching courses' }),
+  );
+  expect(
+    results.getByRole('button', {
+      name: /CS 7646 Machine Learning for Trading/,
+    }),
+  ).toBeVisible();
+  click('Add course');
+  expect(screen.getByRole('button', { name: 'Edit: CS 7641' })).toBeVisible();
+});
+
+test('the empty plan offers an actual requirement without silently scheduling it', () => {
+  planner();
+  const timeline = within(
+    screen.getByRole('region', { name: 'Semester plan' }),
+  );
+  expect(timeline.queryByRole('combobox', { name: 'Semester' })).toBeNull();
+  fireEvent.click(
+    timeline.getByRole('button', { name: /CS 6515 Introduction/ }),
+  );
+  expect(screen.getByLabelText('Semester')).toHaveFocus();
+  expect(progress()[1]).toBe('Planned 0');
+  click('Cancel course selection');
+  expect(screen.getByLabelText('Search courses')).toHaveFocus();
+  expect(progress()[1]).toBe('Planned 0');
+});
+
+test('an off-calendar saved semester stays legible, unpriced and editable', () => {
+  const first = planner();
+  add('6515');
+  first.unmount();
+  const key = localStorage.key(0);
+  const stored = JSON.parse(localStorage.getItem(key));
+  stored.plans.cs.items[0].term = '209908';
+  localStorage.setItem(key, JSON.stringify(stored));
+  planner();
+  change('Residency for estimates', 'inState');
+  expect(screen.getByRole('heading', { name: 'Fall 2099' })).toBeVisible();
+  expect(screen.getByText('Estimate unavailable')).toBeVisible();
+  click('Edit: CS 6515');
+  expect(screen.getByLabelText('Move CS 6515 to')).toHaveValue('209908');
+  expect(screen.getByRole('button', { name: 'Move' })).toBeDisabled();
+  change('Move CS 6515 to', '203202');
+  click('Move');
+  expect(screen.getByText('Estimated $310.14')).toBeVisible();
+});
+
+test('six-credit practicum, permit, waiver and print retain the selected plan', () => {
+  const print = jest.spyOn(window, 'print').mockImplementation(() => {});
+  planner();
+  change('Program', 'a');
+  change('Residency for estimates', 'inState');
+  add('ISYE 6748');
+  expect(progress()).toEqual(['Completed 0', 'Planned 6', 'Remaining 30']);
+  expect(screen.getByText('Estimated $1,227.71')).toBeVisible();
+  fireEvent.click(screen.getByText('Program rules and sources'));
+  expect(screen.getByText(/standard plan excludes waivers/)).toBeVisible();
+  expect(screen.getByText(/practicum needs a permit/)).toBeVisible();
+  click('Print plan');
+  expect(print).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Edit: ISYE 6748' })).toBeVisible();
 });
 
 test('route retry resets without exposing exception data', () => {
