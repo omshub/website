@@ -1,12 +1,81 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isValidElement } from 'react';
+import HomePage from './page';
+import CoursesPage from './course/page';
+import LazyCoursesTable from './_components/LazyCoursesTable';
+import HeroSection from './_components/HeroSection';
 
-describe('home page course table loading boundary', () => {
-  const source = readFileSync(join(process.cwd(), 'app/page.tsx'), 'utf8');
+jest.mock('@/lib/staticData', () => ({
+  getCoursesDataStatic: async () => ({
+    'CS-6200': {
+      name: 'Graduate Introduction to Operating Systems',
+      url: 'https://omscs.gatech.edu/cs-6200',
+      aliases: ['GIOS'],
+      isFoundational: true,
+    },
+    'CS-6250': { name: 'Computer Networks', url: null },
+    'CS-9999': { name: 'Retired', isDeprecated: true },
+  }),
+  getCourseStats: async () => ({
+    'CS-6200': {
+      numReviews: 3,
+      avgDifficulty: 3.75,
+      avgWorkload: 12.5,
+      avgOverall: 4.25,
+      reviewsCountsByYearSem: { 2025: { fa: 3 } },
+    },
+  }),
+  getGlobalStats: async () => null,
+}));
 
-  it('uses the lazy courses table wrapper', () => {
-    expect(source).toContain("import LazyCoursesTable from './_components/LazyCoursesTable';");
-    expect(source).toContain('<LazyCoursesTable allCourseData={coursesData} />');
-    expect(source).not.toContain("import CoursesTable from './_components/CoursesTable';");
+const home = () => HomePage({ searchParams: Promise.resolve({}) });
+
+describe('course listings', () => {
+  it.each([
+    ['/', home],
+    ['/course', CoursesPage],
+  ] as const)(
+    'sends only table fields to the lazy client on %s',
+    async (_, load) => {
+      const page = await load();
+      const table = page.props.children.find(
+        (child: unknown) =>
+          isValidElement(child) && child.type === LazyCoursesTable,
+      );
+
+      expect(table.props).toStrictEqual({
+        rows: [
+          {
+            courseId: 'CS-6250',
+            name: 'Computer Networks',
+            url: null,
+            numReviews: 0,
+            avgDifficulty: null,
+            avgWorkload: null,
+            avgOverall: null,
+          },
+          {
+            courseId: 'CS-6200',
+            name: 'Graduate Introduction to Operating Systems',
+            url: 'https://omscs.gatech.edu/cs-6200',
+            numReviews: 3,
+            avgDifficulty: 3.75,
+            avgWorkload: 12.5,
+            avgOverall: 4.25,
+          },
+        ],
+      });
+    },
+  );
+
+  it('counts unreviewed courses and falls back to weighted hours', async () => {
+    const page = await home();
+    const hero = page.props.children.find(
+      (child: unknown) => isValidElement(child) && child.type === HeroSection,
+    );
+    expect(hero.props.stats).toEqual({
+      totalCourses: 2,
+      totalReviews: 3,
+      hoursSuffered: 38,
+    });
   });
 });

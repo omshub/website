@@ -1,79 +1,93 @@
-/**
- * @jest-environment node
- */
+/** @jest-environment node */
 
-import { getCourseStats, getCoursesDataStatic, getGlobalStats } from '../staticData';
+const catalog = {
+  'CS-6200': {
+    courseId: 'CS-6200',
+    name: 'Operating Systems',
+    departmentId: 'CS',
+    courseNumber: '6200',
+    aliases: ['GIOS'],
+    isFoundational: true,
+    isDeprecated: false,
+    url: null,
+  },
+};
+const stats = {
+  'CS-6200': {
+    courseId: 'CS-6200',
+    numReviews: 2,
+    avgOverall: 4,
+    avgDifficulty: 3,
+    avgWorkload: 12,
+    avgStaffSupport: null,
+  },
+};
+const originalFetch = global.fetch;
+const fetchMock = jest.fn();
 
-describe('static data fetchers', () => {
-  let fetchMock: jest.Mock;
-  let consoleWarnSpy: jest.SpyInstance;
-
-  beforeEach(() => {
-    fetchMock = jest.fn();
-    global.fetch = fetchMock;
-    consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+beforeEach(() => {
+  jest.resetModules();
+  jest.replaceProperty(process, 'env', {
+    ...process.env,
+    VERCEL_ENV: 'preview',
   });
+  global.fetch = fetchMock.mockReset();
+});
 
-  afterEach(() => {
-    consoleWarnSpy.mockRestore();
-    jest.restoreAllMocks();
-  });
+afterEach(() => {
+  global.fetch = originalFetch;
+  jest.restoreAllMocks();
+});
 
-  it('fetches static course data from the data repo', async () => {
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ 'CS-6200': { name: 'GIOS' } }),
-    });
+test('preview readers use public catalog and stats, never server-only aggregates', async () => {
+  const {
+    getCourseStats,
+    getCoursesDataStatic,
+    getGlobalStats,
+  } = require('../staticData');
+  fetchMock
+    .mockResolvedValueOnce(Response.json(catalog))
+    .mockResolvedValueOnce(Response.json(stats));
+  await expect(getCoursesDataStatic()).resolves.toEqual(catalog);
+  await expect(getCourseStats()).resolves.toEqual(stats);
+  await expect(getGlobalStats()).resolves.toBeNull();
+  expect(fetchMock.mock.calls.map(([url]: [URL]) => url.href)).toEqual([
+    'https://www.omshub.org/api/course-data/static/courses.json',
+    'https://www.omshub.org/api/course-data/static/course-stats.json',
+  ]);
+});
 
-    await expect(getCoursesDataStatic()).resolves.toEqual({
-      'CS-6200': { name: 'GIOS' },
-    });
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://raw.githubusercontent.com/omshub/data/main/static/courses.json',
-      { cache: 'no-store' }
-    );
-  });
+test('production projects aggregate fields and filters unknown data', async () => {
+  process.env.VERCEL_ENV = 'production';
+  process.env.COURSE_DATA_REPOSITORY = 'example/catalog';
+  process.env.COURSE_DATA_TOKEN = 'test-only';
+  const { getGlobalStats } = require('../staticData');
+  const aggregate = {
+    hoursSuffered: 1,
+    semesterWeeks: { spring: 16, summer: 11, fall: 16 },
+  };
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ ...aggregate, extra: 'private' }),
+  );
+  await expect(getGlobalStats()).resolves.toEqual(aggregate);
+  expect(fetchMock.mock.calls[0][0].pathname).toBe(
+    '/repos/example/catalog/contents/static/global-stats.json',
+  );
+});
 
-  it('throws when required static course data cannot be fetched', async () => {
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 404 });
-
-    await expect(getCoursesDataStatic()).rejects.toThrow(
-      'Failed to fetch courses.json: 404'
-    );
-  });
-
-  it('returns course stats and falls back to an empty object when unavailable', async () => {
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ 'CS-6200': { numReviews: 2 } }),
-    });
-    await expect(getCourseStats()).resolves.toEqual({
-      'CS-6200': { numReviews: 2 },
-    });
-
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 404 });
-    await expect(getCourseStats()).resolves.toEqual({});
-    expect(consoleWarnSpy).toHaveBeenCalledWith(
-      'Could not fetch course stats:',
-      expect.any(Error)
-    );
-  });
-
-  it('returns global stats and falls back to null when unavailable', async () => {
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ hoursSuffered: 1, semesterWeeks: { spring: 16 } }),
-    });
-    await expect(getGlobalStats()).resolves.toEqual({
-      hoursSuffered: 1,
-      semesterWeeks: { spring: 16 },
-    });
-
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 500 });
-    await expect(getGlobalStats()).resolves.toBeNull();
-    expect(consoleWarnSpy).toHaveBeenCalledWith(
-      'Could not fetch global stats:',
-      expect.any(Error)
-    );
-  });
+test('fails on unavailable required catalog and keeps optional stats fallbacks', async () => {
+  process.env.VERCEL_ENV = 'production';
+  process.env.COURSE_DATA_REPOSITORY = 'example/catalog';
+  process.env.COURSE_DATA_TOKEN = 'test-only';
+  const {
+    getCourseStats,
+    getCoursesDataStatic,
+    getGlobalStats,
+  } = require('../staticData');
+  fetchMock.mockRejectedValue(new Error('sensitive failure'));
+  await expect(getCoursesDataStatic()).rejects.toThrow(
+    'Course catalog unavailable',
+  );
+  await expect(getCourseStats()).resolves.toEqual({});
+  await expect(getGlobalStats()).resolves.toBeNull();
 });

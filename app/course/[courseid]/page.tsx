@@ -102,8 +102,8 @@ export async function generateMetadata({ params }: CoursePageProps): Promise<Met
   };
 }
 
-// Generate static params from static course data (can't use Supabase during build time)
 export async function generateStaticParams() {
+  if (process.env.VERCEL_ENV !== 'production') return [];
   const coursesDataStatic = await getCoursesDataStatic();
   return Object.keys(coursesDataStatic).map((courseId) => ({
     courseid: courseId,

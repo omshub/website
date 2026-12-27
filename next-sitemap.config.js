@@ -61,25 +61,15 @@ module.exports = {
     };
   },
   additionalPaths: async (_config) => {
-    // Fetch courses from the data repo and add them to sitemap
-    const result = [];
-    try {
-      const response = await fetch(
-        'https://raw.githubusercontent.com/omshub/data/main/static/courses.json'
-      );
-      const courses = await response.json();
-
-      for (const courseId of Object.keys(courses)) {
-        result.push({
-          loc: `/course/${courseId}`,
-          changefreq: 'weekly',
-          priority: 0.9,
-        });
-      }
-    } catch (error) {
-      console.error('Failed to fetch courses for sitemap:', error);
-    }
-
-    return result;
+    if (process.env.VERCEL_ENV !== 'production') return [];
+    const { readCourseFile } = require('./src/lib/courseDataFile.ts');
+    const { courseCatalog } = require('./src/lib/courseDataFields.ts');
+    const result = await readCourseFile(courseCatalog).catch(() => null);
+    if (result?.status !== 200) throw new Error('Course sitemap unavailable');
+    return Object.keys(result.data).map((courseId) => ({
+      loc: `/course/${courseId}`,
+      changefreq: 'weekly',
+      priority: 0.9,
+    }));
   },
 };

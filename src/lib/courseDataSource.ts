@@ -1,0 +1,64 @@
+import 'server-only';
+import { unstable_rethrow } from 'next/navigation';
+import {
+  getFutureCandidates,
+  getPastSemesters,
+} from '../../app/schedule/_lib/semesters';
+import {
+  courseCatalog,
+  programs,
+  registrationWindows,
+  snapshot,
+  specializations,
+  stats,
+} from './courseDataFields';
+
+import {
+  type CourseFile,
+  type CourseResult,
+  readCourseFile,
+} from './courseDataFile';
+
+const files: CourseFile[] = [
+  courseCatalog,
+  { path: 'static/course-stats.json', project: stats, ttl: 300 },
+  {
+    path: 'static/registration-windows.json',
+    project: registrationWindows,
+    ttl: 300,
+  },
+  { path: 'static/programs.json', project: programs, ttl: 3600 },
+  { path: 'static/specializations.json', project: specializations, ttl: 3600 },
+];
+
+function fileFor(path: string): CourseFile | undefined {
+  if (!path.startsWith('data/'))
+    return files.find((file) => file.path === path);
+
+  const now = new Date();
+  const terms = [
+    ...getFutureCandidates(3, now),
+    ...getPastSemesters(now).map(({ value }) => value),
+  ];
+  for (const term of terms) {
+    const candidate = `data/${term}.json` as const;
+    if (path === candidate) {
+      return {
+        path: candidate,
+        project: (value) => snapshot(value, term),
+        ttl: 60,
+      };
+    }
+  }
+}
+
+export async function readCourseData(path: string): Promise<CourseResult> {
+  const file = fileFor(path);
+  if (!file) return { status: 404 };
+  try {
+    return await readCourseFile(file);
+  } catch (error) {
+    unstable_rethrow(error);
+    return { status: 502 };
+  }
+}
