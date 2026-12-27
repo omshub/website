@@ -242,18 +242,27 @@
 .years > span {
   min-width: 0;
   position: relative;
-  height: 1.5rem;
+  height: calc(1lh + 0.5rem);
+}
+
+.years > span::before {
+  content: '';
+  display: block;
+  height: 0.25rem;
   border-left: 1px solid var(--rule);
 }
 
 .years span span {
   position: absolute;
+  top: 0.5rem;
   left: 50%;
+  width: max-content;
+  white-space: nowrap;
   transform: translateX(-50%);
 }
 
 .years > span:first-child:not(:only-child) span {
-  left: 0.25rem;
+  left: 0;
   transform: none;
 }
 
