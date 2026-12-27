@@ -201,6 +201,7 @@ export function PlanLinkBoundary({
   if (hash === null) return <p>Enable JavaScript to view or edit a plan.</p>;
   if (
     !hash ||
+    hash === '#saved' ||
     hash === '#requirements' ||
     hash === '#semesters' ||
     hash === '#plan-cost'

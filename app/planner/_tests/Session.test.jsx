@@ -250,6 +250,60 @@ it('keeps a tab fallback after reload, never replaces a newer local copy on retr
   expect(screen.getByLabelText('Specialization')).toHaveValue('ml');
 });
 
+it.each(['#plan=v1.cs.ai.1.202702~CS-6515', '#plan=bad'])(
+  'gates the real editor before any notebook read or account access for %s',
+  (hash) => {
+    window.history.replaceState(null, '', `/planner${hash}`);
+    const get = jest.spyOn(Storage.prototype, 'getItem');
+    const set = jest.spyOn(Storage.prototype, 'setItem');
+    render(page());
+    expect(screen.queryByLabelText('Specialization')).toBeNull();
+    expect(get.mock.calls.some(([key]) => key === guestKey)).toBe(false);
+    expect(set.mock.calls.some(([key]) => key === guestKey)).toBe(false);
+    expect(window.fetch).not.toHaveBeenCalled();
+  },
+);
+
+it('imports a link only on request and leaves the existing guest draft intact', () => {
+  const initial = openSession();
+  save(initial, editPlan(initial.book, plan));
+  window.history.replaceState(
+    null,
+    '',
+    '/planner#plan=v1.cs.ai.1.202702~CS-6515',
+  );
+  const reader = render(page());
+  click('Make a copy on this device');
+  expect(window.location.hash).toBe('');
+  expect(screen.getByLabelText('Specialization')).toHaveValue('ai');
+  reader.unmount();
+  render(page());
+  expect(currentPlan(openSession().book)).toEqual({
+    program: 'cs',
+    track: 'ai',
+    items: [{ term: '202702', courseId: 'CS-6515', completed: false }],
+  });
+  change('Browser plan', '');
+  expect(currentPlan(openSession().book)).toEqual(plan);
+  expect(window.fetch).not.toHaveBeenCalled();
+});
+
+it('keeps private edits in memory when a shared link opens and a copy is made', async () => {
+  render(page());
+  await openPrivate();
+  window.fetch.mockRejectedValueOnce(new TypeError('offline'));
+  change('Specialization', 'ml');
+  await screen.findByRole('alert');
+  window.location.hash = '#plan=v1.cs.ai.1.202702~CS-6515';
+  await screen.findByText('CS 6515');
+  expect(screen.queryByText(/Night school/)).toBeNull();
+  click('Make a copy on this device');
+  expect(screen.getByLabelText('Specialization')).toHaveValue('ml');
+  expect(currentPlan(openSession().book).track).toBe('ai');
+  expect(localStorage.getItem(guestKey)).not.toMatch(/Night school|\"ml\"/);
+  expect(screen.getByRole('alert')).toHaveTextContent('Keep this tab open');
+});
+
 it('restores a browser copy independently of the previous local draft', async () => {
   const initial = openSession();
   const guest = save(initial, editPlan(initial.book, plan));

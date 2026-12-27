@@ -12,6 +12,7 @@ import { currentPlan, editPlan } from './storage';
 import { useGuestNotebook, type GuestNotebook } from './useGuestNotebook';
 import { usePrivatePlans, type PrivatePlans } from './usePrivatePlans';
 import PlanShelf from './PlanShelf';
+import { PlanLinkBoundary, SharePlan } from './PlanSharing';
 import { CreditKey, Requirements } from './Requirements';
 import { Timeline, semesterChoices } from './Timeline';
 import CoursePicker from './CoursePicker';
@@ -47,7 +48,17 @@ function Account(props: AccountProps) {
     return () => window.removeEventListener('beforeunload', prevent);
   }, [warn]);
 
-  return <Workspace {...props} profile={profile} />;
+  return (
+    <PlanLinkBoundary
+      onCopy={(plan) => {
+        props.guest.copy(plan);
+        if (profile.active && !profile.busy && !profile.unsaved)
+          profile.leave();
+      }}
+    >
+      <Workspace {...props} profile={profile} />
+    </PlanLinkBoundary>
+  );
 }
 
 function Workspace({
@@ -214,6 +225,7 @@ function Worksheet({
             <button type='button' onClick={() => window.print()}>
               Print plan
             </button>
+            <SharePlan plan={plan} />
             {plan.items.length > 0 && (
               <button
                 type='button'

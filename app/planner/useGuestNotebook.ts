@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Plan } from './_lib';
 import {
+  addCopy,
   guestKey,
   openSession,
   reopenLocal,
@@ -12,6 +14,7 @@ export interface GuestNotebook {
   saving: boolean;
   generation: number;
   activate: () => void;
+  copy: (plan: Plan) => void;
   write: (book: Session['book'], repair?: boolean) => void;
   reload: () => void;
 }
@@ -91,5 +94,11 @@ export function useGuestNotebook(): GuestNotebook {
     return () => window.removeEventListener('storage', changed);
   }, []);
 
-  return { session, saving, generation, activate, write, reload };
+  function copy(plan: Plan) {
+    const source = current.current ?? openSession();
+    current.current = source;
+    write(addCopy(source.book, plan));
+  }
+
+  return { session, saving, generation, activate, write, reload, copy };
 }
