@@ -12,7 +12,6 @@ const pathLabels: Record<string, string> = {
   course: 'Courses',
   user: 'Account',
   reviews: 'My Reviews',
-  availability: 'Availability',
 };
 
 export default function AutoBreadcrumbs() {

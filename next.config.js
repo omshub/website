@@ -5,14 +5,21 @@ module.exports = {
 
   async redirects() {
     return [
-      '/gt_quad%202.jpg',
-      '/gt_quad_original.jpg',
-      '/gt_quad_optimized.jpg',
-    ].map((source) => ({
-      source,
-      destination: '/gt_quad.jpg',
-      permanent: true,
-    }));
+      ...[
+        '/gt_quad%202.jpg',
+        '/gt_quad_original.jpg',
+        '/gt_quad_optimized.jpg',
+      ].map((source) => ({
+        source,
+        destination: '/gt_quad.jpg',
+        permanent: true,
+      })),
+      {
+        source: '/availability',
+        destination: '/schedule',
+        permanent: true,
+      },
+    ];
   },
 
   // Allow Clarity bot to access assets for session replay
