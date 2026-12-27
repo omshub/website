@@ -7,6 +7,7 @@ import {
   Title,
   Text,
   Badge,
+  Button,
   Paper,
   Group,
   Center,
@@ -43,14 +44,25 @@ import {
   IconChevronDown,
   IconSelector,
 } from '@tabler/icons-react';
-import { TCourseId, TCourseStats } from '@/lib/types';
+import { TCourseId, TCourseStats, TPayloadCoursesDataStatic } from '@/lib/types';
 import { CSS_STAT_COLORS, GT_COLORS } from '@/lib/theme';
-import { courseDataUrl } from '@/lib/courseDataUrl';
 import {
-  getFutureCandidates,
+  formatPublishedTimestamp,
+  getCourseCatalog,
+  getLatestPublishedTimestamp,
+  getPrograms,
+  getPublishedTermsIndex,
+  getRegistrationWindows,
+  getSpecializations,
+  getTermSnapshot,
+  primeCourseStats,
+  type PublishedTermsResult,
+} from '@/lib/courseData';
+import {
   getInitialActiveSemester,
   getPastSemesters,
   getRegistrationDefaultTerm,
+  getRegistrationFallbackTerm,
   getRegistrationStatus as getRegistrationCalendarStatus,
   getScheduleSemesterOptions,
   getTermLabel,
@@ -63,36 +75,6 @@ import {
   sharedTableHeaderBorderColor,
   sharedTableHeaderHeight,
 } from '../../_components/tableStyles';
-
-async function hasAvailabilityData(termCode: string): Promise<boolean> {
-  const url = courseDataUrl(`data/${termCode}.json`);
-
-  try {
-    const headResponse = await fetch(url, {
-      method: 'HEAD',
-      cache: 'no-store',
-    });
-
-    if (headResponse.ok) return true;
-    if (headResponse.status !== 405 && headResponse.status !== 501) return false;
-  } catch {
-    // Some browsers/proxies are less reliable with cross-origin HEAD requests.
-    // Fall back to GET below so future terms are not hidden by a failed probe.
-  }
-
-  try {
-    const getResponse = await fetch(url, {
-      cache: 'no-store',
-      headers: {
-        Range: 'bytes=0-0',
-      },
-    });
-
-    return getResponse.ok;
-  } catch {
-    return false;
-  }
-}
 
 // Decode HTML entities from API data
 function decodeHtmlEntities(text: string): string {
@@ -108,7 +90,7 @@ function decodeHtmlEntities(text: string): string {
 interface RawCourseSection {
   crn: string;
   sectionNumber: string;
-  instructor: string | null;
+  instructor?: string | null;
   enrolled: number;
   capacity: number;
   seatsAvailable: number;
@@ -117,23 +99,46 @@ interface RawCourseSection {
 }
 
 interface RawCourseEntry {
-  courseId: string;
-  subject: string;
-  courseNumber: string;
-  name: string;
-  sections: RawCourseSection[];
-  totalSeats: number;
-  totalEnrolled: number;
+  courseId?: string;
+  subject?: string;
+  courseNumber?: string;
+  name?: string;
+  sections?: RawCourseSection[];
 }
 
-interface RawAvailabilityData {
-  term: string;
-  termName: string;
-  lastUpdated: string;
-  courses: {
-    [courseId: string]: RawCourseEntry;
-  };
+function isRawCourseSection(value: unknown): value is RawCourseSection {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const section = value as Record<string, unknown>;
+  return (
+    typeof section.crn === 'string' &&
+    typeof section.sectionNumber === 'string' &&
+    (section.instructor === undefined ||
+      section.instructor === null ||
+      typeof section.instructor === 'string') &&
+    typeof section.enrolled === 'number' &&
+    typeof section.capacity === 'number' &&
+    typeof section.seatsAvailable === 'number'
+  );
 }
+
+function isRawCourseEntry(value: unknown): value is RawCourseEntry {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const course = value as Record<string, unknown>;
+  if (typeof course.name !== 'undefined' && typeof course.name !== 'string') return false;
+  if (typeof course.sections === 'undefined') return true;
+  return Array.isArray(course.sections) && course.sections.every(isRawCourseSection);
+}
+
+type ScheduleIndexState =
+  | PublishedTermsResult
+  | { status: 'unavailable'; error: string };
+
+interface ScheduleNotice {
+  title: string;
+  message: string;
+}
+
+type ScheduleDataState = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
 
 interface CourseMetadata {
   courseId: string;
@@ -464,7 +469,8 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
   const [showFoundationalOnly, setShowFoundationalOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortField | null>(null);
   const [reverseSortDirection, setReverseSortDirection] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [dataState, setDataState] = useState<ScheduleDataState>('idle');
+  const [missingReason, setMissingReason] = useState<'unpublished' | 'unavailable'>('unavailable');
   const [error, setError] = useState<string | null>(null);
   const [sections, setSections] = useState<CourseSection[]>([]);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
@@ -472,54 +478,110 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
   const [programs, setPrograms] = useState<ProgramMap>({});
   const [selectedSpecialization, setSelectedSpecialization] = useState<string | null>(null);
   const [registrationCalendar, setRegistrationCalendar] = useState<unknown>(null);
+  const [indexNotice, setIndexNotice] = useState<ScheduleNotice | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
   const userSelectedSemesterRef = useRef(false);
+  const publishedTermsRef = useRef<ScheduleIndexState | null>(null);
+  const catalogPromiseRef = useRef<Promise<TPayloadCoursesDataStatic> | null>(null);
+  const loading = dataState === 'idle' || dataState === 'loading';
 
-  // Probe future semester candidates and prepend any that have data
+  useEffect(() => {
+    if (courseStats && Object.keys(courseStats).length > 0) {
+      primeCourseStats(courseStats);
+    }
+  }, [courseStats]);
+
+  // Resolve published terms and the registration calendar, then select the default term.
   useEffect(() => {
     let cancelled = false;
 
-    async function probeFutureSemesters() {
-      const candidates = getFutureCandidates(3);
-      const registrationCalendarResponse = fetch(courseDataUrl('static/registration-windows.json'), { cache: 'no-store' })
-        .catch(() => null);
-      const [results, response] = await Promise.all([
-        Promise.all(candidates.map(async (termCode) => ((await hasAvailabilityData(termCode)) ? termCode : null))),
-        registrationCalendarResponse,
-      ]);
+    const catalogPromise = getCourseCatalog();
+    catalogPromiseRef.current = catalogPromise;
+    void catalogPromise.catch(() => {});
 
-      let calendar: unknown = null;
-      if (response?.ok) {
-        try {
-          calendar = await response.json();
-        } catch {
-          // Leave the calendar unset and use the existing calendar-current fallback.
-        }
-      }
+    void getSpecializations<SpecializationMap>()
+      .then((data) => {
+        if (!cancelled) setSpecializations(data);
+      })
+      .catch(() => {});
+    void getPrograms<ProgramMap>()
+      .then((data) => {
+        if (!cancelled) setPrograms(data);
+      })
+      .catch(() => {});
+
+    async function discoverSchedule() {
+      const [calendar, indexOutcome] = await Promise.all([
+        getRegistrationWindows(),
+        getPublishedTermsIndex()
+          .then((result) => ({ ok: true as const, result }))
+          .catch((error: unknown) => ({ ok: false as const, error })),
+      ]);
 
       if (cancelled) return;
 
       setRegistrationCalendar(calendar);
 
-      const available = results.filter((t): t is string => t !== null).sort((a, b) => b.localeCompare(a));
-      if (available.length > 0) {
-        setSemesters(getScheduleSemesterOptions(pastSemesters, available));
-        setLatestAvailableSemester(available[0]);
+      let available: string[] = [];
+      let active = initialActiveSemester;
+      let nextSemesters = pastSemesters;
+      let nextLatest = initialActiveSemester;
+      let notice: ScheduleNotice | null = null;
 
-        if (!userSelectedSemesterRef.current) {
-          setActiveSemester(getRegistrationDefaultTerm(available, calendar));
+      if (indexOutcome.ok) {
+        const result = indexOutcome.result;
+        publishedTermsRef.current = result;
+
+        if (result.status === 'stale') {
+          const latestTimestamp = formatPublishedTimestamp(
+            getLatestPublishedTimestamp(result.index)
+          );
+          notice = {
+            title: 'Published term list is stale',
+            message: `Could not refresh the published term list (${result.error}). Showing saved terms; latest published data ${latestTimestamp ?? 'timestamp unavailable'}.`,
+          };
+        }
+
+        nextSemesters = result.index.terms.map((term) => ({
+          value: term.term,
+          label: term.termName || getTermLabel(term.term),
+        }));
+        available = result.index.terms
+          .map((term) => term.term)
+          .filter((term) => term > initialActiveSemester);
+        nextLatest = nextSemesters[0]?.value || initialActiveSemester;
+        active = getRegistrationDefaultTerm(available, calendar);
+        if (!nextSemesters.some((semester) => semester.value === active)) {
+          active = nextSemesters[0]?.value || initialActiveSemester;
         }
       } else {
-        setLatestAvailableSemester(initialActiveSemester);
-
-        if (!userSelectedSemesterRef.current) {
-          setActiveSemester(initialActiveSemester);
-        }
+        const errorMessage = indexOutcome.error instanceof Error
+          ? indexOutcome.error.message
+          : 'Unknown error';
+        publishedTermsRef.current = { status: 'unavailable', error: errorMessage };
+        const fallbackTerm = getRegistrationFallbackTerm(calendar);
+        active = fallbackTerm;
+        const fallbackIsFuture = !pastSemesters.some((semester) => semester.value === fallbackTerm);
+        nextSemesters = fallbackIsFuture
+          ? getScheduleSemesterOptions(pastSemesters, [fallbackTerm])
+          : pastSemesters;
+        nextLatest = fallbackTerm;
+        notice = {
+          title: 'Published term list unavailable',
+          message: `Could not load the published term list (${errorMessage}). Using the current registration term ${getTermLabel(fallbackTerm)}.`,
+        };
       }
 
+      setIndexNotice(notice);
+      setSemesters(nextSemesters);
+      setLatestAvailableSemester(nextLatest);
       setIsDiscoveringSemester(false);
+      if (!userSelectedSemesterRef.current) {
+        setActiveSemester(active);
+      }
     }
 
-    probeFutureSemesters();
+    void discoverSchedule();
 
     return () => {
       cancelled = true;
@@ -529,89 +591,78 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
   useEffect(() => {
     if (!activeSemester) return;
 
+    const indexState = publishedTermsRef.current;
+    const isListed = indexState?.status === 'fresh' || indexState?.status === 'stale'
+      ? indexState.index.terms.some((term) => term.term === activeSemester)
+      : true;
+
+    if (indexState?.status === 'fresh' && !isListed) {
+      setSections([]);
+      setLastUpdated(null);
+      setError(null);
+      setMissingReason('unpublished');
+      setDataState('missing');
+      return;
+    }
+
     // Cancellation flag: if activeSemester changes while a fetch is in flight,
     // a slower earlier request must not overwrite the newer semester's rows.
     let cancelled = false;
+    const controller = new AbortController();
+    const catalogPromise = catalogPromiseRef.current ?? getCourseCatalog();
+    if (!catalogPromiseRef.current) catalogPromiseRef.current = catalogPromise;
 
     async function fetchData() {
-      setLoading(true);
+      setDataState('loading');
       setError(null);
       setSections([]);
+      setLastUpdated(null);
 
       try {
-        // Fetch course metadata, availability, specializations, and programs in parallel
-        const [metadataResponse, availabilityResponse, specializationsResponse, programsResponse] = await Promise.all([
-          fetch(courseDataUrl('static/courses.json')),
-          fetch(courseDataUrl(`data/${activeSemester}.json`)),
-          fetch(courseDataUrl('static/specializations.json')),
-          fetch(courseDataUrl('static/programs.json')),
+        // Course metadata is shared with search; availability stays independently fresh.
+        const [metadata, snapshot] = await Promise.all([
+          catalogPromise,
+          getTermSnapshot(activeSemester, { signal: controller.signal }),
         ]);
 
         if (cancelled) return;
 
-        if (!metadataResponse.ok) {
-          throw new Error('Failed to fetch course metadata');
+        if (!snapshot) {
+          setMissingReason('unavailable');
+          setDataState('missing');
+          return;
         }
 
-        if (!availabilityResponse.ok) {
-          if (availabilityResponse.status === 404) {
-            // No data for this semester yet
-            setSections([]);
-            setLastUpdated(null);
-            setLoading(false);
-            return;
-          }
-          throw new Error('Failed to fetch availability data');
-        }
-
-        const metadata: CourseMetadataMap = await metadataResponse.json();
-        const availability: RawAvailabilityData = await availabilityResponse.json();
-
-        if (cancelled) return;
-
-        // Parse specializations and programs (non-critical, so don't fail on error)
-        if (specializationsResponse.ok) {
-          const specData: SpecializationMap = await specializationsResponse.json();
-          if (!cancelled) setSpecializations(specData);
-        }
-        if (programsResponse.ok) {
-          const progData: ProgramMap = await programsResponse.json();
-          if (!cancelled) setPrograms(progData);
-        }
-
-        // Combine data
+        const metadataMap: CourseMetadataMap = metadata;
         const combinedSections: CourseSection[] = [];
-
-
-        if (!availability.courses) {
-          throw new Error('No courses data in availability response');
-        }
 
         // Course numbers to exclude (thesis, dissertation, assistantships, etc.)
         const excludedCourseNumbers = new Set(['6999', '7000', '7999', '8997', '8998', '8999', '9000']);
 
-        for (const [courseId, courseData] of Object.entries(availability.courses)) {
+        for (const [courseId, rawCourseData] of Object.entries(snapshot.courses)) {
+          if (!isRawCourseEntry(rawCourseData)) continue;
+
           // Extract course number from courseId (e.g., "CS-6035" -> "6035")
           const courseNumber = courseId.split('-')[1];
           if (courseNumber && excludedCourseNumbers.has(courseNumber)) {
             continue; // Skip thesis, dissertation, and assistantship courses
           }
 
-          const courseInfo = metadata[courseId];
+          const courseInfo = metadataMap[courseId];
 
           // Only include courses that are in the official course metadata
           // This filters out non-OMSCS courses like ECE-8903 (Special Problems)
           if (!courseInfo) {
             continue;
           }
-          const sections = courseData.sections || [];
+          const courseSections = rawCourseData.sections || [];
 
-          for (const section of sections) {
+          for (const section of courseSections) {
             const stats = courseStats[courseId as TCourseId];
             combinedSections.push({
               crn: section.crn,
               courseId,
-              name: decodeHtmlEntities(courseInfo?.name || courseData.name || courseId),
+              name: decodeHtmlEntities(courseInfo?.name || rawCourseData.name || courseId),
               aliases: courseInfo?.aliases || [],
               instructor: section.instructor || 'TBA',
               sectionNumber: section.sectionNumber,
@@ -635,22 +686,26 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
         if (cancelled) return;
 
         setSections(combinedSections);
-        setLastUpdated(availability.lastUpdated ? new Date(availability.lastUpdated).toLocaleString() : new Date().toLocaleTimeString());
+        setLastUpdated(snapshot.lastUpdated ?? null);
+        setDataState('ready');
       } catch (err) {
         if (cancelled) return;
         console.error('Error fetching availability data:', err);
+        if (catalogPromiseRef.current === catalogPromise) {
+          catalogPromiseRef.current = null;
+        }
         setError(err instanceof Error ? err.message : 'Failed to load data');
-      } finally {
-        if (!cancelled) setLoading(false);
+        setDataState('error');
       }
     }
 
-    fetchData();
+    void fetchData();
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [activeSemester]);
+  }, [activeSemester, reloadToken]);
 
   // Build specialization options for dropdown (flat list with program prefix)
   const specializationOptions = useMemo(() => {
@@ -722,6 +777,7 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
   const totalEnrolled = safeSections.reduce((sum, s) => sum + s.enrolled, 0);
   const totalWaitlist = safeSections.reduce((sum, s) => sum + s.waitlist, 0);
   const uniqueCourses = new Set(safeSections.map((s) => s.courseId)).size;
+  const hasScheduleData = dataState === 'ready';
 
   // Accessible text colors (5:1+ contrast on white)
   const getEnrollmentColor = (enrolled: number, capacity: number) => {
@@ -1040,19 +1096,19 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
           <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md" maw={800} mx="auto" style={{ overflow: 'hidden' }}>
             <StatCard
               icon={<IconSchool size={24} color="white" />}
-              value={uniqueCourses}
+              value={hasScheduleData ? uniqueCourses : '—'}
               label="Courses Offered"
               color="blue"
             />
             <StatCard
               icon={<IconUsers size={24} color="white" />}
-              value={totalEnrolled.toLocaleString()}
+              value={hasScheduleData ? totalEnrolled.toLocaleString() : '—'}
               label="Total Enrolled"
               color="teal"
             />
             <StatCard
               icon={<IconListCheck size={24} color="white" />}
-              value={totalWaitlist.toLocaleString()}
+              value={hasScheduleData ? totalWaitlist.toLocaleString() : '—'}
               label="On Waitlists"
               color="orange"
             />
@@ -1061,6 +1117,20 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
       </Box>
 
       <Container size="xl" py="xl">
+        {/* Published-term index warning */}
+        {indexNotice && (
+          <Alert
+            icon={<IconAlertCircle size={16} />}
+            title={indexNotice.title}
+            color="yellow"
+            mb="xl"
+            role="status"
+            aria-live="polite"
+          >
+            {indexNotice.message}
+          </Alert>
+        )}
+
         {/* Error Alert */}
         {error && (
           <Alert
@@ -1071,7 +1141,19 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
             withCloseButton
             onClose={() => setError(null)}
           >
-            {error}. Please try again later or select a different semester.
+            <Group gap="sm" align="center" wrap="wrap">
+              <Text size="sm">
+                {error}. Please try again later or select a different semester.
+              </Text>
+              <Button
+                size="xs"
+                variant="light"
+                color="red"
+                onClick={() => setReloadToken((value) => value + 1)}
+              >
+                Retry
+              </Button>
+            </Group>
           </Alert>
         )}
 
@@ -1161,7 +1243,15 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
             </Title>
             <Group gap="xs">
               <Text size="sm" c="dimmed">
-                {lastUpdated ? `Last updated ${lastUpdated}` : 'Data from OSCAR'}
+                {dataState === 'ready'
+                  ? lastUpdated
+                    ? `Last updated ${formatPublishedTimestamp(lastUpdated) ?? lastUpdated}`
+                    : 'Refresh time unavailable'
+                  : dataState === 'missing'
+                    ? 'Course data unavailable'
+                    : dataState === 'error'
+                      ? 'Refresh failed'
+                      : 'Data from OSCAR'}
                 {' · Updates every 30 minutes'}
               </Text>
               <IconRefresh
@@ -1196,7 +1286,23 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
               </Stack>
             </Center>
           </Paper>
-        ) : sections.length === 0 ? (
+        ) : dataState === 'error' ? (
+          <Paper radius="lg" withBorder style={{ overflow: 'hidden' }}>
+            <Center h={300}>
+              <Stack align="center" gap="md">
+                <ThemeIcon size={60} radius="xl" variant="light" color="red">
+                  <IconAlertCircle size={30} />
+                </ThemeIcon>
+                <Title order={3} c="dimmed">
+                  Unable to load course data
+                </Title>
+                <Text c="dimmed" size="sm" ta="center" maw={400}>
+                  Try again or select a different semester.
+                </Text>
+              </Stack>
+            </Center>
+          </Paper>
+        ) : dataState === 'missing' || sections.length === 0 ? (
           <Paper radius="lg" withBorder style={{ overflow: 'hidden' }}>
             <Center h={300}>
               <Stack align="center" gap="md">
@@ -1207,8 +1313,11 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
                   No data available
                 </Title>
                 <Text c="dimmed" size="sm" ta="center" maw={400}>
-                  Course availability data for {getTermLabel(activeSemester)} is not yet available.
-                  Try selecting a different semester.
+                  {missingReason === 'unpublished'
+                    ? `${getTermLabel(activeSemester)} is not in the published term list. Try selecting a different semester.`
+                    : dataState === 'missing'
+                      ? `Course availability data for ${getTermLabel(activeSemester)} is not available yet. Try selecting a different semester.`
+                      : `No sections are available for ${getTermLabel(activeSemester)}. Try selecting a different semester.`}
                 </Text>
               </Stack>
             </Center>

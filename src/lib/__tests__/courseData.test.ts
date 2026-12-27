@@ -1,0 +1,195 @@
+import {
+  PUBLISHED_INDEX_STORAGE_KEY,
+  formatPublishedTimestamp,
+  getCourseCatalog,
+  getCourseStats,
+  getLatestPublishedTimestamp,
+  getPublishedTermsIndex,
+  getTermSnapshot,
+  parsePublishedTermsIndex,
+  primeCourseStats,
+  resetCourseDataForTests,
+} from '../courseData';
+
+const response = (status: number, data: unknown = {}) => ({
+  status,
+  ok: status >= 200 && status < 300,
+  json: async () => data,
+});
+
+const indexData = {
+  schemaVersion: 1,
+  terms: [
+    { term: '202608', termName: 'Fall 2026', lastUpdated: '2026-10-01T12:00:00.000Z' },
+    { term: '202702', termName: 'Spring 2027', lastUpdated: '2026-12-27T06:17:12.323Z' },
+  ],
+};
+
+const snapshot = {
+  term: '202702',
+  termName: 'Spring 2027',
+  lastUpdated: '2026-12-27T06:17:12.323Z',
+  courses: { 'CS-6200': { courseId: 'CS-6200', sections: [] } },
+};
+
+const fetchMock = jest.fn();
+let originalFetch: typeof fetch;
+
+beforeEach(() => {
+  originalFetch = global.fetch;
+  resetCourseDataForTests();
+  fetchMock.mockReset();
+  global.fetch = fetchMock as unknown as typeof fetch;
+});
+
+afterEach(() => {
+  global.fetch = originalFetch;
+});
+
+describe('courseData loader', () => {
+  it('deduplicates concurrent catalog reads and reuses the static cache', async () => {
+    const catalog = { 'CS-6200': { name: 'Operating Systems' } };
+    let resolveFetch: ((value: unknown) => void) | undefined;
+    fetchMock.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveFetch = resolve; }),
+    );
+
+    const first = getCourseCatalog();
+    const second = getCourseCatalog();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('/api/course-data/static/courses.json', undefined);
+
+    resolveFetch?.(response(200, catalog));
+    await expect(Promise.all([first, second])).resolves.toEqual([catalog, catalog]);
+
+    await expect(getCourseCatalog()).resolves.toBe(catalog);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to an empty stats map on failure and reuses primed stats', async () => {
+    fetchMock.mockResolvedValueOnce(response(503));
+    await expect(getCourseStats()).resolves.toEqual({});
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    resetCourseDataForTests();
+    fetchMock.mockClear();
+    const primed = { 'CS-6200': { numReviews: 3 } };
+    primeCourseStats(primed as never);
+    await expect(getCourseStats()).resolves.toBe(primed);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('fetches a term snapshot uncached and validates its term and courses', async () => {
+    fetchMock.mockResolvedValueOnce(response(200, snapshot));
+    const controller = new AbortController();
+    await expect(
+      getTermSnapshot('202702', { signal: controller.signal }),
+    ).resolves.toEqual({
+      term: '202702',
+      termName: 'Spring 2027',
+      lastUpdated: '2026-12-27T06:17:12.323Z',
+      courses: snapshot.courses,
+    });
+    expect(fetchMock).toHaveBeenCalledWith('/api/course-data/data/202702.json', {
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+
+    const snapshotWithoutTimestamp = { term: '202702', courses: {} };
+    fetchMock.mockResolvedValueOnce(response(200, snapshotWithoutTimestamp));
+    await expect(getTermSnapshot('202702')).resolves.toMatchObject({
+      term: '202702',
+      lastUpdated: undefined,
+    });
+
+    fetchMock.mockResolvedValueOnce(response(200, { ...snapshot, term: '202608' }));
+    await expect(getTermSnapshot('202702')).rejects.toThrow('Invalid course data');
+  });
+
+  it('returns null for a missing term and throws for server failures or invalid data', async () => {
+    fetchMock.mockResolvedValueOnce(response(404));
+    await expect(getTermSnapshot('202702')).resolves.toBeNull();
+
+    fetchMock.mockResolvedValueOnce(response(503));
+    await expect(getTermSnapshot('202702')).rejects.toThrow('Failed to fetch course data: 503');
+
+    fetchMock.mockResolvedValueOnce(response(200, { term: '202702', courses: [] }));
+    await expect(getTermSnapshot('202702')).rejects.toThrow('Invalid course data');
+  });
+
+  it('supports aborting one waiter without canceling another waiter on the same term', async () => {
+    let resolveFetch: ((value: unknown) => void) | undefined;
+    fetchMock.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveFetch = resolve; }),
+    );
+    const first = new AbortController();
+    const second = new AbortController();
+
+    const firstPromise = getTermSnapshot('202702', { signal: first.signal });
+    const secondPromise = getTermSnapshot('202702', { signal: second.signal });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    first.abort();
+    await expect(firstPromise).rejects.toMatchObject({ name: 'AbortError' });
+    resolveFetch?.(response(200, snapshot));
+    await expect(secondPromise).resolves.toMatchObject({ term: '202702' });
+  });
+
+  it('does not start a request or lose a request when a signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      getTermSnapshot('202702', { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('parses, sorts, and validates the published term index', () => {
+    const parsed = parsePublishedTermsIndex({
+      schemaVersion: 1,
+      terms: [indexData.terms[0], indexData.terms[1]],
+    });
+    expect(parsed.terms.map((term) => term.term)).toEqual(['202702', '202608']);
+    expect(getLatestPublishedTimestamp(parsed)).toBe('2026-12-27T06:17:12.323Z');
+    expect(formatPublishedTimestamp('not a date')).toBeNull();
+    expect(formatPublishedTimestamp('2026-12-27T06:17:12.323Z')).not.toBeNull();
+
+    expect(() => parsePublishedTermsIndex({ schemaVersion: 2, terms: [] })).toThrow();
+    expect(() => parsePublishedTermsIndex({ schemaVersion: 1, terms: [] })).toThrow();
+    expect(() =>
+      parsePublishedTermsIndex({ schemaVersion: 1, terms: [indexData.terms[0], indexData.terms[0]] }),
+    ).toThrow();
+    expect(() =>
+      parsePublishedTermsIndex({
+        schemaVersion: 1,
+        terms: [{ term: '2027', termName: 'Bad', lastUpdated: '2026-12-27T06:17:12.323Z' }],
+      }),
+    ).toThrow();
+    expect(() =>
+      parsePublishedTermsIndex({
+        schemaVersion: 1,
+        terms: [{ term: '202702', termName: 'Spring 2027', lastUpdated: 'not a date' }],
+      }),
+    ).toThrow();
+  });
+
+  it('uses a stored last known good index when refresh fails', async () => {
+    sessionStorage.setItem(PUBLISHED_INDEX_STORAGE_KEY, JSON.stringify(indexData));
+    fetchMock.mockResolvedValueOnce(response(503));
+    const result = await getPublishedTermsIndex();
+    expect(result.status).toBe('stale');
+    if (result.status === 'stale') {
+      expect(result.index.terms.map((term) => term.term)).toEqual(['202702', '202608']);
+      expect(result.error).toContain('503');
+    }
+  });
+
+  it('throws when the index is unavailable and there is no usable saved copy', async () => {
+    fetchMock.mockResolvedValueOnce(response(503));
+    await expect(getPublishedTermsIndex()).rejects.toThrow('Failed to fetch published term list: 503');
+
+    sessionStorage.setItem(PUBLISHED_INDEX_STORAGE_KEY, JSON.stringify({ schemaVersion: 1, terms: [] }));
+    fetchMock.mockResolvedValueOnce(response(200, { schemaVersion: 1, terms: [] }));
+    await expect(getPublishedTermsIndex()).rejects.toThrow('Published term list is empty');
+  });
+});
