@@ -8,7 +8,6 @@ import { MenuContextProvider } from '@/context/MenuContext';
 import { NavBarMantine } from '@/components/NavBarMantine';
 import Footer from '@/components/Footer';
 import AutoBreadcrumbs from '@/components/AutoBreadcrumbs';
-import PageSkeleton from '@/components/PageSkeleton';
 import { useStudentResourcePage } from '@/components/studentResourceLinks';
 import MantineThemeProvider from './MantineProvider';
 import { useMenu } from '@/context/MenuContext';
@@ -53,11 +52,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
             data-student-resource={studentResource || undefined}
             style={{ minHeight: 'calc(100vh - 200px)' }}
           >
-            {studentResource ? (
-              children
-            ) : (
-              <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
-            )}
+            {children}
           </main>
           <Footer />
         </AuthProvider>
