@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { Container, Skeleton } from '@mantine/core';
-import { Course, TCourseId } from '@/lib/types';
+import type { CoursesTableProps } from './courseTableRows';
 
 const CoursesTable = dynamic(() => import('./CoursesTable'), {
   ssr: false,
@@ -14,10 +14,6 @@ const CoursesTable = dynamic(() => import('./CoursesTable'), {
   ),
 });
 
-interface LazyCoursesTableProps {
-  allCourseData: Record<TCourseId, Course>;
-}
-
-export default function LazyCoursesTable({ allCourseData }: LazyCoursesTableProps) {
-  return <CoursesTable allCourseData={allCourseData} />;
+export default function LazyCoursesTable({ rows }: CoursesTableProps) {
+  return <CoursesTable rows={rows} />;
 }
