@@ -7,7 +7,7 @@ the next update to the course average.
 
 ## Request paths
 
-Each arrow points to the service that receives a request.
+In production, each arrow points to the service that receives a request.
 
 ```text
 Browser --> Next.js on Vercel --> Published course files
@@ -35,16 +35,18 @@ crawlers to skip API and account paths. Robots rules do not enforce access.
 
 ## Data and access boundaries
 
-- Production renders course and student pages on the server. Browser requests
-  use [allowlisted paths](src/lib/courseDataUrl.ts) on the same origin.
-  In previews and ordinary development, the browser reads those paths on
-  `https://www.omshub.org` without credentials or referrers. The
-  [local option](local/README.md) uses same-origin synthetic files instead.
+- In previews and ordinary development, the [browser reader](src/lib/courseData.ts)
+  requests [allowed paths](src/lib/courseDataUrl.ts) on `https://www.omshub.org`
+  without credentials or referrers. This includes [guides and tuition](src/lib/studentResourceFields.ts).
+- Production renders course and student pages on the server. Subsequent browser
+  requests use the [same-origin API](app/api/course-data/%5B...path%5D/route.ts).
   The [server reader](src/lib/courseDataSource.ts) selects public fields.
-  Repository credentials stay on the server.
-- For student tools that use published guides or tuition schedules, check the
-  file reader rather than the reviews database. The local sample does not
-  provide those files. An unavailable estimate does not mean tuition is zero.
+  The [file loader](src/lib/courseDataFile.ts) keeps repository credentials
+  on the server.
+- [Local Supabase](local/README.md) uses the same-origin API with a synthetic
+  catalog and schedule. Missing files return 404 without a public fallback.
+  The sample has no guides or tuition schedules. An unavailable estimate
+  does not mean tuition is zero.
 - [Supabase Auth](src/context/AuthContext.tsx) handles email codes and Google
   or GitHub sign-in. The [callback](app/auth/callback/route.ts) exchanges an
   OAuth code for a session. A browser can see the publishable key. It does
@@ -61,7 +63,7 @@ crawlers to skip API and account paths. Robots rules do not enforce access.
 The [layout](app/layout.tsx) includes analytics integrations. Leave analytics
 IDs unset for local development.
 
-The [first contributor check](CONTRIBUTING.md#run-your-first-check) needs no
+The [first contributor check](README.md#development) needs no
 service accounts. If a change needs hosted access, use the
 [team contact](README.md#resources) to request an invitation for your own
 account. Include the issue, service, and minimum role needed. Never share

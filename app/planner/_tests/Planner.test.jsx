@@ -1,6 +1,6 @@
 import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { syntheticSchedule } from '../../costs/_tests/syntheticSchedule';
+import { syntheticSchedule } from '../../../test/fixtures/syntheticSchedule';
 import { programs } from '../_lib';
 import Planner from '../Planner';
 import PlannerError from '../error';

@@ -13,7 +13,7 @@ import AutoBreadcrumbs from '../AutoBreadcrumbs';
 import Footer from '../Footer';
 import NotFound from '../../../app/not-found';
 import CostEstimator from '../../../app/costs/CostEstimator';
-import { syntheticSchedule } from '../../../app/costs/_tests/syntheticSchedule';
+import { syntheticSchedule } from '../../../test/fixtures/syntheticSchedule';
 
 jest.mock('next/navigation', () => ({
   usePathname: jest.fn(),

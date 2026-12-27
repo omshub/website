@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { syntheticSchedule } from './syntheticSchedule';
+import { syntheticSchedule } from '../../../test/fixtures/syntheticSchedule';
 
 beforeEach(() => {
   jest.resetModules();
