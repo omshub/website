@@ -2,7 +2,7 @@
 
 /* Override Mantine's dimmed color for better contrast (4.5:1 on white) */
 :root,
-[data-mantine-color-scheme="light"] {
+[data-mantine-color-scheme='light'] {
   --mantine-color-dimmed: #636c76 !important;
   /* Accessible stat colors for light mode - dark shades on light background */
   --stat-color-green: #1e7b34;
@@ -11,7 +11,7 @@
   --stat-color-red: #c92a2a;
 }
 
-[data-mantine-color-scheme="dark"] {
+[data-mantine-color-scheme='dark'] {
   --mantine-color-dimmed: #a6a7ab !important;
   /* Accessible stat colors for dark mode - light shades on dark background */
   --stat-color-green: #8ce99a;
@@ -20,14 +20,22 @@
   --stat-color-red: #ffa8a8;
 }
 
+:root:not([data-mantine-color-scheme]) body:has(main[data-student-resource]) {
+  color-scheme: light;
+  --mantine-color-body: white;
+  --mantine-color-text: black;
+  --mantine-color-default-border: #ced4da;
+  background: white;
+  color: black;
+}
+
 @media print {
-  body:has(#documents-index) {
+  body:has(main[data-student-resource]) {
     background: white;
+    color: black;
   }
 
-  body:has(#documents-index) > header,
-  body:has(#documents-index) > header + div,
-  body:has(#documents-index) > footer {
+  body:has(main[data-student-resource]) > :is(header, header + div, footer) {
     display: none;
   }
 }

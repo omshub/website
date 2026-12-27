@@ -1,15 +1,14 @@
-import type { Metadata } from 'next';
 import { unstable_rethrow } from 'next/navigation';
+import { studentResourceMetadata } from '@/lib/studentResourceMetadata';
 import { loadStudentGuides, type StudentGuides } from '@/lib/studentResources';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import styles from './documents.module.css';
 
-export const metadata: Metadata = {
-  title: 'Documents and student guides',
-  description:
-    'Search OMSHub guides for Georgia Tech online master’s students by topic, program or term.',
-  alternates: { canonical: 'https://www.omshub.org/documents' },
-};
+export const metadata = studentResourceMetadata(
+  '/documents',
+  'Documents and student guides',
+  'Search OMSHub guides for Georgia Tech online master’s students by topic, program or term.',
+);
 
 type Guide = StudentGuides['guides'][number];
 type Filters = { q?: string | string[]; topic?: string | string[] };

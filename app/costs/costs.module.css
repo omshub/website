@@ -115,3 +115,15 @@
     font-size: var(--mantine-font-size-md);
   }
 }
+
+@media print {
+  .rates,
+  .receipt {
+    break-inside: avoid;
+  }
+
+  .receipt {
+    color: black;
+    background: white;
+  }
+}

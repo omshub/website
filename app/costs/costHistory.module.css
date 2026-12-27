@@ -217,3 +217,18 @@
     grid-column: 1 / -1;
   }
 }
+
+@media print {
+  .timeline {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .row {
+    break-inside: avoid;
+  }
+
+  .axis {
+    position: static;
+  }
+}

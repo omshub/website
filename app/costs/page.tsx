@@ -1,6 +1,7 @@
 import { Container, Title } from '@mantine/core';
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
+import { studentResourceMetadata } from '@/lib/studentResourceMetadata';
 import { loadTuition, loadTuitionHistory } from '@/lib/studentResources';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import CostEstimator from './CostEstimator';
@@ -16,12 +17,11 @@ import {
 import { defaultTerm } from './term';
 import styles from './costs.module.css';
 
-export const metadata = {
-  title: 'Tuition and fees',
-  description:
-    'Estimate Georgia Tech OMS tuition and mandatory fees by term, program, residency and credit hours. Check final payment deadlines.',
-  alternates: { canonical: '/costs' },
-};
+export const metadata = studentResourceMetadata(
+  '/costs',
+  'Tuition and fees',
+  'Estimate Georgia Tech OMS tuition and mandatory fees by term, program, residency and credit hours. Compare historical costs and check final payment deadlines.',
+);
 
 function unavailable(error: unknown) {
   unstable_rethrow(error);

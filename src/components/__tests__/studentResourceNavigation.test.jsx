@@ -1,5 +1,11 @@
 import { beforeAll, expect, it } from '@jest/globals';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { usePathname } from 'next/navigation';
 import { NavBarMantine } from '../NavBarMantine';
@@ -70,7 +76,9 @@ it.each([
       within(drawer).getByRole('link', { name: 'Schedule' }),
     ).toHaveAttribute('href', '/schedule');
     await waitFor(() => expect(drawer).toBeVisible());
-    expect(within(drawer).getByRole('button', { name: 'Sign In' })).toBeVisible();
+    expect(
+      within(drawer).getByRole('button', { name: 'Sign In' }),
+    ).toBeVisible();
     for (const link of document.querySelectorAll('a')) {
       expect(link.origin).toBe(location.origin);
       expect(link.target).toBe('');

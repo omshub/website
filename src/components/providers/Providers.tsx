@@ -49,7 +49,10 @@ export default function Providers({ children }: { children: React.ReactNode }) {
             </Suspense>
             <LoginDrawerWrapper />
           </MenuContextProvider>
-          <main style={{ minHeight: 'calc(100vh - 200px)' }}>
+          <main
+            data-student-resource={studentResource || undefined}
+            style={{ minHeight: 'calc(100vh - 200px)' }}
+          >
             {studentResource ? (
               children
             ) : (
