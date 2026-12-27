@@ -1,0 +1,94 @@
+.workspace {
+  color-scheme: light dark;
+  --st-canvas: light-dark(#f8f9f7, #0b1621);
+  --st-surface: light-dark(#fff, #122333);
+  --st-subtle: light-dark(#edf2f5, #1b3143);
+  --st-ink: light-dark(#102b40, #f0f5f9);
+  --st-muted: light-dark(#485f70, #b5c8d6);
+  --st-line: light-dark(#ccd6dc, #354c5d);
+  --st-edge: light-dark(#6a7f8e, #819bae);
+  --st-brand: light-dark(#003057, #a7d6f5);
+  --st-on-brand: light-dark(#fff, #082238);
+  --st-gold: light-dark(#ad8b42, #d8b975);
+  --st-link: light-dark(#005f91, #8fd5ff);
+  --st-focus: light-dark(#006da8, #ffd676);
+  --st-serif: Georgia, Cambria, 'Times New Roman', serif;
+  width: 100%;
+  padding-inline: max(clamp(1rem, 3vw, 2rem), (100% - 73rem) / 2);
+  padding-block: clamp(1.5rem, 3vw, 2.25rem) 4rem;
+  background: var(--st-canvas);
+  color: var(--st-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+:global([data-mantine-color-scheme='light']) .workspace {
+  color-scheme: light;
+}
+
+:global([data-mantine-color-scheme='dark']) .workspace {
+  color-scheme: dark;
+}
+
+.workspace :is(.title, .sectionTitle, .kicker, .subtitle) {
+  margin: 0;
+  color: var(--st-ink);
+}
+
+.workspace .title {
+  font: 400 clamp(2.125rem, 1.7rem + 1.5vw, 2.875rem) / 1.12 var(--st-serif);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.workspace .subtitle {
+  margin-top: 0.5rem;
+  max-width: 66ch;
+  color: var(--st-muted);
+  font-size: 1rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.workspace .sectionTitle {
+  font-size: clamp(1.25rem, 1.125rem + 0.5vw, 1.5rem);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.workspace .kicker {
+  color: var(--st-brand);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.workspace :where(a, button, input, select, textarea, summary, [tabindex]) {
+  scroll-margin-block-start: 5rem;
+}
+
+.workspace :focus-visible {
+  outline: 3px solid var(--st-focus);
+  outline-offset: 3px;
+}
+
+@media print {
+  .workspace.workspace {
+    color-scheme: light;
+    --st-canvas: white;
+    --st-ink: black;
+    --st-muted: #333;
+    padding: 0;
+  }
+
+  .workspace .title {
+    font-size: 22pt;
+  }
+
+  .workspace .sectionTitle {
+    font-size: 15pt;
+  }
+}
