@@ -4,9 +4,29 @@ const config = require('./next-sitemap.config');
 
 describe('course sitemap', () => {
   const originalFetch = global.fetch;
+  const originalSiteUrl = process.env.SITE_URL;
   afterEach(() => {
     global.fetch = originalFetch;
     jest.restoreAllMocks();
+    if (originalSiteUrl === undefined) {
+      delete process.env.SITE_URL;
+    } else {
+      process.env.SITE_URL = originalSiteUrl;
+    }
+    jest.resetModules();
+  });
+
+  it('uses the www production host by default and keeps explicit SITE_URL overrides', () => {
+    delete process.env.SITE_URL;
+    jest.resetModules();
+    expect(require('./next-sitemap.config').siteUrl).toBe(
+      'https://www.omshub.org',
+    );
+    process.env.SITE_URL = 'https://preview.omshub.test';
+    jest.resetModules();
+    expect(require('./next-sitemap.config').siteUrl).toBe(
+      'https://preview.omshub.test',
+    );
   });
 
   it('skips catalog I/O in untrusted builds while listing the public schedule', async () => {

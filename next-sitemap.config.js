@@ -1,7 +1,9 @@
 /** @type {import('next-sitemap').IConfig} */
 
+const DEFAULT_SITE_URL = 'https://www.omshub.org';
+
 module.exports = {
-  siteUrl: process.env.SITE_URL || 'https://omshub.org',
+  siteUrl: process.env.SITE_URL || DEFAULT_SITE_URL,
   generateRobotsTxt: true,
   generateIndexSitemap: false,
   changefreq: 'daily',
