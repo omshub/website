@@ -1,0 +1,120 @@
+import { Container, Title } from '@mantine/core';
+import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
+import { loadTuition, type TuitionSchedule } from '@/lib/studentResources';
+import { getTermLabel } from '../schedule/_lib/semesters';
+import CostEstimator from './CostEstimator';
+import {
+  calendarDate,
+  Deadline,
+  money,
+  programs,
+  residencies,
+  studentPath,
+  type Query,
+} from './format';
+import { defaultTerm } from './term';
+import styles from './costs.module.css';
+
+export const metadata = {
+  title: 'Tuition and fees',
+  description:
+    'Estimate Georgia Tech OMS tuition and mandatory fees by term, program, residency and credit hours. Check final payment deadlines.',
+  alternates: { canonical: '/costs' },
+};
+
+export default async function CostsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Query>;
+}) {
+  const { term, lang } = await searchParams;
+  let schedule: TuitionSchedule | undefined;
+  try {
+    schedule = await loadTuition();
+  } catch (error) {
+    unstable_rethrow(error);
+  }
+
+  const requested = Array.isArray(term) ? '' : term;
+  const initialTerm =
+    requested ?? (schedule && defaultTerm(schedule.terms, new Date()));
+
+  return (
+    <Container size='md' py='xl' className={styles.page}>
+      <Title order={1}>Tuition and fees</Title>
+      {schedule ? (
+        <>
+          <p>
+            Estimate one term in US dollars. This is not your account balance or
+            an official policy statement.
+          </p>
+          <CostEstimator
+            key={initialTerm}
+            terms={schedule.terms}
+            initialTerm={initialTerm}
+            lang={lang}
+          />
+          <Title order={2} mt='xl'>
+            Rates and final payment deadlines
+          </Title>
+          <p>
+            Georgia Tech Bursar’s Office and Registrar’s Academic Calendar.
+            Snapshot as of{' '}
+            <time dateTime={schedule.asOf}>{calendarDate(schedule.asOf)}</time>.
+            All deadlines use Georgia time (ET).
+          </p>
+          {schedule.terms.map(({ term, rates, fee, paymentDeadline }) => (
+            <table key={term} className={styles.rates}>
+              <caption>{getTermLabel(term)} tuition per credit hour</caption>
+              <thead>
+                <tr>
+                  <th scope='col'>Program</th>
+                  {residencies.map(({ value, label }) => (
+                    <th key={value} scope='col'>
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {programs.map(({ value: program, label }) => (
+                  <tr key={program}>
+                    <th scope='row'>{label}</th>
+                    {residencies.map(({ value }) => (
+                      <td key={value}>{money(rates[program][value])}</td>
+                    ))}
+                  </tr>
+                ))}
+                <tr>
+                  <th scope='row'>Term fee</th>
+                  <td colSpan={3}>
+                    {money(fee.below)} below {fee.threshold} credits;{' '}
+                    {money(fee.atOrAbove)} at {fee.threshold} or more
+                  </td>
+                </tr>
+                <tr>
+                  <th scope='row'>Final payment</th>
+                  <td colSpan={3}>
+                    <Deadline deadline={paymentDeadline} />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          ))}
+        </>
+      ) : (
+        <>
+          <p role='alert'>
+            Tuition, fees and payment deadlines are unavailable right now.
+          </p>
+          <a href={studentPath('/costs', { term, lang })}>Retry</a> or{' '}
+          <Link href={studentPath('/documents', { term, lang })}>
+            read student documents
+          </Link>
+          .
+        </>
+      )}
+    </Container>
+  );
+}

@@ -1,0 +1,109 @@
+.page a {
+  color: var(--stat-color-teal);
+  text-underline-offset: 0.2em;
+}
+
+.page :focus-visible {
+  outline: 3px solid var(--stat-color-teal);
+  outline-offset: 3px;
+}
+
+.calculator,
+.controls {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  align-items: start;
+}
+
+.controls {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.receipt {
+  padding: var(--mantine-spacing-lg);
+  background: var(--mantine-color-navy-5);
+  color: white;
+  border-top: 4px solid var(--mantine-color-techGold-5);
+  border-radius: var(--mantine-radius-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt h2,
+.receipt p {
+  margin: 0;
+}
+
+.receipt h2 {
+  font-size: var(--mantine-font-size-lg);
+}
+
+.receipt p {
+  font-size: var(--mantine-font-size-sm);
+  margin-top: var(--mantine-spacing-xs);
+}
+
+.receipt dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: var(--mantine-spacing-xs);
+  overflow-wrap: anywhere;
+}
+
+.receipt dd {
+  margin: 0 0 0 auto;
+}
+
+.total {
+  border-top: 1px solid var(--mantine-color-techGold-5);
+  padding-top: var(--mantine-spacing-xs);
+  font-size: var(--mantine-font-size-xl);
+  font-weight: 700;
+}
+
+.rates {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: var(--mantine-spacing-xl);
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.rates caption {
+  font-size: var(--mantine-font-size-lg);
+  font-weight: 700;
+}
+
+.rates :is(th, td) {
+  padding: var(--mantine-spacing-xs) 0.2rem;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.rates caption,
+.rates th:first-child {
+  text-align: left;
+}
+
+@media (max-width: 24em) {
+  .controls {
+    grid-template-columns: 1fr;
+  }
+
+  .rates {
+    font-size: var(--mantine-font-size-xs);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 48em) {
+  .calculator {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--mantine-spacing-xl);
+  }
+
+  .rates {
+    font-size: var(--mantine-font-size-md);
+  }
+}
