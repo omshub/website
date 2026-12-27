@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
+import { IconChevronRight } from '@tabler/icons-react';
 import type { HistoryRow } from './CostHistory';
 import { money } from './format';
 import styles from './costHistory.module.css';
@@ -12,19 +13,29 @@ const compactDollars = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
   notation: 'compact',
-  minimumFractionDigits: 0,
   maximumFractionDigits: 2,
 });
 
-function dollarScale(maxCents: number) {
-  if (!maxCents) return [0];
-  const target = maxCents / 100 / 4;
-  const unit = 10 ** Math.max(0, Math.floor(Math.log10(target)));
+function dollarScale(amounts: (number | null | undefined)[], stacked: boolean) {
+  const values = amounts.filter((v) => v != null);
+  const high = Math.max(0, ...values);
+  if (high === 0) return { floor: 0, range: 1, ticks: [0] };
+  const low = stacked ? 0 : Math.min(...values);
+  const target = Math.max(high - low, high * 0.1) / 4;
+  const unit = 10 ** Math.floor(Math.log10(target));
   const step = Math.ceil(
     ([1, 2, 2.5, 5].find((n) => n * unit >= target) ?? 10) * unit,
   );
-  const count = Math.ceil(maxCents / (100 * step));
-  return Array.from({ length: count + 1 }, (_, i) => i * step);
+  const floor = Math.max(
+    0,
+    Math.floor(low / step) * step - (low === high ? step : 0),
+  );
+  const count = Math.ceil((high - floor) / step);
+  return {
+    floor,
+    range: count * step,
+    ticks: Array.from({ length: count + 1 }, (_, i) => floor + i * step),
+  };
 }
 
 function description(row: HistoryRow) {
@@ -54,28 +65,137 @@ function moveFocus(
   if (button instanceof HTMLButtonElement) button.focus();
 }
 
+function signedMoney(cents: number) {
+  return `${cents > 0 ? '+' : ''}${money(cents)}`;
+}
+
+function Comparison({
+  anchor,
+  other,
+  options,
+  onChange,
+  perCredit,
+}: {
+  anchor: HistoryRow;
+  other: HistoryRow;
+  options: HistoryRow[];
+  onChange: (term: string) => void;
+  perCredit: boolean;
+}) {
+  const current = perCredit ? anchor.rate : anchor.total;
+  const previous = perCredit ? other.rate : other.total;
+  if (current == null || previous == null) return null;
+  const delta = current - previous;
+  const index = options.indexOf(other);
+  return (
+    <div className={styles.comparison}>
+      <div className={styles.picker}>
+        <label>
+          Compare with
+          <select
+            value={other.term}
+            onChange={(event) => onChange(event.currentTarget.value)}
+          >
+            {options.map(({ term, label }) => (
+              <option key={term} value={term}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type='button'
+          aria-label='Earlier comparison term'
+          disabled={index === 0}
+          onClick={() => onChange(options[index - 1].term)}
+        >
+          <IconChevronRight aria-hidden='true' size={18} />
+        </button>
+        <button
+          type='button'
+          aria-label='Later comparison term'
+          disabled={index === options.length - 1}
+          onClick={() => onChange(options[index + 1].term)}
+        >
+          <IconChevronRight aria-hidden='true' size={18} />
+        </button>
+      </div>
+      <div className={styles.summary} aria-live='polite' aria-atomic='true'>
+        <div
+          className={styles.change}
+          aria-label='Change from comparison term'
+          role='group'
+        >
+          <strong>{signedMoney(delta)}</strong>
+          {previous > 0 && (
+            <span>
+              {delta > 0 ? '+' : ''}
+              {((delta / previous) * 100).toFixed(1)}%
+            </span>
+          )}
+          {perCredit && ' per credit'}
+        </div>
+        <div className={styles.selected}>
+          Selected: {anchor.label} <strong>{money(current)}</strong>
+        </div>
+        <div className={styles.compared}>
+          vs. {other.label} <strong>{money(previous)}</strong>
+        </div>
+        {!perCredit &&
+          anchor.tuition != null &&
+          other.tuition != null &&
+          anchor.fee != null &&
+          other.fee != null && (
+            <div
+              className={styles.contributions}
+              role='group'
+              aria-label='What changed'
+            >
+              <span>
+                Tuition{' '}
+                <strong>{signedMoney(anchor.tuition - other.tuition)}</strong>
+              </span>
+              <span>
+                Fees <strong>{signedMoney(anchor.fee - other.fee)}</strong>
+              </span>
+            </div>
+          )}
+      </div>
+    </div>
+  );
+}
+
 function YearAxis({ rows }: { rows: HistoryRow[] }) {
-  const counts = new Map<string, number>();
+  const years = new Map<string, number>();
   for (const row of rows) {
     const year = row.term.slice(0, 4);
-    counts.set(year, (counts.get(year) ?? 0) + 1);
+    years.set(year, (years.get(year) ?? 0) + 1);
   }
-  const stride = Math.ceil(counts.size / 4);
   return (
     <div className={styles.years} aria-hidden='true'>
-      {Array.from(counts, ([year, count], index) => (
-        <span key={year} style={{ flex: count }}>
-          <span
-            className={
-              index % stride || (index > 0 && counts.size - 1 - index < stride)
-                ? styles.minor
-                : undefined
-            }
-          >
-            {year}
+      {Array.from(years, ([year, count], index) => {
+        const last = years.size - 1;
+        const narrowStep = Math.ceil(last / 3);
+        const wideStep = Math.ceil(last / 7);
+        const endpoint = index === 0 || index === last;
+        const narrow =
+          endpoint || (index % narrowStep === 0 && last - index >= narrowStep);
+        const wide =
+          endpoint || (index % wideStep === 0 && last - index >= wideStep);
+        return (
+          <span key={year} style={{ flex: count }}>
+            {(narrow || wide) && (
+              <span
+                className={
+                  !narrow ? styles.wide : !wide ? styles.narrow : undefined
+                }
+              >
+                {year}
+              </span>
+            )}
           </span>
-        </span>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -83,15 +203,17 @@ function YearAxis({ rows }: { rows: HistoryRow[] }) {
 export default function CostTimeline({
   rows,
   selected,
-  perCredit,
+  view,
 }: {
   rows: HistoryRow[];
   selected: string | undefined;
-  perCredit: boolean;
+  view: 'trend' | 'breakdown' | 'rate';
 }) {
   const [comparison, setComparison] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
+  const perCredit = view === 'rate';
+  const stacked = view === 'breakdown';
   const value = (row: HistoryRow) => (perCredit ? row.rate : row.total);
   const anchor = rows.find((row) => row.term === selected);
   const current = anchor && value(anchor);
@@ -103,104 +225,123 @@ export default function CostTimeline({
         options.findLast((row) => row.term < anchor.term) ??
         options[0])
       : undefined;
-  const previous = other ? value(other) : null;
-  const delta = current != null && previous != null ? current - previous : null;
-  const sign = delta && delta > 0 ? '+' : '';
   const active =
     rows.find((row) => row.term === focused) ?? anchor ?? rows[rows.length - 1];
   const preview =
     rows.find((row) => row.term === hovered) ??
     (focused ? active : (other ?? active));
-  const ticks = dollarScale(Math.max(...rows.map((row) => value(row) ?? 0)));
-  const ceiling = ticks[ticks.length - 1] * 100;
+  const amounts = rows.map(value);
+  const { floor, range, ticks } = dollarScale(amounts, stacked);
+  const height = (amount: number) => (100 * (amount - floor)) / range;
+  const x = (index: number) => (100 * (index + 0.5)) / rows.length;
+  const anchorX = anchor && x(rows.indexOf(anchor));
+  const compareX = other && x(rows.indexOf(other));
+  const path = stacked
+    ? ''
+    : amounts
+        .map((amount, index) => {
+          if (amount == null) return '';
+          const command = amounts[index - 1] == null ? 'M' : 'L';
+          return `${command}${x(index)},${100 - height(amount)}`;
+        })
+        .join(' ');
 
   return (
-    <>
-      {anchor &&
-        other &&
-        delta != null &&
-        current != null &&
-        previous != null && (
-          <div className={styles.comparison}>
-            <div
-              aria-live='polite'
-              aria-atomic='true'
-              className={styles.summary}
-            >
-              <span className={styles.selected}>
-                Selected: {anchor.label} <strong>{money(current)}</strong>
-              </span>
-              <span className={styles.compared}>
-                vs. {other.label} <strong>{money(previous)}</strong>
-              </span>
-              <strong>
-                {sign}
-                {money(delta)}
-                {previous > 0 &&
-                  anchor.term > other.term &&
-                  ` (${sign}${((delta / previous) * 100).toFixed(1)}%)`}
-                {perCredit && ' per credit'}
-              </strong>
-            </div>
-            <label className={styles.choose}>
-              Compare with
-              <select
-                value={other.term}
-                onChange={(event) => setComparison(event.currentTarget.value)}
-              >
-                {options.map((row) => (
-                  <option key={row.term} value={row.term}>
-                    {row.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        )}
+    <div className={styles.timeline}>
+      {anchor && other && (
+        <Comparison
+          anchor={anchor}
+          other={other}
+          options={options}
+          onChange={setComparison}
+          perCredit={perCredit}
+        />
+      )}
       <figure className={styles.figure}>
         <figcaption className={styles.legend}>
-          <span>
-            <i className={styles.tuition} />
-            {perCredit ? 'Tuition per credit' : 'Tuition'}
-          </span>
-          {!perCredit && (
-            <span>
-              <i className={styles.fee} />
-              Mandatory fee
-            </span>
+          {stacked ? (
+            <>
+              <span>
+                <i className={styles.tuition} />
+                Tuition
+              </span>
+              <span>
+                <i className={styles.fee} />
+                Mandatory fee
+              </span>
+            </>
+          ) : (
+            <span>{perCredit ? 'Tuition per credit' : 'Term total'} (USD)</span>
           )}
-          <span className={styles.readout}>
-            <strong>{preview.label}:</strong> {description(preview)}
-            {perCredit &&
-              preview.rate !== null &&
-              ` · ${money(preview.rate)} per credit`}
-          </span>
+          {amounts.some((amount) => amount == null) && <span>× Unknown</span>}
         </figcaption>
         <div className={styles.plot}>
-          {ticks.map((tick, index) => (
+          {ticks.map((tick) => (
             <div
               key={tick}
               className={styles.tick}
-              style={{
-                bottom: `${(index * 100) / Math.max(1, ticks.length - 1)}%`,
-              }}
+              style={{ bottom: `${height(tick)}%` }}
             >
               <span>
-                {(tick >= 10000 ? compactDollars : dollars).format(tick)}
+                {tick % 100
+                  ? money(tick)
+                  : (tick >= 1000000 ? compactDollars : dollars).format(
+                      tick / 100,
+                    )}
               </span>
             </div>
           ))}
+          {anchorX != null && compareX != null && (
+            <div
+              className={styles.interval}
+              style={{
+                left: `${Math.min(anchorX, compareX)}%`,
+                width: `${Math.abs(anchorX - compareX)}%`,
+              }}
+            />
+          )}
+          {anchor && anchorX != null && current != null && (
+            <span
+              className={styles.pin}
+              style={{ left: `clamp(4.5rem, ${anchorX}%, 100% - 4.5rem)` }}
+            >
+              {anchor.label}
+            </span>
+          )}
+          {other && compareX != null && (
+            <span
+              className={styles.reference}
+              style={{ left: `clamp(4.5rem, ${compareX}%, 100% - 4.5rem)` }}
+            >
+              {other.label}
+            </span>
+          )}
+          {!stacked && (
+            <svg
+              aria-hidden='true'
+              viewBox='0 0 100 100'
+              preserveAspectRatio='none'
+              className={styles.line}
+            >
+              <path
+                d={path}
+                fill='none'
+                stroke='currentColor'
+                strokeWidth='2.5'
+                vectorEffect='non-scaling-stroke'
+              />
+            </svg>
+          )}
           <div
-            className={styles.columns}
+            className={styles.points}
             role='group'
             aria-label='Term comparison'
             onMouseLeave={() => setHovered(undefined)}
           >
             {rows.map((row, index) => {
-              const amount = value(row);
+              const amount = amounts[index];
               const available =
                 amount != null && current != null && row !== anchor;
-              const tuition = perCredit ? row.rate : row.tuition;
               return (
                 <button
                   type='button'
@@ -225,20 +366,30 @@ export default function CostTimeline({
                     <span className={styles.missing} aria-hidden='true'>
                       ×
                     </span>
-                  ) : amount === 0 ? (
-                    <span className={styles.zero} />
                   ) : (
                     <>
-                      {!perCredit && row.fee != null && (
+                      {stacked &&
+                        amount > 0 &&
+                        row.fee != null &&
+                        row.tuition != null && (
+                          <>
+                            <span
+                              className={styles.fee}
+                              style={{ height: `${height(row.fee)}%` }}
+                            />
+                            <span
+                              className={styles.tuition}
+                              style={{ height: `${height(row.tuition)}%` }}
+                            />
+                          </>
+                        )}
+                      {(!stacked ||
+                        row === anchor ||
+                        row === other ||
+                        amount === 0) && (
                         <span
-                          className={styles.fee}
-                          style={{ height: `${(row.fee * 100) / ceiling}%` }}
-                        />
-                      )}
-                      {tuition != null && (
-                        <span
-                          className={styles.tuition}
-                          style={{ height: `${(tuition * 100) / ceiling}%` }}
+                          className={styles.dot}
+                          style={{ bottom: `${height(amount)}%` }}
                         />
                       )}
                     </>
@@ -249,15 +400,19 @@ export default function CostTimeline({
           </div>
         </div>
         <YearAxis rows={rows} />
+        <p className={styles.readout}>
+          <strong>{preview.label}:</strong> {description(preview)}
+          {perCredit &&
+            preview.rate != null &&
+            ` · ${money(preview.rate)} per credit`}
+        </p>
+        {other && (
+          <p className={styles.hint}>
+            Select a term to compare. Use the arrow keys to explore and Enter to
+            pin.
+          </p>
+        )}
       </figure>
-      <p className={styles.hint}>
-        {rows.length > 1 && 'Terms run from left to right. '}
-        {other
-          ? 'Select a column to compare, or use the arrow keys and Enter.'
-          : 'Focus a column for its breakdown.'}{' '}
-        {rows.some((row) => value(row) == null) &&
-          'A cross means the amount is unknown.'}
-      </p>
-    </>
+    </div>
   );
 }

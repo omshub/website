@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { NativeSelect, TextInput } from '@mantine/core';
+import { IconCalendar } from '@tabler/icons-react';
+import tools from '@/components/StudentTools.module.css';
 import type { TuitionHistory, TuitionSchedule } from '@/lib/studentResources';
 import CostHistory from './CostHistory';
 import { getTermLabel } from '../schedule/_lib/semesters';
@@ -60,97 +62,67 @@ export default function CostEstimator({
   return (
     <>
       <section
-        className={archiveOnly ? styles.archive : styles.calculator}
+        className={styles.calculator}
         aria-label={archiveOnly ? 'Historical costs' : 'Cost estimator'}
       >
-        <div>
-          <noscript>
-            <p>
-              Enable JavaScript to change the estimate. The rates and term
-              breakdowns below are available without it.
-            </p>
-          </noscript>
-          <div className={styles.controls}>
-            <NativeSelect
-              size='md'
-              label={archiveOnly ? 'Historical term' : 'Term'}
-              value={activeTerm ?? ''}
-              disabled={!options.length}
-              onChange={(event) => changeTerm(event.currentTarget.value)}
-            >
-              {!activeTerm && (
-                <option value='' disabled>
-                  {archiveOnly ? 'No records' : 'Choose a term'}
-                </option>
-              )}
-              {options.map(({ term }) => (
-                <option key={term} value={term}>
-                  {getTermLabel(term)}
-                </option>
-              ))}
-            </NativeSelect>
-            <NativeSelect
-              size='md'
-              label='Program'
-              data={programs}
-              value={program}
-              onChange={(event) =>
-                setProgram(programs[event.currentTarget.selectedIndex].value)
-              }
-            />
-            <NativeSelect
-              size='md'
-              label='Residency'
-              data={residencies}
-              value={residency}
-              onChange={(event) =>
-                setResidency(
-                  residencies[event.currentTarget.selectedIndex].value,
-                )
-              }
-            />
-            <TextInput
-              size='md'
-              label='Credit hours'
-              type='number'
-              inputMode='numeric'
-              step={1}
-              min={0}
-              value={hours}
-              onChange={(event) => setHours(event.currentTarget.value)}
-              error={
-                !validCredits
-                  ? 'Enter whole credit hours, zero or more.'
-                  : undefined
-              }
-            />
-          </div>
-          {term && (
-            <p className={styles.threshold}>
-              {term.fee.atOrAbove > term.fee.below ? (
-                <>
-                  At {term.fee.threshold} credits, the fee rises by{' '}
-                  <strong>{money(term.fee.atOrAbove - term.fee.below)}</strong>{' '}
-                  from {money(term.fee.below)} to {money(term.fee.atOrAbove)}.
-                </>
-              ) : (
-                <>
-                  The fee is flat at {money(term.fee.below)} per enrolled term.
-                </>
-              )}{' '}
-              Zero credits cost $0.
-            </p>
-          )}
-          <div className={styles.links}>
-            <a href='/planner' rel='noreferrer'>
-              Plan a course load
-            </a>
-            {!archiveOnly && (
-              <Link href={studentPath('/documents', { term: selected, lang })}>
-                Student documents
-              </Link>
+        <noscript>
+          <p>
+            Enable JavaScript to change the estimate. The rates and term
+            breakdowns below are available without it.
+          </p>
+        </noscript>
+        <div className={styles.controls}>
+          <NativeSelect
+            size='md'
+            label={archiveOnly ? 'Historical term' : 'Term'}
+            value={activeTerm ?? ''}
+            disabled={!options.length}
+            onChange={(event) => changeTerm(event.currentTarget.value)}
+          >
+            {!activeTerm && (
+              <option value='' disabled>
+                {archiveOnly ? 'No records' : 'Choose a term'}
+              </option>
             )}
-          </div>
+            {options.map(({ term }) => (
+              <option key={term} value={term}>
+                {getTermLabel(term)}
+              </option>
+            ))}
+          </NativeSelect>
+          <NativeSelect
+            size='md'
+            label='Program'
+            data={programs}
+            value={program}
+            onChange={(event) =>
+              setProgram(programs[event.currentTarget.selectedIndex].value)
+            }
+          />
+          <NativeSelect
+            size='md'
+            label='Residency'
+            data={residencies}
+            value={residency}
+            onChange={(event) =>
+              setResidency(residencies[event.currentTarget.selectedIndex].value)
+            }
+          />
+          <TextInput
+            size='md'
+            label='Credit hours'
+            type='number'
+            inputMode='numeric'
+            step={1}
+            min={0}
+            value={hours}
+            onChange={(event) => setHours(event.currentTarget.value)}
+            error={
+              !validCredits
+                ? 'Enter whole credit hours, zero or more.'
+                : undefined
+            }
+          />
         </div>
         {!archiveOnly && (
           <div className={styles.receipt} role='status' aria-atomic='true'>
@@ -163,17 +135,26 @@ export default function CostEstimator({
               </p>
             ) : (
               <>
-                <h2>{getTermLabel(term.term)} estimate</h2>
-                {estimate?.total != null && rate !== null && (
-                  <>
-                    <dl>
-                      <div className={styles.total}>
+                <div className={styles.statement}>
+                  <div>
+                    <h2 className={tools.kicker}>
+                      {getTermLabel(term.term)} estimate
+                    </h2>
+                    {estimate?.total != null && (
+                      <dl className={styles.total}>
                         <dt>Estimated total</dt>
                         <dd>{money(estimate.total)}</dd>
-                      </div>
+                      </dl>
+                    )}
+                  </div>
+                  {estimate?.total != null && rate !== null && (
+                    <dl className={styles.math}>
                       <div>
                         <dt>
-                          Tuition ({credits} × {money(rate)})
+                          Tuition{' '}
+                          <span>
+                            {credits} × {money(rate)}
+                          </span>
                         </dt>
                         <dd>{money(estimate.tuition)}</dd>
                       </div>
@@ -182,6 +163,35 @@ export default function CostEstimator({
                         <dd>{money(estimate.fee)}</dd>
                       </div>
                     </dl>
+                  )}
+                  <p className={styles.deadline}>
+                    <IconCalendar aria-hidden='true' size={22} />
+                    Final payment deadline
+                    <strong>
+                      <Deadline deadline={term.paymentDeadline} />
+                    </strong>
+                  </p>
+                </div>
+                {estimate?.total != null && (
+                  <div className={styles.threshold}>
+                    <p>
+                      {term.fee.atOrAbove > term.fee.below ? (
+                        <>
+                          At {term.fee.threshold} credits, the fee rises by{' '}
+                          <strong>
+                            {money(term.fee.atOrAbove - term.fee.below)}
+                          </strong>{' '}
+                          from {money(term.fee.below)} to{' '}
+                          {money(term.fee.atOrAbove)}.
+                        </>
+                      ) : (
+                        <>
+                          The fee is flat at {money(term.fee.below)} per
+                          enrolled term.
+                        </>
+                      )}{' '}
+                      Zero credits cost $0.
+                    </p>
                     {extra?.total != null && (
                       <p>
                         Adding a 3-credit course costs{' '}
@@ -190,12 +200,8 @@ export default function CostEstimator({
                         </strong>
                       </p>
                     )}
-                  </>
+                  </div>
                 )}
-                <p className={styles.deadline}>
-                  Final payment deadline:{' '}
-                  <Deadline deadline={term.paymentDeadline} />
-                </p>
               </>
             )}
           </div>
@@ -212,6 +218,17 @@ export default function CostEstimator({
           selected={activeTerm}
         />
       )}
+      <div className={styles.links}>
+        <p>Estimates are not your account balance or official policy.</p>
+        <a href='/planner' rel='noreferrer'>
+          Plan a course load
+        </a>
+        {!archiveOnly && (
+          <Link href={studentPath('/documents', { term: selected, lang })}>
+            Student documents
+          </Link>
+        )}
+      </div>
     </>
   );
 }

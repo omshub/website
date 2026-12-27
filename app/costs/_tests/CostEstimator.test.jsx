@@ -96,8 +96,15 @@ test('the receipt, chart and table apply one set of selections to each schedule'
   hours('4');
   expect(receipt.getByText('$859.20')).toBeVisible();
   select('Compare with', '202605');
-  expect(screen.getByText('-$706.80 (-45.1%)')).toBeVisible();
-  expect(screen.getByText('vs. Summer 2026')).toHaveTextContent('$1,566.00');
+  expect(
+    screen.getByRole('group', { name: 'Change from comparison term' }),
+  ).toHaveTextContent('-$706.80-45.1%');
+  expect(screen.getByRole('group', { name: 'What changed' })).toHaveTextContent(
+    'Tuition -$359.80Fees -$347.00',
+  );
+  expect(
+    screen.getByRole('group', { name: 'What changed' }).parentElement,
+  ).toHaveTextContent('Summer 2026 $1,566.00');
   fireEvent.click(screen.getByText('Amounts and sources by term'));
   const table = within(screen.getByRole('table'));
   expect(table.getByRole('row', { name: /Summer 2032/ })).toHaveTextContent(
@@ -136,11 +143,17 @@ test('the archive remains interactive without using a past term as a current est
       <CostEstimator terms={[]} history={history} initialTerm='202702' />
     </MantineProvider>,
   );
-  expect(screen.getByText('-$30.00 (-3.5%)')).toBeVisible();
+  expect(
+    screen.getByRole('group', { name: 'Change from comparison term' }),
+  ).toHaveTextContent('-$30.00-3.5%');
   select('Historical term', '202602');
   hours('6');
-  expect(screen.getByText('+$74.00')).toBeVisible();
-  expect(screen.getByText('vs. Summer 2026')).toHaveTextContent('$1,716.00');
+  expect(
+    screen.getByRole('group', { name: 'Change from comparison term' }),
+  ).toHaveTextContent('+$74.00+4.3%');
+  expect(
+    screen.getByRole('group', { name: 'What changed' }).parentElement,
+  ).toHaveTextContent('Summer 2026 $1,716.00');
   expect(screen.queryByText('Estimated total')).not.toBeInTheDocument();
   expect(window.location.search).toBe('?term=202702');
   select('Program', 'cy');

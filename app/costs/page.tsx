@@ -1,4 +1,4 @@
-import { Container, Title } from '@mantine/core';
+import tools from '@/components/StudentTools.module.css';
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { studentResourceMetadata } from '@/lib/studentResourceMetadata';
@@ -44,14 +44,11 @@ export default async function CostsPage({
     requested ?? (schedule && defaultTerm(schedule.terms, new Date()));
 
   return (
-    <Container size={1120} py='sm' className={styles.page}>
-      <Title order={1} size='1.75rem' fw={600}>
-        Tuition and fees
-      </Title>
+    <div className={`${tools.workspace} ${styles.page}`}>
+      <h1 className={tools.title}>Tuition and fees</h1>
       {schedule ? (
-        <p className={styles.intro}>
-          Estimates are in US dollars, not your account balance or official
-          policy.
+        <p className={tools.subtitle}>
+          Compare the same course load across terms in US dollars.
         </p>
       ) : (
         <>
@@ -78,9 +75,9 @@ export default async function CostsPage({
       )}
       {schedule && (
         <>
-          <Title order={2} size='1.35rem' fw={600} mt='xl' id='rates'>
+          <h2 className={tools.sectionTitle} id='rates'>
             Rates and final payment deadlines
-          </Title>
+          </h2>
           <p className={styles.intro}>
             Georgia Tech Bursar’s Office and Registrar’s Academic Calendar.
             Snapshot as of{' '}
@@ -127,6 +124,6 @@ export default async function CostsPage({
           ))}
         </>
       )}
-    </Container>
+    </div>
   );
 }

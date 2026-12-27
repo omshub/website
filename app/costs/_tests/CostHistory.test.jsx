@@ -44,15 +44,23 @@ const props = {
 };
 
 function openTable() {
+  const table = screen.getByRole('table');
+  expect(table).not.toBeVisible();
   fireEvent.click(screen.getByText('Amounts and sources by term'));
-  return within(screen.getByRole('table'));
+  expect(table).toBeVisible();
+  return within(table);
 }
 
 test('compares like seasons by default and lets students compare a different term and metric', () => {
   render(<CostHistory {...props} />);
   const period = screen.getByRole('combobox', { name: 'Compare with' });
   expect(period).toHaveValue('202602');
-  expect(screen.getByText('+$42.00 (+4.9%)')).toBeVisible();
+  const change = screen.getByRole('group', {
+    name: 'Change from comparison term',
+  });
+  expect(change).toHaveTextContent('+$42.00+4.9%');
+  const contributions = screen.getByRole('group', { name: 'What changed' });
+  expect(contributions).toHaveTextContent('Tuition +$6.00Fees +$36.00');
   const chart = within(screen.getByRole('group', { name: 'Term comparison' }));
   const terms = chart.getAllByRole('button');
   expect(terms[0]).toHaveAccessibleName(/^Fall 2025:/);
@@ -69,7 +77,8 @@ test('compares like seasons by default and lets students compare a different ter
   expect(summer).toHaveFocus();
   expect(summer).toHaveAttribute('aria-pressed', 'true');
   expect(period).toHaveValue('202605');
-  expect(screen.getByText('+$72.00 (+8.8%)')).toBeVisible();
+  expect(change).toHaveTextContent('+$72.00+8.8%');
+  expect(contributions).toHaveTextContent('Tuition +$6.00Fees +$66.00');
   fireEvent.keyDown(summer, { key: 'ArrowLeft' });
   const spring = chart.getByRole('button', { name: /Spring 2026:/ });
   expect(spring).toHaveFocus();
@@ -81,7 +90,8 @@ test('compares like seasons by default and lets students compare a different ter
   fireEvent.keyDown(terms[0], { key: 'End' });
   expect(terms.at(-1)).toHaveFocus();
   fireEvent.click(screen.getByRole('button', { name: 'Tuition per credit' }));
-  expect(screen.getByText('+$2.00 (+0.9%) per credit')).toBeVisible();
+  expect(change).toHaveTextContent('+$2.00+0.9% per credit');
+  expect(contributions).not.toBeInTheDocument();
   expect(summer).toHaveAccessibleName(/[$]225.00 per credit/);
   const table = openTable();
   expect(table.getByRole('row', { name: /Spring 2026/ })).toHaveTextContent(
@@ -96,6 +106,62 @@ test('compares like seasons by default and lets students compare a different ter
   expect(table.getByRole('row', { name: /Fall 2025/ })).toHaveTextContent(
     '$225.00$675.00$176.00$851.00',
   );
+});
+
+test('full-size period controls pin adjacent comparisons across chart views and fee tiers', () => {
+  const { rerender } = render(<CostHistory {...props} />);
+  const earlier = screen.getByRole('button', {
+    name: 'Earlier comparison term',
+  });
+  const later = screen.getByRole('button', { name: 'Later comparison term' });
+  const select = screen.getByRole('combobox', { name: 'Compare with' });
+  fireEvent.click(earlier);
+  expect(earlier).toBeDisabled();
+  expect(select).toHaveValue('202508');
+  fireEvent.click(later);
+  fireEvent.click(later);
+  expect(select).toHaveValue('202605');
+  fireEvent.click(screen.getByRole('button', { name: 'Breakdown' }));
+  rerender(<CostHistory {...props} credits={4} />);
+  expect(select).toHaveValue('202605');
+  expect(screen.getByRole('group', { name: 'What changed' })).toHaveTextContent(
+    'Tuition +$8.00Fees +$165.00',
+  );
+  expect(
+    screen.getByRole('group', { name: 'Change from comparison term' }),
+  ).toHaveTextContent('+$173.00+13.7%');
+  fireEvent.change(select, { target: { value: '202705' } });
+  expect(later).toBeDisabled();
+  expect(screen.getByRole('group', { name: 'What changed' })).toHaveTextContent(
+    'Tuition $0.00Fees +$76.00',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Trend' }));
+  expect(select).toHaveValue('202705');
+});
+
+test('a tuition increase and a fee decrease can produce a smaller bill', () => {
+  render(
+    <CostHistory
+      {...props}
+      selected='202705'
+      history={{
+        ...history,
+        entries: [
+          {
+            ...spring,
+            term: '202605',
+            fee: { threshold: 4, below: 23000, atOrAbove: 44000 },
+          },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByRole('group', { name: 'What changed' })).toHaveTextContent(
+    'Tuition +$6.00Fees -$47.00',
+  );
+  expect(
+    screen.getByRole('group', { name: 'Change from comparison term' }),
+  ).toHaveTextContent('-$41.00-4.5%');
 });
 
 test('preserves missing records, rates and fees without interpolating or borrowing another program', () => {
@@ -144,6 +210,21 @@ test('preserves missing records, rates and fees without interpolating or borrowi
     '$',
   );
   expect(table.queryByText('Spring 2024')).not.toBeInTheDocument();
+});
+
+test('a missing semester separates the plotted observations and cannot be compared as zero', () => {
+  render(
+    <CostHistory {...props} history={{ ...history, entries: [spring] }} />,
+  );
+  const chart = screen.getByRole('figure');
+  const path = chart.querySelector('path').getAttribute('d');
+  expect(path.match(/[ML]/g)).toEqual(['M', 'M', 'L', 'L']);
+  expect(
+    screen.queryByRole('option', { name: 'Summer 2026' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Summer 2026: No record' }),
+  ).toBeVisible();
 });
 
 test('never replaces a current charge and keeps genuine zero-credit totals', () => {

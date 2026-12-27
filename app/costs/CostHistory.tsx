@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import CostTimeline from './CostTimeline';
+import tools from '@/components/StudentTools.module.css';
 import type { TuitionHistory, TuitionSchedule } from '@/lib/studentResources';
 import { getTermCode, getTermLabel } from '../schedule/_lib/semesters';
 import { calendarDate, money, programs, residencies } from './format';
@@ -101,7 +102,7 @@ function price(cents: number | null | undefined) {
 }
 
 export default function CostHistory(props: HistoryProps) {
-  const [perCredit, setPerCredit] = useState(false);
+  const [view, setView] = useState<'trend' | 'breakdown' | 'rate'>('trend');
   const { program, residency, credits, selected, history } = props;
   const rows = historyRows(props);
   const selection = `${programs.find((item) => item.value === program)?.label}, ${residencies.find((item) => item.value === residency)?.label.toLowerCase()}, ${credits} ${credits === 1 ? 'credit' : 'credits'}`;
@@ -109,7 +110,7 @@ export default function CostHistory(props: HistoryProps) {
     <section aria-label='Cost history' className={styles.history}>
       <div className={styles.heading}>
         <div>
-          <h2>Cost history</h2>
+          <h2 className={tools.sectionTitle}>Cost history</h2>
           <p>
             {selection}.{' '}
             {rows.length > 1 && `${rows[0].label} to ${rows.at(-1)?.label}. `}
@@ -119,17 +120,25 @@ export default function CostHistory(props: HistoryProps) {
         <div className={styles.mode} role='group' aria-label='Chart view'>
           <button
             type='button'
-            aria-pressed={!perCredit}
-            onClick={() => setPerCredit(false)}
+            aria-pressed={view === 'trend'}
+            onClick={() => setView('trend')}
           >
-            Term total
+            Trend
           </button>
           <button
             type='button'
-            aria-pressed={perCredit}
-            onClick={() => setPerCredit(true)}
+            aria-pressed={view === 'breakdown'}
+            onClick={() => setView('breakdown')}
           >
-            Tuition per credit
+            Breakdown
+          </button>
+          <button
+            type='button'
+            aria-pressed={view === 'rate'}
+            onClick={() => setView('rate')}
+            aria-label='Tuition per credit'
+          >
+            Per credit
           </button>
         </div>
       </div>
@@ -139,13 +148,13 @@ export default function CostHistory(props: HistoryProps) {
             key={selected}
             rows={rows}
             selected={selected}
-            perCredit={perCredit}
+            view={view}
           />
           <details>
             <summary>Amounts and sources by term</summary>
             <p>
-              Amounts use the same credit load, not payments made. Dates show
-              when each rate schedule was updated.
+              Amounts use the same credit load, not payments made. Dates refer
+              to the rate snapshots.
             </p>
             <div
               className={styles.scroll}
