@@ -1,17 +1,12 @@
 import { Metadata } from 'next';
+import { buildPageMetadata } from '@/lib/siteMetadata';
 
-export const metadata: Metadata = {
-  title: 'Privacy Policy | OMSHub',
+export const metadata: Metadata = buildPageMetadata({
+  title: 'Privacy Policy',
   description:
-    'OMSHub privacy policy - how we handle your data with transparency and respect for your privacy.',
-  openGraph: {
-    title: 'Privacy Policy | OMSHub',
-    description:
-      'OMSHub privacy policy - how we handle your data with transparency and respect for your privacy.',
-    type: 'website',
-    siteName: 'OMSHub',
-  },
-};
+    'OMSHub privacy policy: how we handle your data with transparency and respect for your privacy.',
+  path: '/privacy',
+});
 
 export default function PrivacyLayout({
   children,

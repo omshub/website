@@ -7,6 +7,9 @@ export interface CourseFile {
     | 'static/programs.json'
     | 'static/specializations.json'
     | 'static/registration-windows.json'
+    | 'static/student-guides.json'
+    | 'static/tuition.json'
+    | 'static/tuition-history.json'
     | `data/${string}.json`;
   project: (value: unknown) => unknown;
   ttl: number;
@@ -41,10 +44,33 @@ async function load(file: CourseFile): Promise<CourseResult> {
     return { status: 404 };
   if (response.status !== 200 || response.redirected) return { status: 502 };
   const limit = 512 * 1024;
-  if (Number(response.headers.get('Content-Length')) > limit)
+  if (!response.body) return { status: 502 };
+  if (Number(response.headers.get('Content-Length')) > limit) {
+    await response.body.cancel();
     return { status: 502 };
-  const body = await response.text();
-  if (body.length > limit) return { status: 502 };
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let remaining = limit;
+  let body = '';
+  let complete = false;
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) {
+        complete = true;
+        break;
+      }
+      remaining -= chunk.value.byteLength;
+      if (remaining < 0) return { status: 502 };
+      body += decoder.decode(chunk.value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+    if (!complete) await response.body.cancel();
+  }
+  body += decoder.decode();
   return { status: 200, data: file.project(JSON.parse(body)), ttl: file.ttl };
 }
 

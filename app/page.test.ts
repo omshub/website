@@ -1,7 +1,7 @@
 import { isValidElement } from 'react';
-import HomePage from './page';
+import HomePage, { metadata } from './page';
 import CoursesPage from './course/page';
-import LazyCoursesTable from './_components/LazyCoursesTable';
+import CoursesTable from './_components/CoursesTable';
 import HeroSection from './_components/HeroSection';
 
 jest.mock('@/lib/staticData', () => ({
@@ -34,15 +34,18 @@ describe('course listings', () => {
     ['/', home],
     ['/course', CoursesPage],
   ] as const)(
-    'sends only table fields to the lazy client on %s',
+    'sends only table fields to server-rendered courses on %s',
     async (_, load) => {
       const page = await load();
-      const table = page.props.children.find(
+      const children = Array.isArray(page.props.children)
+        ? page.props.children
+        : [page.props.children];
+      const table = children.find(
         (child: unknown) =>
-          isValidElement(child) && child.type === LazyCoursesTable,
+          isValidElement(child) && child.type === CoursesTable,
       );
 
-      expect(table.props).toStrictEqual({
+      expect(table?.props).toStrictEqual({
         rows: [
           {
             courseId: 'CS-6250',
@@ -69,13 +72,26 @@ describe('course listings', () => {
 
   it('counts unreviewed courses and falls back to weighted hours', async () => {
     const page = await home();
-    const hero = page.props.children.find(
+    const children = Array.isArray(page.props.children)
+      ? page.props.children
+      : [page.props.children];
+    const hero = children.find(
       (child: unknown) => isValidElement(child) && child.type === HeroSection,
     );
-    expect(hero.props.stats).toEqual({
+    expect(hero?.props.stats).toEqual({
       totalCourses: 2,
       totalReviews: 3,
       hoursSuffered: 38,
     });
+  });
+
+  it('gives the home page a unique www canonical without a duplicated title suffix', () => {
+    expect(metadata.title).toEqual({
+      absolute: 'OMSHub - Georgia Tech OMS Course Reviews',
+    });
+    expect(metadata.alternates?.canonical).toBe('https://www.omshub.org');
+    expect(metadata.openGraph).toEqual(
+      expect.objectContaining({ url: 'https://www.omshub.org' }),
+    );
   });
 });

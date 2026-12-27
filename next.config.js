@@ -35,6 +35,16 @@ module.exports = {
         ],
       },
       {
+        source: '/planner/:path*',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          {
+            key: 'Content-Security-Policy',
+            value: `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
+          },
+        ],
+      },
+      {
         source: '/_next/static/:path*',
         headers: [
           {
