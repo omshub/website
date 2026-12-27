@@ -50,6 +50,25 @@ To get started:
 2. Open the repository with VSCode. You should see a prompt on the bottom left of the screen to open the
    project inside the container.
 
+### Getting started (Nix flake, optional)
+
+A [Nix](https://nixos.org/) flake provides Node.js 24 and pnpm 10.28.0 in a development shell without
+installing them globally or changing the existing devcontainer and Node.js/pnpm workflows.
+
+1. [Install Nix](https://nixos.org/download/) and enable the `nix-command` and `flakes` experimental
+   features.
+2. From the repository root, run `nix develop`. The first run fetches the pinned nixpkgs inputs and
+   builds the pinned pnpm version, so it needs network access and may take a few minutes.
+3. Inside the shell, install and run the project with the usual commands, for example
+   `pnpm install --frozen-lockfile` and `pnpm dev`.
+
+The shell pins Node.js to `nodejs_24` (matching `.nvmrc`) and pnpm to the exact version in
+`package.json`'s `packageManager` field. `flake.lock` pins the nixpkgs revision used to build them.
+To update the lock file, run `nix flake update` and verify that `node --version` and `pnpm --version`
+inside `nix develop` still satisfy `.nvmrc` and `package.json`. When either project version changes,
+update the matching Node.js package or the `pnpm` override's version and hash in `flake.nix`, then
+refresh `flake.lock`.
+
 ### Getting started
 
 Clone the repository and then run the following commands to build the NextJS application:
