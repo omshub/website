@@ -42,6 +42,7 @@
   "exclude": [
     "node_modules",
     "scripts",
-    "playwright.config.ts"
+    "src/stories",
+    ".storybook"
   ]
 }

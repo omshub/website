@@ -7,7 +7,8 @@
     "node": ">=24.0"
   },
   "scripts": {
-    "dev": "cross-env NODE_OPTIONS='--inspect' next dev",
+    "dev": "next dev",
+    "dev:debug": "cross-env NODE_OPTIONS=--inspect next dev",
     "build": "next build",
     "check:ci": "pnpm test:ci --runInBand && pnpm lint && pnpm build",
     "clean": "rm -rf .next node_modules",
@@ -23,8 +24,9 @@
     "prettier": "prettier --write .",
     "fmt": "pnpm prettier && pnpm lint",
     "post-update": "echo \"codesandbox preview only, need an update\" && pnpm update --latest",
-    "storybook": "cross-env EDITOR=code storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "storybook": "cross-env EDITOR=code pnpm --dir .storybook run dev",
+    "build-storybook": "pnpm --dir .storybook run build",
+    "typecheck:stories": "tsc -p .storybook"
   },
   "dependencies": {
     "@mantine/core": "^7.15.0",
@@ -67,15 +69,9 @@
     "swr": "^2.4.0"
   },
   "devDependencies": {
-    "@chromatic-com/storybook": "^5.1.2",
     "@commitlint/cli": "^20.5.0",
     "@commitlint/config-conventional": "^20.3.1",
     "@next/eslint-plugin-next": "^16.1.3",
-    "@storybook/addon-a11y": "^10.6.11",
-    "@storybook/addon-docs": "10.6.11",
-    "@storybook/addon-links": "10.6.11",
-    "@storybook/nextjs-vite": "10.6.11",
-    "@storybook/react": "^10.6.11",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.2",
     "@types/lodash": "^4.17.24",
@@ -89,7 +85,6 @@
     "eslint-config-prettier": "^10.1.2",
     "eslint-plugin-react": "^7.37.0",
     "eslint-plugin-react-hooks": "^7.0.1",
-    "eslint-plugin-storybook": "10.6.11",
     "globals": "^17.5.0",
     "husky": "^9.1.7",
     "jest": "^30.2.0",
@@ -102,10 +97,8 @@
     "postcss-preset-mantine": "^1.18.0",
     "postcss-simple-vars": "^7.0.1",
     "prettier": "^3.0.3",
-    "storybook": "10.6.11",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.32.0",
-    "vite": "^7.3.8"
+    "typescript-eslint": "^8.32.0"
   },
   "pnpm": {
     "overrides": {

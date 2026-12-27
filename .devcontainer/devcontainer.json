@@ -14,9 +14,6 @@
   "mounts": [
     // cache `node_modules`
     "source=${localWorkspaceFolderBasename}-node_modules,target=${containerWorkspaceFolder}/node_modules,type=volume",
-    // cache firebase emulators suite JAR files -- ref: https://firebase.google.com/docs/emulator-suite/install_and_configure#integrate_with_your_ci_system
-    "source=${localWorkspaceFolderBasename}-fb_emulators_root,target=/root/.cache/firebase/emulators/,type=volume", // root user
-    "source=${localWorkspaceFolderBasename}-fb_emulators_nonroot,target=/home/${containerUser}/.cache/firebase/emulators/,type=volume", // non-root user (e.g., `node`)
     // persist git config across container rebuilds
     "source=${localWorkspaceFolderBasename}-gitconfig,target=/root/.gitconfig-volume,type=volume"
   ],
@@ -45,12 +42,7 @@
     "GIT_COMMITTER_NAME": "${localEnv:GIT_USER_NAME}",
     "GIT_COMMITTER_EMAIL": "${localEnv:GIT_USER_EMAIL}"
   },
-  "forwardPorts": [
-    // Application and Storybook
-    3000, 6006,
-    // Local Firebase Emulator Suite
-    4000, 4400, 4500, 5000, 5001, 8080, 9099, 9150, 9199
-  ],
+  "forwardPorts": [3000, 6006],
   "portsAttributes": {
     // Application and Storybook
     "3000": {
@@ -60,38 +52,6 @@
     "6006": {
       "label": "Storybook",
       "onAutoForward": "notify"
-    },
-    // Local Firebase Emulator Suite
-    "4000": {
-      "label": "Firebase Emulator Suite UI Application",
-      "onAutoForward": "notify"
-    },
-    "4400": {
-      "label": "Firebase Emulator Suite UI Hub"
-    },
-    "4500": {
-      "label": "Firebase Emulator Suite UI Logging"
-    },
-    "5000": {
-      "label": "Firebase Hosting"
-    },
-    "5001": {
-      "label": "Firebase Functions"
-    },
-    "8080": {
-      "label": "Firebase Firestore"
-    },
-    "9005": {
-      "label": "Firebase Emulator Suite UI Reserved Port"
-    },
-    "9099": {
-      "label": "Firebase Authentication"
-    },
-    "9150": {
-      "label": "Firebase Emulator Suite UI Websocket"
-    },
-    "9199": {
-      "label": "Firebase Storage"
     }
   },
   // Use 'postCreateCommand' to run commands after the container is created.

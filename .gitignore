@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.js
 /.pnpm-store
@@ -75,7 +75,6 @@ playwright/.cache/
 *.temp
 
 # Migration scripts
-scripts/migration/node_modules/
 scripts/migration/export/
 scripts/migration/firestore-export.json
 service-account-key.json

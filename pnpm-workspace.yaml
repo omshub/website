@@ -1,0 +1,6 @@
+packages:
+  - .storybook
+  - .github/sarif
+
+# A plain install is for the app. Select optional tooling with --filter.
+recursiveInstall: false
