@@ -66,6 +66,7 @@ import {
   getRegistrationStatus as getRegistrationCalendarStatus,
   getScheduleSemesterOptions,
   getTermLabel,
+  type SemesterOption,
 } from '../_lib/semesters';
 import {
   getSharedTableHeaderCellStyle,
@@ -524,8 +525,8 @@ export default function ScheduleContent({ courseStats = {} }: ScheduleContentPro
 
       let available: string[] = [];
       let active = initialActiveSemester;
-      let nextSemesters = pastSemesters;
-      let nextLatest = initialActiveSemester;
+      let nextSemesters: SemesterOption[];
+      let nextLatest: string;
       let notice: ScheduleNotice | null = null;
 
       if (indexOutcome.ok) {
