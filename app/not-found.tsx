@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import SiteLink from '@/components/SiteLink';
 import {
   Container,
   Title,
@@ -102,9 +102,8 @@ export default function NotFound() {
                 variant="gradient"
                 gradient={{ from: 'yellow', to: 'orange', deg: 90 }}
                 leftSection={<IconHome size={16} />}
-                component={Link}
+                component={SiteLink}
                 href="/"
-                prefetch={false}
               >
                 Back to Home
               </Button>
@@ -120,9 +119,8 @@ export default function NotFound() {
                   variant="subtle"
                   color="gray"
                   size="xs"
-                  component={Link}
+                  component={SiteLink}
                   href="/schedule"
-                  prefetch={false}
                 >
                   Course Schedule
                 </Button>
@@ -132,9 +130,8 @@ export default function NotFound() {
                     variant="subtle"
                     color="gray"
                     size="xs"
-                    component={Link}
+                    component={SiteLink}
                     href={href}
-                    prefetch={false}
                   >
                     {label}
                   </Button>

@@ -39,16 +39,21 @@ beforeAll(() => {
 
 function expectResources(container) {
   for (const [name, href] of [
+    ['Planner', '/planner'],
     ['Documents', '/documents'],
     ['Costs', '/costs'],
   ]) {
     const link = within(container).getByRole('link', { name });
     expect(link).toHaveAttribute('href', href);
     expect(link.tabIndex).toBe(0);
+    if (href === '/planner') {
+      expect(link.relList.contains('noreferrer')).toBe(true);
+    }
   }
 }
 
 it.each([
+  ['/planner', 'Planner'],
   ['/documents', 'Documents'],
   ['/costs', 'Costs'],
 ])(
@@ -63,6 +68,11 @@ it.each([
       </MantineProvider>,
     );
     expectResources(screen.getByRole('navigation', { name: 'Main' }));
+    const current = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(current.getByRole('link', { name: label })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expectResources(screen.getByRole('contentinfo'));
     expect(screen.getByText(label, { selector: 'p' })).toBeVisible();
     expect(screen.queryByTitle('GitHub')).toBeNull();
@@ -82,11 +92,35 @@ it.each([
     for (const link of document.querySelectorAll('a')) {
       expect(link.origin).toBe(location.origin);
       expect(link.target).toBe('');
+      if (path === '/planner' || link.pathname === '/planner') {
+        expect(link.relList.contains('noreferrer')).toBe(true);
+      }
     }
   },
 );
 
-it('keeps community links on other pages and offers both resources on a missing page', () => {
+it('leaves a Planner click to native document navigation', () => {
+  usePathname.mockReturnValue('/schedule');
+  render(
+    <MantineProvider>
+      <NavBarMantine />
+    </MantineProvider>,
+  );
+  const link = screen.getByRole('link', { name: 'Planner' });
+  let intercepted;
+  document.addEventListener(
+    'click',
+    (event) => {
+      intercepted = event.defaultPrevented;
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  fireEvent.click(link);
+  expect(intercepted).toBe(false);
+});
+
+it('keeps community links on other pages and offers resources on a missing page', () => {
   usePathname.mockReturnValue('/missing');
   render(
     <MantineProvider>

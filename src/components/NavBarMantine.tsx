@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import SiteLink from './SiteLink';
 import {
   Group,
   Button,
@@ -57,6 +58,7 @@ const navLinks = [
 
 export function NavBarMantine() {
   const localOnly = useStudentResourcePage();
+  const pathname = usePathname();
   const [drawerOpened, { toggle: toggleDrawer, close: closeDrawer }] = useDisclosure(false);
   const [mounted, setMounted] = useState(false);
   const { colorScheme, setColorScheme } = useMantineColorScheme();
@@ -96,11 +98,11 @@ export function NavBarMantine() {
         zIndex: 100,
       }}
     >
-      <Container size="xl">
-        <Group h={64} justify="space-between">
+      <Container size={localOnly ? 1152 : 'xl'}>
+        <Group h={64} justify="space-between" wrap="nowrap">
           {/* Logo and Nav Links */}
-          <Group gap="xl">
-            <Link href="/" prefetch={false} style={{ textDecoration: 'none' }}>
+          <Group gap="lg" wrap="nowrap">
+            <SiteLink href="/" style={{ textDecoration: 'none' }}>
               <Group gap="xs">
                 <ThemeIcon
                   size={36}
@@ -114,24 +116,25 @@ export function NavBarMantine() {
                   <Text component="span" style={{ color: GT_COLORS.techGold }} inherit>OMS</Text>Hub
                 </Text>
               </Group>
-            </Link>
+            </SiteLink>
 
             {/* Desktop Navigation */}
-            <Group gap={4} visibleFrom="lg" component="nav" aria-label="Main">
+            <Group gap={4} visibleFrom="lg" component="nav" aria-label="Main" wrap="nowrap">
               {navLinks.map((link) => (
                 <Button
                   key={link.href}
-                  component={Link}
+                  component={SiteLink}
                   href={link.href}
-                  prefetch={false}
+                  aria-current={pathname === link.href ? 'page' : undefined}
                   variant="subtle"
                   size="sm"
+                  h={44}
                   px="xs"
-                  fw={500}
-                  leftSection={<link.icon size={16} />}
+                  fw={600}
                   styles={{
                     root: {
                       color: 'rgba(255,255,255,0.85)',
+                      boxShadow: pathname === link.href ? `inset 0 -3px ${GT_COLORS.techGold}` : undefined,
                       '&:hover': {
                         backgroundColor: 'rgba(255,255,255,0.1)',
                         color: 'white',
@@ -338,9 +341,8 @@ export function NavBarMantine() {
                       <Menu.Divider />
                       <Menu.Item
                         leftSection={<IconFileText size={16} />}
-                        component={Link}
+                        component={SiteLink}
                         href="/user/reviews"
-                        prefetch={false}
                       >
                         My Reviews
                       </Menu.Item>
@@ -420,9 +422,9 @@ export function NavBarMantine() {
           {navLinks.map((link) => (
             <Button
               key={link.href}
-              component={Link}
+              component={SiteLink}
               href={link.href}
-              prefetch={false}
+              aria-current={pathname === link.href ? 'page' : undefined}
               variant="subtle"
               color="gray"
               fullWidth
@@ -584,9 +586,8 @@ export function NavBarMantine() {
                 </div>
               </Group>
               <Button
-                component={Link}
+                component={SiteLink}
                 href="/user/reviews"
-                prefetch={false}
                 variant="light"
                 leftSection={<IconFileText size={18} />}
                 fullWidth

@@ -1,6 +1,7 @@
 'use client';
 
-import Link from 'next/link';
+import SiteLink from './SiteLink';
+import { useStudentResourcePage } from './studentResourceLinks';
 import { Breadcrumbs as MantineBreadcrumbs, Anchor, Text, Container, Box } from '@mantine/core';
 import { IconChevronRight, IconHome } from '@tabler/icons-react';
 
@@ -15,6 +16,7 @@ interface BreadcrumbsProps {
 }
 
 export default function Breadcrumbs({ items, showHome = true }: BreadcrumbsProps) {
+  const studentResource = useStudentResourcePage();
   const allItems: BreadcrumbItem[] = showHome
     ? [{ label: 'Home', href: '/' }, ...items]
     : items;
@@ -26,7 +28,7 @@ export default function Breadcrumbs({ items, showHome = true }: BreadcrumbsProps
         borderBottom: '1px solid var(--mantine-color-default-border)',
       }}
     >
-      <Container size="xl">
+      <Container size={studentResource ? 1152 : 'xl'}>
         <MantineBreadcrumbs
           separator={<IconChevronRight size={14} color="var(--mantine-color-gray-5)" />}
         >
@@ -45,9 +47,8 @@ export default function Breadcrumbs({ items, showHome = true }: BreadcrumbsProps
             return (
               <Anchor
                 key={item.label}
-                component={Link}
+                component={SiteLink}
                 href={item.href || '/'}
-                prefetch={false}
                 size="sm"
                 c="boldBlue"
                 style={{ display: 'flex', alignItems: 'center', gap: 4 }}

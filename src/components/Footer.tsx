@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import SiteLink from './SiteLink';
 import {
   Container,
   Group,
@@ -90,7 +90,7 @@ export default function Footer() {
         borderTop: `4px solid ${GT_COLORS.techGold}`,
       }}
     >
-      <Container size="xl" py="xl">
+      <Container size={localOnly ? 1152 : 'xl'} py="xl">
         {/* Main Footer Content */}
         <SimpleGrid
           cols={{ base: 1, sm: 2, md: localOnly ? 3 : 4 }}
@@ -147,7 +147,7 @@ export default function Footer() {
           {/* Navigation Sections */}
           {(localOnly ? localSections : navLinks).map((section) => (
             <Stack key={section.title} gap="xs">
-              <Text fw={600} c="white" size="sm" tt="uppercase" style={{ letterSpacing: 0.5 }}>
+              <Text fw={600} c="white" size="sm">
                 {section.title}
               </Text>
               {section.links.map((link) =>
@@ -175,9 +175,8 @@ export default function Footer() {
                 ) : (
                   <Anchor
                     key={link.label}
-                    component={Link}
+                    component={SiteLink}
                     href={link.href}
-                    prefetch={false}
                     size="sm"
                     c="white"
                     style={{
