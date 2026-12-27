@@ -156,9 +156,22 @@ export function registrationWindows(value: unknown) {
   };
 }
 
-const publishedTermCode = /^20\d{2}(?:02|05|08)$/;
+const publishedTermCode = /^\d{4}(?:02|05|08)$/;
+const isoTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-export function publishedTerms(value: unknown) {
+function canonicalTimestamp(value: unknown) {
+  const date = text(value);
+  check(isoTimestamp.test(date));
+  const time = Date.parse(date);
+  check(Number.isFinite(time) && new Date(time).toISOString() === date);
+  return date;
+}
+
+export function publishedTerms(
+  value: unknown,
+  isAddressable: (term: string) => boolean,
+  termLabel: (term: string) => string,
+) {
   const index = row(value);
   check(index.schemaVersion === 1);
   check(Array.isArray(index.terms) && index.terms.length > 0);
@@ -167,15 +180,14 @@ export function publishedTerms(value: unknown) {
   const terms = list(index.terms, (item) => {
     const entry = row(item);
     const term = text(entry.term);
-    check(publishedTermCode.test(term));
+    check(publishedTermCode.test(term) && isAddressable(term));
     check(!seen.has(term));
     if (previous !== undefined) check(previous > term);
     seen.add(term);
     previous = term;
     const termName = text(entry.termName);
-    check(termName.trim().length > 0);
-    const lastUpdated = text(entry.lastUpdated);
-    check(Number.isFinite(Date.parse(lastUpdated)));
+    check(termName === termLabel(term));
+    const lastUpdated = canonicalTimestamp(entry.lastUpdated);
     return { term, termName, lastUpdated };
   });
   return { schemaVersion: 1, terms };

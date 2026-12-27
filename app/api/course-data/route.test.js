@@ -27,6 +27,7 @@ const term = {
     'CS-6200': { courseId: 'CS-6200', name: 'OS', sections: [section] },
   },
 };
+const publishedNow = new Date('2026-12-27T12:00:00.000Z');
 const publishedTerms = {
   schemaVersion: 1,
   terms: [
@@ -170,6 +171,7 @@ test('returns only catalog fields and never forwards visitor credentials or sour
 });
 
 test('serves only validated published term metadata on GET and HEAD', async () => {
+  jest.useFakeTimers({ now: publishedNow });
   upstream.mockResolvedValueOnce(
     Response.json({
       ...publishedTerms,
@@ -220,6 +222,7 @@ test('serves only validated published term metadata on GET and HEAD', async () =
 });
 
 test('rejects malformed or ambiguous published term indexes without caching failures', async () => {
+  jest.useFakeTimers({ now: publishedNow });
   const [newest, previous] = publishedTerms.terms;
   const invalidIndexes = [
     null,
@@ -240,11 +243,59 @@ test('rejects malformed or ambiguous published term indexes without caching fail
     { schemaVersion: 1, terms: [{ ...newest, termName: '' }] },
     { schemaVersion: 1, terms: [{ ...newest, termName: '   ' }] },
     { schemaVersion: 1, terms: [{ ...newest, termName: 2027 }] },
+    { schemaVersion: 1, terms: [{ ...newest, termName: 'Summer 2023' }] },
+    {
+      schemaVersion: 1,
+      terms: [{ ...newest, termName: 'Spring 2027 ' }],
+    },
+    {
+      schemaVersion: 1,
+      terms: [
+        {
+          term: '209908',
+          termName: 'Fall 2099',
+          lastUpdated: newest.lastUpdated,
+        },
+      ],
+    },
+    {
+      schemaVersion: 1,
+      terms: [
+        {
+          term: '202802',
+          termName: 'Spring 2028',
+          lastUpdated: newest.lastUpdated,
+        },
+      ],
+    },
+    {
+      schemaVersion: 1,
+      terms: [
+        {
+          term: '201308',
+          termName: 'Fall 2013',
+          lastUpdated: newest.lastUpdated,
+        },
+      ],
+    },
     {
       schemaVersion: 1,
       terms: [{ ...newest, lastUpdated: 'not-a-date' }],
     },
     { schemaVersion: 1, terms: [{ ...newest, lastUpdated: 123 }] },
+    { schemaVersion: 1, terms: [{ ...newest, lastUpdated: '0' }] },
+    {
+      schemaVersion: 1,
+      terms: [{ ...newest, lastUpdated: '2026-02-30T00:00:00.000Z' }],
+    },
+    {
+      schemaVersion: 1,
+      terms: [{ ...newest, lastUpdated: '2026-12-27T06:17:12Z' }],
+    },
+    {
+      schemaVersion: 1,
+      terms: [{ ...newest, lastUpdated: '2026-12-27T06:17:12.323+00:00' }],
+    },
     {
       schemaVersion: 1,
       terms: [{ term: '202702', termName: 'Spring 2027' }],
@@ -271,8 +322,7 @@ test('rejects malformed or ambiguous published term indexes without caching fail
 });
 
 test('reports a missing published term index on both methods and retries after the cache interval', async () => {
-  const now = jest.spyOn(Date, 'now');
-  const start = Date.now();
+  jest.useFakeTimers({ now: publishedNow });
   upstream
     .mockResolvedValueOnce(new Response('private', { status: 404 }))
     .mockResolvedValueOnce(Response.json(publishedTerms));
@@ -282,7 +332,7 @@ test('reports a missing published term index on both methods and retries after t
     expect(response.body).toBeNull();
     expect(response.headers.get('cache-control')).toContain('no-store');
   }
-  now.mockReturnValue(start + 31_000);
+  jest.setSystemTime(publishedNow.getTime() + 31_000);
   expect(await (await request('data/published-terms.json')).json()).toEqual(
     publishedTerms,
   );
