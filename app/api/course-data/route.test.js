@@ -57,6 +57,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   global.fetch = originalFetch;
   jest.restoreAllMocks();
 });
@@ -87,6 +88,19 @@ test.each([
   expect(response.status).toBe(404);
   expect(response.headers.get('cache-control')).toContain('no-store');
   expect(upstream).not.toHaveBeenCalled();
+});
+
+test('bounds discovery to the three semesters following the current one', async () => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 1) });
+  upstream.mockResolvedValueOnce(
+    Response.json({ ...term, term: '202708', termName: 'Fall 2027' }),
+  );
+  expect((await request('data/202802.json')).status).toBe(404);
+  expect((await request('data/202708.json')).status).toBe(200);
+  expect(upstream).toHaveBeenCalledTimes(1);
+  expect(upstream.mock.calls[0][0].pathname).toBe(
+    '/repos/example/catalog/contents/data/202708.json',
+  );
 });
 
 test('returns only catalog fields and never forwards visitor credentials or source metadata', async () => {
