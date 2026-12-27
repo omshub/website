@@ -8,6 +8,10 @@
   outline-offset: 3px;
 }
 
+.archive {
+  margin-top: var(--mantine-spacing-lg);
+}
+
 .calculator,
 .controls {
   display: grid;
@@ -98,6 +102,10 @@
 }
 
 @media (min-width: 48em) {
+  .archive .controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .calculator {
     grid-template-columns: 1fr 1fr;
     gap: var(--mantine-spacing-xl);

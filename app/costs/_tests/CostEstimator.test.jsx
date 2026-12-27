@@ -7,11 +7,16 @@ import { syntheticSchedule } from './syntheticSchedule';
 
 const { terms } = syntheticSchedule;
 
-function calculator() {
+function calculator(history) {
   window.history.replaceState(null, '', '/costs?term=203202&lang=es');
   render(
     <MantineProvider>
-      <CostEstimator terms={terms} initialTerm='203202' lang='es' />
+      <CostEstimator
+        terms={terms}
+        history={history}
+        initialTerm='203202'
+        lang='es'
+      />
     </MantineProvider>,
   );
   return within(screen.getByRole('status'));
@@ -65,6 +70,87 @@ test('adding a course includes the change of tier, not a second fee', () => {
   ).toHaveAttribute('href', '/documents?term=203205&lang=es');
 });
 
+test('the receipt, chart and table apply one set of selections to each schedule', () => {
+  const receipt = calculator({
+    schemaVersion: 1,
+    asOf: '2026-12-27',
+    entries: [
+      {
+        term: '202605',
+        program: 'a',
+        rate: { inState: null, outOfState: 30000, outOfCountry: null },
+        fee: { threshold: 4, below: 14600, atOrAbove: 36600 },
+        source: 'Archived summer rates',
+      },
+    ],
+  });
+  select('Program', 'a');
+  select('Residency', 'outOfState');
+  select('Term', '203205');
+  hours('4');
+  expect(receipt.getByText('$859.20')).toBeVisible();
+  const chart = within(screen.getByRole('group', { name: 'Term comparison' }));
+  fireEvent.click(chart.getByRole('radio', { name: 'Summer 2026 $1,566.00' }));
+  expect(
+    screen.getByText('Summer 2032 costs $706.80 less than Summer 2026.'),
+  ).toBeVisible();
+  fireEvent.click(screen.getByText('Amounts and sources by term'));
+  const table = within(screen.getByRole('table'));
+  expect(table.getByRole('row', { name: /Summer 2032/ })).toHaveTextContent(
+    '$210.05$840.20$19.00$859.20',
+  );
+  expect(table.getByRole('row', { name: /Summer 2026/ })).toHaveTextContent(
+    '$300.00$1,200.00$366.00$1,566.00',
+  );
+  expect(window.location.search).toBe('?term=203205&lang=es');
+});
+
+test('the archive remains interactive without using a past term as a current estimate', () => {
+  const history = {
+    schemaVersion: 1,
+    asOf: '2026-12-27',
+    entries: [
+      {
+        term: '202605',
+        program: 'cs',
+        rate: 22500,
+        fee: { threshold: 4, below: 14600, atOrAbove: 36600 },
+        source: 'Summer rates',
+      },
+      {
+        term: '202602',
+        program: 'cs',
+        rate: 22500,
+        fee: { threshold: 4, below: 17600, atOrAbove: 44000 },
+        source: 'Spring rates',
+      },
+    ],
+  };
+  window.history.replaceState(null, '', '/costs?term=202702');
+  render(
+    <MantineProvider>
+      <CostEstimator terms={[]} history={history} initialTerm='202702' />
+    </MantineProvider>,
+  );
+  expect(
+    screen.getByText('Summer 2026 costs $30.00 less than Spring 2026.'),
+  ).toBeVisible();
+  select('Historical term', '202602');
+  hours('6');
+  expect(
+    screen.getByText('Spring 2026 costs $74.00 more than Summer 2026.'),
+  ).toBeVisible();
+  expect(screen.queryByText('Estimated total')).not.toBeInTheDocument();
+  expect(window.location.search).toBe('?term=202702');
+  select('Program', 'cy');
+  expect(
+    screen.getByText('No historical rates for this program.'),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('combobox', { name: 'Historical term' }),
+  ).toBeDisabled();
+});
+
 test('switching to Summer changes the rate and both fees and removes the Spring date', () => {
   const receipt = calculator();
   expect(receipt.getByText('January 20, 2032 at 4:00 PM ET')).toBeVisible();
@@ -85,6 +171,9 @@ test.each(['', '-1', '1.5', '999999999999999'])(
     hours(value);
     expect(screen.getByRole('spinbutton')).toBeInvalid();
     expect(receipt.queryByText(/\$/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Cost history' }),
+    ).not.toBeInTheDocument();
   },
 );
 

@@ -248,7 +248,9 @@ export default function CostHistory(props: HistoryProps) {
         </div>
       </div>
       <p>
-        {selection}. {!history && 'Earlier records are unavailable.'}
+        {selection}.{' '}
+        {rows.length > 1 && `${rows.at(-1)?.label} to ${rows[0].label}. `}
+        {!history && 'Earlier records are unavailable.'}
       </p>
       {rows.length ? (
         <>

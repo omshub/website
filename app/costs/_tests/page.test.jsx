@@ -9,7 +9,11 @@ beforeEach(() => {
   });
   jest
     .spyOn(global, 'fetch')
-    .mockImplementation(async () => Response.json(syntheticSchedule));
+    .mockImplementation(async (url) =>
+      url.pathname.endsWith('/tuition.json')
+        ? Response.json(syntheticSchedule)
+        : new Response(null, { status: 503 }),
+    );
 });
 
 afterEach(() => jest.restoreAllMocks());
@@ -27,7 +31,10 @@ test('server HTML includes every rate, both fee tiers and deadlines without Java
   expect(page).toContain('Fall 2031 estimate');
   expect(page).toContain('December 15, 2031');
   const tables = page.match(/<table[\s\S]*?<\/table>/g);
-  const [summer, spring, fall] = tables;
+  const [summer, spring, fall] = tables.filter((table) =>
+    table.includes('tuition per credit hour'),
+  );
+  expect(page).toContain('Earlier records are unavailable.');
   expect(summer).toContain('Not published');
   expect(summer).toContain('$91.11');
   expect(summer).toContain('$6.00 below 4 credits; $19.00 at 4 or more');
@@ -67,6 +74,56 @@ test('invalid upstream data gives a local retry with the selected term and langu
   expect(page).toContain('href="/costs?term=203205&amp;lang=es">Retry');
   expect(page).not.toContain('Estimated total');
   expect(page).not.toContain('<table');
+});
+
+const history = {
+  schemaVersion: 1,
+  asOf: '2026-12-27',
+  entries: [
+    {
+      term: '202308',
+      program: 'cs',
+      rate: 18000,
+      fee: { threshold: 4, below: 10700, atOrAbove: 10700 },
+      source: 'GT Bursar, Fall 2023 OMSCS',
+    },
+  ],
+};
+
+test.each([true, false])(
+  'serves historical prices with current rates available: %s',
+  async (current) => {
+    global.fetch.mockImplementation(async (url) => {
+      if (url.pathname.endsWith('/tuition-history.json'))
+        return Response.json(history);
+      return current
+        ? Response.json(syntheticSchedule)
+        : new Response(null, { status: 503 });
+    });
+    const page = await html({ term: '203202' });
+    expect(page).toContain('GT Bursar, Fall 2023 OMSCS');
+    expect(page).toContain('$647.00');
+    expect(page).not.toMatch(/href="https?:/);
+    if (current) {
+      expect(page).toContain('Spring 2032 estimate');
+      expect(page).toContain('$310.14');
+    } else {
+      expect(page).toContain('Historical term');
+      expect(page).toContain('deadlines are unavailable');
+      expect(page).not.toContain('Estimated total');
+      expect(page).not.toContain('Final payment deadline:');
+    }
+  },
+);
+
+test('framework navigation exceptions from the archive still propagate', async () => {
+  const { notFound } = require('next/navigation');
+  global.fetch.mockImplementation(async (url) =>
+    url.pathname.endsWith('/tuition-history.json')
+      ? notFound()
+      : Response.json(syntheticSchedule),
+  );
+  await expect(html({})).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
 });
 
 test('framework navigation exceptions still propagate', async () => {

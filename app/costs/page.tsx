@@ -1,7 +1,7 @@
 import { Container, Title } from '@mantine/core';
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
-import { loadTuition, type TuitionSchedule } from '@/lib/studentResources';
+import { loadTuition, loadTuitionHistory } from '@/lib/studentResources';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import CostEstimator from './CostEstimator';
 import {
@@ -23,18 +23,21 @@ export const metadata = {
   alternates: { canonical: '/costs' },
 };
 
+function unavailable(error: unknown) {
+  unstable_rethrow(error);
+  return undefined;
+}
+
 export default async function CostsPage({
   searchParams,
 }: {
   searchParams: Promise<Query>;
 }) {
-  const { term, lang } = await searchParams;
-  let schedule: TuitionSchedule | undefined;
-  try {
-    schedule = await loadTuition();
-  } catch (error) {
-    unstable_rethrow(error);
-  }
+  const [{ term, lang }, schedule, history] = await Promise.all([
+    searchParams,
+    loadTuition().catch(unavailable),
+    loadTuitionHistory().catch(unavailable),
+  ]);
 
   const requested = Array.isArray(term) ? '' : term;
   const initialTerm =
@@ -44,17 +47,34 @@ export default async function CostsPage({
     <Container size='md' py='xl' className={styles.page}>
       <Title order={1}>Tuition and fees</Title>
       {schedule ? (
+        <p>
+          Estimate one term in US dollars. This is not your account balance or
+          an official policy statement.
+        </p>
+      ) : (
         <>
-          <p>
-            Estimate one term in US dollars. This is not your account balance or
-            an official policy statement.
+          <p role='alert'>
+            Current tuition, fees and payment deadlines are unavailable right
+            now.
           </p>
-          <CostEstimator
-            key={initialTerm}
-            terms={schedule.terms}
-            initialTerm={initialTerm}
-            lang={lang}
-          />
+          <a href={studentPath('/costs', { term, lang })}>Retry</a> or{' '}
+          <Link href={studentPath('/documents', { term, lang })}>
+            read student documents
+          </Link>
+          .
+        </>
+      )}
+      {(schedule || history) && (
+        <CostEstimator
+          key={initialTerm}
+          terms={schedule?.terms ?? []}
+          history={history}
+          initialTerm={initialTerm}
+          lang={lang}
+        />
+      )}
+      {schedule && (
+        <>
           <Title order={2} mt='xl'>
             Rates and final payment deadlines
           </Title>
@@ -102,17 +122,6 @@ export default async function CostsPage({
               </tbody>
             </table>
           ))}
-        </>
-      ) : (
-        <>
-          <p role='alert'>
-            Tuition, fees and payment deadlines are unavailable right now.
-          </p>
-          <a href={studentPath('/costs', { term, lang })}>Retry</a> or{' '}
-          <Link href={studentPath('/documents', { term, lang })}>
-            read student documents
-          </Link>
-          .
         </>
       )}
     </Container>
