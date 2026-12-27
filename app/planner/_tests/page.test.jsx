@@ -40,8 +40,10 @@ test.each([true, false])(
     expect(html).not.toMatch(
       /<select|<input|CS-6515|href="https?:|\$\d|Estimated total|Partial subtotal/,
     );
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    expect(global.fetch.mock.calls[0][0].pathname).toMatch(/\/tuition.json$/);
+    expect(global.fetch.mock.calls.map(([url]) => url.pathname)).toEqual([
+      '/api/course-data/static/tuition.json',
+      '/api/course-data/static/course-stats.json',
+    ]);
   },
 );
 

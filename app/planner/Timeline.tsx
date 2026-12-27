@@ -1,16 +1,16 @@
-import { IconCheck, IconCalendar } from '@tabler/icons-react';
-import { useRef, useState } from 'react';
+import { IconCalendar, IconCheck } from '@tabler/icons-react';
 import type { TuitionSchedule } from '@/lib/studentResources';
 import { money } from '../costs/format';
-import type { Semester } from './PlanCost';
+import type { Residency } from '../costs/pricing';
 import { defaultTerm } from '../costs/term';
 import {
   getFutureCandidates,
   getPastSemesters,
   getTermLabel,
-  type SemesterOption,
 } from '../schedule/_lib/semesters';
-import { type Plan, type PlanItem, type Progress } from './_lib';
+import { type Plan, type Progress } from './_lib';
+import { courseHours, studyLoad, type Workloads } from './_lib/workload';
+import { pricePlan, type Estimate, type Semester } from './PlanCost';
 import { catalog } from './storage';
 import styles from './planner.module.css';
 
@@ -31,196 +31,405 @@ export function semesterChoices(now: Date, schedule: TuitionSchedule | null) {
   return {
     initial:
       suggested && future.includes(suggested) ? suggested : past[0].value,
-    options: past
-      .reverse()
-      .concat(future.map((value) => ({ value, label: getTermLabel(value) }))),
+    years: [...past.map(({ value }) => value), ...future].map((term) =>
+      term.slice(0, 4),
+    ),
   };
 }
 
 export type Editor = {
   plan: Plan;
   progress: Progress;
-  calendar: { initial: string; options: SemesterOption[] };
   change: (next: Plan, message: string) => void;
+  courseId: string;
+  preferred: string;
+  workloads: Workloads;
+  select: (id: string) => void;
 };
 
-function CourseRow({
-  item,
-  group,
-  options,
-  update,
-}: {
-  item: PlanItem;
-  group?: string;
-  options: Editor['calendar']['options'];
-  update: (next: PlanItem | null, message: string) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [term, setTerm] = useState(item.term);
-  const edit = useRef<HTMLButtonElement>(null);
-  const { code, title, credits } = catalog[item.courseId];
-  const action = item.completed ? 'Undo completion' : 'Mark complete';
+const seasons = [
+  { code: '02', starts: 'January', theme: styles.spring },
+  { code: '05', starts: 'May', theme: styles.summer },
+  { code: '08', starts: 'August', theme: styles.fall },
+];
+
+function SeasonArt({ code }: { code: string }) {
   return (
-    <li
-      className={styles.row}
-      onKeyDown={(event) => {
-        if (editing && event.key === 'Escape') {
-          setEditing(false);
-          edit.current?.focus();
-        }
-      }}
+    <svg
+      className={styles.art}
+      width='90'
+      height='64'
+      viewBox='0 0 90 64'
+      aria-hidden='true'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth='1.8'
+      strokeLinecap='round'
+      strokeLinejoin='round'
     >
-      <div className={styles.course}>
-        <strong>{code}</strong>
-        <span className={item.completed ? styles.done : styles.pending}>
-          {item.completed ? (
-            <IconCheck size={16} aria-hidden />
-          ) : (
-            <IconCalendar size={16} aria-hidden />
-          )}
-          {item.completed ? 'Completed' : 'Planned'}
-        </span>
-        <span className={styles.courseTitle}>{title}</span>
-        <span className={styles.caption}>
-          {credits} credits · {group ?? 'Not counted toward this track'}
-        </span>
-      </div>
-      <div className={styles.actions}>
-        <button
-          type='button'
-          aria-label={`${action}: ${code}`}
-          onClick={() =>
-            update(
-              { ...item, completed: !item.completed },
-              `${code} marked ${item.completed ? 'planned' : 'complete'}.`,
-            )
-          }
-        >
-          {action}
-        </button>
-        <button
-          type='button'
-          ref={edit}
-          aria-expanded={editing}
-          aria-label={`${editing ? 'Cancel edit' : 'Edit'}: ${code}`}
-          onClick={() => {
-            setTerm(item.term);
-            setEditing(!editing);
-          }}
-        >
-          {editing ? 'Cancel edit' : 'Edit'}
-        </button>
-      </div>
-      {editing && (
-        <div className={styles.edit}>
-          <label>
-            Move {code} to
-            <select
-              value={term}
-              onChange={(event) => setTerm(event.currentTarget.value)}
-            >
-              {!options.some(({ value }) => value === item.term) && (
-                <option value={item.term}>{getTermLabel(item.term)}</option>
-              )}
-              {options.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type='button'
-            className={styles.primary}
-            disabled={term === item.term}
-            onClick={() =>
-              update(
-                { ...item, term },
-                `Moved ${code} to ${getTermLabel(term)}.`,
-              )
-            }
-          >
-            Move
-          </button>
-          <button
-            type='button'
-            onClick={() => update(null, `Removed ${code}.`)}
-          >
-            Remove course
-          </button>
-        </div>
+      {code === '02' ? (
+        <>
+          <path d='M8 60 Q43 52 73 5 M38 45 Q30 32 33 19 M55 29 Q73 30 83 18' />
+          <path
+            fill='currentColor'
+            opacity='.32'
+            d='M33 26 Q16 25 16 6 Q36 8 33 26 M42 43 Q55 32 73 43 Q60 55 42 43 M53 30 Q39 13 57 4 Q65 19 53 30'
+          />
+          <circle cx='34' cy='16' r='4' />
+          <circle cx='83' cy='18' r='4' />
+          <circle cx='73' cy='6' r='3' />
+        </>
+      ) : code === '05' ? (
+        <>
+          <circle cx='48' cy='29' r='16' fill='currentColor' opacity='.32' />
+          <path d='M48 2v5 M67 10l-4 4 M75 29h-6 M29 10l4 4 M21 29h6 M13 45q9-6 18 0t18 0t18 0t18 0 M20 54q7-5 15 0t16 0t16 0t16 0' />
+        </>
+      ) : (
+        <>
+          <path d='M12 57Q40 50 68 9 M33 47l9-22 M47 36l18-8' />
+          <path
+            fill='currentColor'
+            opacity='.32'
+            d='M29 48Q19 28 29 13l8 8L49 4l4 12 26-14-6 23 10 4-19 11 6 7Q56 54 29 48Z'
+          />
+          <path d='M8 32Q21 28 18 17Q7 19 8 32Z M68 57Q82 47 87 55Q78 64 68 57Z' />
+        </>
       )}
-    </li>
+    </svg>
   );
 }
 
-export function Timeline({
+function place(plan: Plan, courseId: string, term: string): Plan {
+  const current = plan.items.find((item) => item.courseId === courseId);
+  if (current?.term === term) return plan;
+  if (current)
+    return {
+      ...plan,
+      items: plan.items.map((item) =>
+        item === current ? { ...item, term } : item,
+      ),
+    };
+  return {
+    ...plan,
+    items: [...plan.items, { courseId, term, completed: false }],
+    shortlist: (plan.shortlist ?? []).filter((id) => id !== courseId),
+  };
+}
+
+function PlanImpact({
+  estimate,
+  current,
+}: {
+  estimate: Estimate;
+  current: Estimate;
+}) {
+  const { priced, semesters, tuition, fees } = estimate;
+  const total = tuition + fees;
+  const partial = priced < semesters.length;
+  const difference = total - current.tuition - current.fees;
+  return (
+    <div className={styles.impact}>
+      <span>{priced && partial ? 'Plan subtotal' : 'Whole plan'}</span>
+      <strong>
+        {priced && Number.isSafeInteger(total) ? money(total) : 'Unavailable'}
+      </strong>
+      {partial ? (
+        <small>
+          {priced ? 'Partial pricing' : 'No rates'}: {priced} of{' '}
+          {semesters.length} terms
+        </small>
+      ) : (
+        current.priced === current.semesters.length &&
+        Number.isSafeInteger(total) &&
+        Number.isSafeInteger(current.tuition + current.fees) && (
+          <small>
+            {difference
+              ? `${money(Math.abs(difference))} ${difference > 0 ? 'more' : 'less'} than now`
+              : 'Same plan cost'}
+          </small>
+        )
+      )}
+    </div>
+  );
+}
+
+function CourseRows({
+  semester,
   plan,
   progress,
-  calendar,
   change,
-  semesters,
-  showEstimates,
   select,
-}: Editor & {
-  select: (id: string) => void;
-  semesters: readonly Semester[];
-  showEstimates: boolean;
+  workloads,
+}: Pick<Editor, 'plan' | 'progress' | 'change' | 'select' | 'workloads'> & {
+  semester: Semester;
 }) {
-  const timeline = useRef<HTMLDivElement>(null);
   return (
-    <div ref={timeline} tabIndex={-1} className={styles.timeline}>
-      {!plan.items.length && progress.decisions[0] && (
-        <div className={styles.empty}>
-          <p>No courses yet. Start with a requirement:</p>
-          <strong>{progress.decisions[0].label}</strong>
-          <ul className={styles.choices}>
-            {progress.decisions[0].options.map((id) => (
-              <li key={id}>
-                <button type='button' onClick={() => select(id)}>
-                  <strong>{catalog[id].code}</strong> {catalog[id].title}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {semesters.map(({ term, items, credits, total }) => (
-        <section key={term} className={styles.term}>
-          <div className={styles.termTitle}>
-            <h3>{getTermLabel(term)}</h3>
-            <span>{credits} credits</span>
-            {showEstimates && (
-              <strong>
-                {total == null
-                  ? 'Estimate unavailable'
-                  : `Estimated ${money(total)}`}
-              </strong>
-            )}
-          </div>
-          <ul>
-            {items.map((item) => (
-              <CourseRow
-                key={item.courseId}
-                item={item}
-                options={calendar.options}
-                group={
-                  progress.decisions.find(({ matched }) =>
-                    matched.includes(item.courseId),
-                  )?.label
+    <ul>
+      {semester.items.map((item) => {
+        const { code, title, credits } = catalog[item.courseId];
+        const group = progress.decisions.find(({ matched }) =>
+          matched.includes(item.courseId),
+        );
+        const action = item.completed ? 'Undo completion' : 'Mark complete';
+        return (
+          <li key={item.courseId} className={styles.row}>
+            <div className={styles.course}>
+              <strong>{code}</strong>
+              <span className={item.completed ? styles.done : styles.pending}>
+                {item.completed ? (
+                  <IconCheck size={16} aria-hidden />
+                ) : (
+                  <IconCalendar size={16} aria-hidden />
+                )}
+                {item.completed ? 'Completed' : 'Planned'}
+              </span>
+              <span className={styles.courseTitle}>{title}</span>
+              <span className={styles.caption}>
+                {credits} credits · {courseHours(workloads[item.courseId])} ·{' '}
+                {group?.label ?? 'Not counted toward this track'}
+              </span>
+            </div>
+            <div className={styles.actions}>
+              <button
+                type='button'
+                aria-label={`${action}: ${code}`}
+                onClick={() =>
+                  change(
+                    {
+                      ...plan,
+                      items: plan.items.map((entry) =>
+                        entry === item
+                          ? { ...item, completed: !item.completed }
+                          : entry,
+                      ),
+                    },
+                    `${code} marked ${item.completed ? 'planned' : 'complete'}.`,
+                  )
                 }
-                update={(next, message) => {
-                  const items = next
-                    ? plan.items.map((entry) => (entry === item ? next : entry))
-                    : plan.items.filter((entry) => entry !== item);
-                  change({ ...plan, items }, message);
-                  if (next?.term !== item.term) timeline.current?.focus();
-                }}
-              />
-            ))}
-          </ul>
+              >
+                {action}
+              </button>
+              <button
+                type='button'
+                id={`edit-${item.courseId}`}
+                aria-label={`Edit: ${code}`}
+                onClick={() => select(item.courseId)}
+              >
+                Edit
+              </button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+type Props = Editor & {
+  year: string;
+  estimate: Estimate;
+  schedule: TuitionSchedule | null;
+  residency?: Residency;
+  target: number;
+  browse: (term: string) => void;
+  apply: (plan: Plan, term: string) => void;
+};
+
+export function Timeline({
+  year,
+  estimate,
+  schedule,
+  residency,
+  target,
+  browse,
+  apply,
+  ...editor
+}: Props) {
+  const { courseId, preferred, plan, workloads } = editor;
+  const moving = plan.items.some((item) => item.courseId === courseId);
+  const summaries = seasons.map(({ code, starts, theme }) => {
+    const term = year + code;
+    const proposed = courseId ? place(plan, courseId, term) : plan;
+    const projection =
+      proposed === plan ? estimate : pricePlan(proposed, schedule, residency);
+    const semester = projection.semesters.find((entry) => entry.term === term);
+    const items = semester?.items ?? [];
+    return {
+      term,
+      code,
+      starts,
+      theme,
+      proposed,
+      projection,
+      semester,
+      items,
+      ...studyLoad(items, workloads),
+    };
+  });
+  const scale = Math.max(target * 1.2, ...summaries.map(({ hours }) => hours));
+  const costScale = Math.max(
+    ...summaries.map(({ semester }) => semester?.total ?? 0),
+  );
+  const other = estimate.semesters.filter(({ term }) => !term.startsWith(year));
+  return (
+    <>
+      <div className={styles.seasons}>
+        {summaries.map(
+          ({
+            term,
+            code,
+            starts,
+            theme,
+            proposed,
+            projection,
+            semester,
+            items,
+            hours,
+            missing,
+          }) => {
+            const label = getTermLabel(term);
+            const here = !!courseId && proposed === plan;
+            const others = items.filter((item) => item.courseId !== courseId);
+            const room = Math.round((target - hours) * 10) / 10;
+            const price = semester?.total;
+            const chosen = preferred === term;
+            return (
+              <section
+                key={term}
+                aria-labelledby={`term-${term}`}
+                className={`${styles.term} ${theme}`}
+                data-selected={chosen}
+              >
+                <div className={styles.seasonTitle}>
+                  <div>
+                    <h3 id={`term-${term}`}>{label}</h3>
+                    <p>
+                      Starts in {starts} · {semester?.credits ?? 0} credits
+                    </p>
+                    {courseId && chosen && (
+                      <strong>
+                        <IconCheck size={16} aria-hidden /> Selected term
+                      </strong>
+                    )}
+                  </div>
+                  <SeasonArt code={code} />
+                </div>
+                <div className={styles.summary}>
+                  <div className={styles.metric}>
+                    <strong>
+                      {missing && !hours
+                        ? 'Hours unknown'
+                        : `${missing ? 'At least ' : ''}${hours} h/week`}
+                    </strong>
+                    <span>
+                      {missing
+                        ? `Missing ${missing} ${missing === 1 ? 'average' : 'averages'}`
+                        : room < 0
+                          ? `${-room} h over target`
+                          : room
+                            ? `${room} h free`
+                            : 'At target'}
+                    </span>
+                  </div>
+                  <div className={styles.meter} aria-hidden='true'>
+                    <span style={{ width: `${(100 * hours) / scale}%` }} />
+                    <i style={{ left: `${(100 * target) / scale}%` }} />
+                  </div>
+                  {residency && (
+                    <>
+                      <div className={styles.metric}>
+                        <span>Term cost</span>
+                        <strong>
+                          {!semester
+                            ? 'No courses'
+                            : price == null
+                              ? 'Estimate unavailable'
+                              : `Estimated ${money(price)}`}
+                        </strong>
+                      </div>
+                      <div className={styles.meter} aria-hidden='true'>
+                        {price != null && costScale > 0 && (
+                          <span
+                            style={{ width: `${(100 * price) / costScale}%` }}
+                          />
+                        )}
+                      </div>
+                      {courseId && (
+                        <PlanImpact estimate={projection} current={estimate} />
+                      )}
+                    </>
+                  )}
+                  {courseId ? (
+                    <p className={styles.caption}>
+                      {others.length
+                        ? `With ${others.map(({ courseId }) => catalog[courseId].code).join(', ')}`
+                        : 'No other courses'}
+                    </p>
+                  ) : semester ? (
+                    <CourseRows semester={semester} {...editor} />
+                  ) : (
+                    <p className={styles.caption}>No courses yet</p>
+                  )}
+                </div>
+                {courseId ? (
+                  <button
+                    type='button'
+                    className={styles.primary}
+                    disabled={here}
+                    onClick={() => apply(proposed, term)}
+                  >
+                    {here
+                      ? 'Already here'
+                      : `${moving ? 'Move' : 'Add'} to ${label}`}
+                  </button>
+                ) : (
+                  <button
+                    type='button'
+                    aria-pressed={chosen}
+                    onClick={() => browse(term)}
+                  >
+                    {chosen && <IconCheck size={18} aria-hidden />}
+                    {chosen ? 'Choosing for' : 'Find courses for'} {label}
+                  </button>
+                )}
+              </section>
+            );
+          },
+        )}
+      </div>
+      {!courseId && other.length > 0 && (
+        <section className={styles.other} aria-label='Other planned semesters'>
+          {other.map((semester) => (
+            <div key={semester.term}>
+              <h3>{getTermLabel(semester.term)}</h3>
+              <p>
+                {semester.credits} credits
+                {residency &&
+                  ` · ${semester.total == null ? 'Estimate unavailable' : `Estimated ${money(semester.total)}`}`}
+              </p>
+              <CourseRows semester={semester} {...editor} />
+            </div>
+          ))}
         </section>
-      ))}
-    </div>
+      )}
+      <div className={styles.printOnly} aria-hidden='true'>
+        {estimate.semesters.map(({ term, items, total, credits }) => (
+          <section key={term}>
+            <strong>
+              {getTermLabel(term)} · {credits} credits
+              {residency &&
+                ` · ${total == null ? 'Estimate unavailable' : money(total)}`}
+            </strong>
+            {items.map(({ courseId, completed }) => (
+              <p key={courseId}>
+                {catalog[courseId].code} {catalog[courseId].title} ·{' '}
+                {completed ? 'Completed' : 'Planned'} ·{' '}
+                {courseHours(workloads[courseId])}
+              </p>
+            ))}
+          </section>
+        ))}
+      </div>
+    </>
   );
 }

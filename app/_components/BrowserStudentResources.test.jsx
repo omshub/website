@@ -51,7 +51,26 @@ test('an invalid archive does not prevent the requested tuition estimate', async
   ]);
 });
 
-test('planner fetches only published rates and never sends plan or URL data', async () => {
+test('planner fetches only public rates and averages, never sending selections or URL data', async () => {
+  const row = {
+    numReviews: 3,
+    avgDifficulty: null,
+    avgStaffSupport: null,
+    avgOverall: null,
+    avgWorkload: 12.5,
+  };
+  global.fetch
+    .mockResolvedValueOnce({
+      status: 200,
+      json: async () => syntheticSchedule,
+    })
+    .mockResolvedValueOnce({
+      status: 200,
+      json: async () => ({
+        'CS-6515': { ...row, courseId: 'CS-6515', author: 'private' },
+        'CS-7641': { ...row, courseId: 'CS-7641', numReviews: 0 },
+      }),
+    });
   window.history.replaceState(null, '', '/planner?course=CS-6515');
   const page = await PlannerPage();
   render(<MantineProvider>{page}</MantineProvider>);
@@ -59,17 +78,26 @@ test('planner fetches only published rates and never sends plan or URL data', as
   fireEvent.change(screen.getByLabelText('Search courses'), {
     target: { value: 'CS-6515' },
   });
+  expect(
+    screen.getByRole('list', { name: 'Matching courses' }),
+  ).toHaveTextContent('12.5 h/week');
+  expect(document.body).not.toHaveTextContent('private');
+  fireEvent.change(screen.getByLabelText('Search courses'), {
+    target: { value: 'CS-7641' },
+  });
+  expect(
+    screen.getByRole('list', { name: 'Matching courses' }),
+  ).toHaveTextContent('Hours unknown');
+  const options = {
+    signal: expect.anything(),
+    credentials: 'omit',
+    redirect: 'error',
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+  };
   expect(global.fetch.mock.calls).toEqual([
-    [
-      `${base}tuition.json`,
-      {
-        signal: expect.anything(),
-        credentials: 'omit',
-        redirect: 'error',
-        cache: 'no-store',
-        referrerPolicy: 'no-referrer',
-      },
-    ],
+    [`${base}tuition.json`, options],
+    [`${base}course-stats.json`, options],
   ]);
 });
 
