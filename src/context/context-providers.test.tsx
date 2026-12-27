@@ -32,8 +32,8 @@ jest.mock('@/utils/notifications', () => ({
 }));
 
 jest.mock('@/lib/supabase/client', () => ({
-  getClient: (...args: unknown[]) => getClient(...args),
-  hasSupabaseBrowserConfig: (...args: unknown[]) => hasSupabaseBrowserConfig(...args),
+  getClient: () => getClient(),
+  hasSupabaseBrowserConfig: () => hasSupabaseBrowserConfig(),
 }));
 
 jest.mock('react', () => {
