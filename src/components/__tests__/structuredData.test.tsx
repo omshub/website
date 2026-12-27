@@ -3,6 +3,8 @@
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Course } from '@/lib/types';
+import { readCourseData } from '@/lib/courseDataSource';
+import { getCoursesDataStatic } from '@/lib/staticData';
 import {
   BreadcrumbSchema,
   CourseSchema,
@@ -10,9 +12,12 @@ import {
   WebsiteSchema,
 } from '@/components/StructuredData';
 
+jest.mock('@/lib/courseDataSource', () => ({ readCourseData: jest.fn() }));
+
 function readSchemas(element: ReactElement) {
   const html = renderToStaticMarkup(element);
-  return [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(
+  return Array.from(
+    html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g),
     (match) => JSON.parse(match[1]),
   );
 }
@@ -87,11 +92,17 @@ describe('structured data', () => {
     expect(schema.sameAs).toBeUndefined();
   });
 
-  it('escapes script-breaking data in all JSON-LD output', () => {
+  it('escapes script-breaking data in all JSON-LD output', async () => {
     const hostile = '</script><script>alert("x")</script>';
+    jest.mocked(readCourseData).mockResolvedValueOnce({
+      status: 200,
+      data: { [course.courseId]: { ...course, name: hostile, aliases: [hostile] } },
+      ttl: 3600,
+    });
+    const catalog = await getCoursesDataStatic();
     const [courseSchema] = readSchemas(
       <CourseSchema
-        course={{ ...course, name: hostile, aliases: [hostile] }}
+        course={{ ...course, ...catalog[course.courseId] }}
         reviews={[
           {
             reviewId: 'r1',

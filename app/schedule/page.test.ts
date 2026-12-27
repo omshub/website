@@ -3,6 +3,7 @@
 import SchedulePage from './page';
 import ScheduleContent from './_components/ScheduleContent';
 import { getInitialScheduleData } from './_lib/serverSchedule';
+import { getCoursesDataStatic } from '@/lib/staticData';
 
 jest.mock('./_components/ScheduleContent', () => ({
   __esModule: true,
@@ -16,7 +17,7 @@ jest.mock('./_lib/serverSchedule', () => ({
 describe('schedule page server data', () => {
   const originalFetch = global.fetch;
   let fetchMock: jest.Mock;
-  const initialData = {
+  const fixture = {
     catalog: {
       'CS-6200': {
         courseId: 'CS-6200',
@@ -31,7 +32,7 @@ describe('schedule page server data', () => {
     },
     calendar: null,
     publishedTerms: {
-      schemaVersion: 1,
+      schemaVersion: 1 as const,
       terms: [
         {
           term: '202702',
@@ -75,6 +76,9 @@ describe('schedule page server data', () => {
         avgOverall: 4.5,
       },
     };
+    fetchMock.mockResolvedValueOnce(Response.json(fixture.catalog));
+    const initialData = { ...fixture, catalog: await getCoursesDataStatic() };
+    fetchMock.mockClear();
     fetchMock.mockResolvedValueOnce(Response.json(courseStats));
     jest.mocked(getInitialScheduleData).mockResolvedValueOnce(initialData);
 

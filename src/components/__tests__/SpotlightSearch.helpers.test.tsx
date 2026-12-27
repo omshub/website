@@ -20,7 +20,7 @@ import {
   formatSpotlightRating,
   mapInitialCourses,
 } from '@/components/SpotlightSearch';
-import { resetCourseDataForTests } from '@/lib/courseData';
+import { getCourseCatalog, resetCourseDataForTests } from '@/lib/courseData';
 
 const courses = [
   {
@@ -81,10 +81,16 @@ describe('SpotlightSearch helpers', () => {
   });
 
   it('maps initial and fetched courses into simple course rows', async () => {
-    expect(mapInitialCourses({ 'CS-1': { courseId: 'CS-1', name: 'One' } as any })).toEqual([
-      expect.objectContaining({ courseId: 'CS-1', aliases: [] }),
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ 'CS-6200': { courseId: 'CS-6200', name: 'Operating Systems' } }),
+    });
+    expect(mapInitialCourses(await getCourseCatalog())).toEqual([
+      expect.objectContaining({ courseId: 'CS-6200', aliases: [] }),
     ]);
     expect(mapInitialCourses()).toEqual([]);
+    resetCourseDataForTests();
+    fetchMock.mockClear();
 
     await expect(fetchSimpleCourses()).resolves.toEqual([
       expect.objectContaining({ courseId: 'CS-6200', name: 'Operating Systems', avgWorkload: 11.8 }),

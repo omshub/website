@@ -114,7 +114,7 @@ it.each(['selected', 'hover', 'focus'] as const)(
     const title = await screen.findByText('Deep Learning');
     const action = title.closest('button')!;
     const courseId = screen.getByText('CS-7643 (DL)');
-    const badges = [...action.querySelectorAll('.mantine-Badge-root')];
+    const badges = Array.from(action.querySelectorAll('.mantine-Badge-root'));
     expect(badges).toHaveLength(4);
     action.removeAttribute('data-selected');
     input.focus();
