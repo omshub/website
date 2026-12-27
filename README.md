@@ -34,7 +34,13 @@ A website for Online Master's of Science (OMS) course reviews at Georgia Tech.
 - **Styling**: Mantine CSS-in-JS + CSS Variables
 - **Deployment**: Vercel
 
+See the [service architecture](ARCHITECTURE.md) for how the site reads courses
+and reviews and where to request access.
+
 ## Development
+
+Start with the [contributor guide](CONTRIBUTING.md) for a first check without
+credentials, a database, or a running server.
 
 ### Run the site locally
 
@@ -42,19 +48,27 @@ Use Node.js 24 (`.nvmrc`) and pnpm 10.28.0 (`packageManager` in `package.json`).
 With nvm and the Corepack bundled with Node.js 24, run `nvm install` and `corepack enable pnpm`
 from the repository root.
 
-Copy `example.env` to `.env.local` if you don't already have one. Set `NEXT_PUBLIC_SUPABASE_URL`
-and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for a **nonproduction** project. Leave analytics
-and site verification unset. Never put private keys in `NEXT_PUBLIC_` variables.
+For synthetic courses, reviews, and email sign-in, follow the
+[local Supabase guide](local/README.md). This host-only setup needs Docker
+and the Supabase CLI. Use a checkout without environment files.
+
+For the standard app without a local database, run:
 
 ```bash
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open `http://localhost:3000`. Reuse the installation until dependencies change.
-For a browser smoke check, open `/privacy` and confirm the Privacy Policy heading appears.
-No browser runner, container, production build, or Storybook installation is required.
-For source-only reviews, skip installation entirely (`--setup skip` in Orca).
+Open `http://localhost:3000/privacy` and look for the Privacy Policy heading.
+Both app modes use [Google Fonts](app/fonts.ts) at compile time. The standard
+app also reads public course data over the network. For reviews and sign-in,
+copy `example.env` to `.env.local` if you don't already have one.
+Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for
+a **nonproduction** project, then restart `pnpm dev`. Leave analytics and site
+verification unset. Never put private keys in `NEXT_PUBLIC_` variables.
+
+Reuse the installation until dependencies change. For source-only reviews, skip
+installation entirely.
 
 ### Optional tools
 

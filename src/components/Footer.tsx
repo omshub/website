@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import SiteLink from './SiteLink';
 import {
   Container,
   Group,
@@ -25,6 +25,8 @@ import {
 } from '@tabler/icons-react';
 import { SOCIAL_LINKS } from '@/lib/socialLinks';
 import { GT_COLORS } from '@/lib/theme';
+import { studentResourceLinks, useStudentResourcePage } from './studentResourceLinks';
+import tools from './StudentTools.module.css';
 
 interface NavLink {
   label: string;
@@ -37,7 +39,7 @@ interface NavSection {
   links: NavLink[];
 }
 
-const navLinks: NavSection[] = [
+const localSections: NavSection[] = [
   {
     title: 'Courses',
     links: [
@@ -49,10 +51,15 @@ const navLinks: NavSection[] = [
   {
     title: 'Resources',
     links: [
+      ...studentResourceLinks,
       { label: 'About OMSHub', href: '/about' },
       { label: 'Privacy Policy', href: '/privacy' },
     ],
   },
+];
+
+const navLinks: NavSection[] = [
+  ...localSections,
   {
     title: 'Community',
     links: [
@@ -73,6 +80,7 @@ const socialLinks = [
 ];
 
 export default function Footer() {
+  const localOnly = useStudentResourcePage();
   const currentYear = new Date().getFullYear();
 
   return (
@@ -83,24 +91,28 @@ export default function Footer() {
         borderTop: `4px solid ${GT_COLORS.techGold}`,
       }}
     >
-      <Container size="xl" py="xl">
+      <Container size="xl" className={localOnly ? tools.frame : undefined} py="xl">
         {/* Main Footer Content */}
         <SimpleGrid
-          cols={{ base: 1, sm: 2, md: 4 }}
+          cols={{ base: 1, sm: 2, md: localOnly ? 3 : 4 }}
           spacing="xl"
           mb="xl"
         >
           {/* Brand Section */}
           <Stack gap="md">
             <Group gap="xs">
-              <ThemeIcon
-                size={40}
-                radius="md"
-                variant="gradient"
-                gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
-              >
-                <IconBook size={22} color={GT_COLORS.navy} />
-              </ThemeIcon>
+              {localOnly ? (
+                <IconBook size={28} color="#d8b975" aria-hidden />
+              ) : (
+                <ThemeIcon
+                  size={40}
+                  radius="md"
+                  variant="gradient"
+                  gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
+                >
+                  <IconBook size={22} color={GT_COLORS.navy} />
+                </ThemeIcon>
+              )}
               <Text size="xl" fw={700} c="white">
                 <Text component="span" style={{ color: GT_COLORS.techGold }} inherit>OMS</Text>Hub
               </Text>
@@ -109,7 +121,7 @@ export default function Footer() {
               Community-driven course reviews for Georgia Tech's Online Master's programs. Helping students make informed decisions since 2022.
             </Text>
             {/* Social Icons */}
-            <Group gap="xs" mt="xs">
+            {!localOnly && <Group gap="xs" mt="xs">
               {socialLinks.map((social) => (
                 <ActionIcon
                   key={social.label}
@@ -134,13 +146,13 @@ export default function Footer() {
                   <social.icon size={20} stroke={1.5} />
                 </ActionIcon>
               ))}
-            </Group>
+            </Group>}
           </Stack>
 
           {/* Navigation Sections */}
-          {navLinks.map((section) => (
+          {(localOnly ? localSections : navLinks).map((section) => (
             <Stack key={section.title} gap="xs">
-              <Text fw={600} c="white" size="sm" tt="uppercase" style={{ letterSpacing: 0.5 }}>
+              <Text fw={600} c="white" size="sm">
                 {section.title}
               </Text>
               {section.links.map((link) =>
@@ -168,15 +180,14 @@ export default function Footer() {
                 ) : (
                   <Anchor
                     key={link.label}
-                    component={Link}
+                    component={SiteLink}
                     href={link.href}
-                    prefetch={false}
                     size="sm"
                     c="white"
                     style={{
                       color: 'rgba(255,255,255,0.8)',
                       transition: 'color 0.2s',
-                      minHeight: 24,
+                      minHeight: localOnly ? 44 : 24,
                       padding: '4px 0',
                     }}
                   >

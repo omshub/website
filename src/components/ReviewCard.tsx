@@ -32,6 +32,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import dynamic from 'next/dynamic';
 import HighlightedText from '@/components/HighlightedText';
+import classes from './ReviewCard.module.css';
 
 const ReviewForm = dynamic(() => import('@/components/ReviewForm'), {
   ssr: false,
@@ -163,7 +164,7 @@ const ReviewCard = ({
   const user = authContext?.user;
   const createdDate = new Date(created);
   const timestamp = `${createdDate.getUTCMonth() + 1}/${createdDate.getUTCDate()}/${createdDate.getUTCFullYear()}`;
-  const clipboardRef = useRef<HTMLDivElement>(null);
+  const clipboardRef = useRef<HTMLElement>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isFirefox, setIsFirefox] = useState<boolean>(false);
   const [deleteModalOpened, { open: openDeleteModal, close: closeDeleteModal }] = useDisclosure(false);
@@ -223,12 +224,18 @@ const ReviewCard = ({
   const semesterLabel = `${mapSemesterIdToName[semesterId]?.toUpperCase() || semesterId.toUpperCase()} ${year}`;
 
   return (
-    <div ref={clipboardRef} data-review-card>
+    <article
+      ref={clipboardRef}
+      data-review-card
+      aria-label={`${courseId}, ${semesterLabel} review posted ${timestamp}`}
+    >
       <Paper p="lg" radius="lg" withBorder>
         <Stack gap="md">
-          {/* Header: Semester + Badges + Date + Actions */}
-          <Group justify="space-between" align="center" wrap="nowrap">
+          <Group className={classes.heading} justify="space-between" gap="xs">
             <Group gap="xs" wrap="wrap">
+              <Text component="span" size="sm" fw={700}>
+                {courseId}
+              </Text>
               <Badge
                 variant="filled"
                 size="md"
@@ -299,7 +306,7 @@ const ReviewCard = ({
           {/* Course Name */}
           {courseName && (
             <Text fw={600} size="md">
-              {courseId}: {courseName}
+              {courseName}
             </Text>
           )}
 
@@ -368,15 +375,7 @@ const ReviewCard = ({
           )}
 
           {/* Review Body */}
-          <Box className="review-body">
-            <style>{`
-              .review-body a { color: #0550ae; text-decoration: underline; }
-              .review-body a:visited { color: #5e3894; }
-              .review-body a:hover { color: #0969da; }
-              [data-mantine-color-scheme="dark"] .review-body a { color: #58a6ff; }
-              [data-mantine-color-scheme="dark"] .review-body a:visited { color: #a371f7; }
-              [data-mantine-color-scheme="dark"] .review-body a:hover { color: #79c0ff; }
-            `}</style>
+          <Box className={classes.body}>
             <Markdown
               remarkPlugins={[[remarkGfm, { singleTilde: false }]]}
               rehypePlugins={[rehypeRaw]}
@@ -433,7 +432,7 @@ const ReviewCard = ({
           />
         )}
       </Modal>
-    </div>
+    </article>
   );
 };
 

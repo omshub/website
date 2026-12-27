@@ -1,19 +1,24 @@
 import { Metadata } from 'next';
-import LazyScheduleContent from './_components/LazyScheduleContent';
-
+import ScheduleContent from './_components/ScheduleContent';
+import { getInitialScheduleData } from './_lib/serverSchedule';
+import { buildPageMetadata } from '@/lib/siteMetadata';
 import { getCourseStats } from '@/lib/staticData';
 
-export const metadata: Metadata = {
-  title: 'Course Schedule - OMSHub',
-  description: 'View Georgia Tech OMS course schedule and enrollment data by semester',
-  alternates: {
-    canonical: 'https://www.omshub.org/schedule',
-  },
-};
+export const metadata: Metadata = buildPageMetadata({
+  title: 'Course Schedule',
+  description:
+    'Compare Georgia Tech OMS course sections by semester, including CRNs, seats, waitlists, difficulty, and weekly workload from student reviews.',
+  path: '/schedule',
+});
 
 export default async function SchedulePage() {
-  if (process.env.browserCourseData === 'true') return <LazyScheduleContent />;
-  const courseStats = await getCourseStats();
+  if (process.env.browserCourseData === 'true') return <ScheduleContent />;
+  const [courseStats, initialData] = await Promise.all([
+    getCourseStats(),
+    getInitialScheduleData().catch(() => undefined),
+  ]);
 
-  return <LazyScheduleContent courseStats={courseStats} />;
+  return (
+    <ScheduleContent courseStats={courseStats} initialData={initialData} />
+  );
 }

@@ -1,0 +1,99 @@
+{
+  "static/courses.json": {
+    "CS-6200": {
+      "courseId": "CS-6200",
+      "name": "Graduate Introduction to Operating Systems",
+      "departmentId": "CS",
+      "courseNumber": "6200",
+      "aliases": ["GIOS"],
+      "url": null,
+      "isFoundational": true,
+      "isDeprecated": false
+    },
+    "CS-6210": {
+      "courseId": "CS-6210",
+      "name": "Advanced Operating Systems",
+      "departmentId": "CS",
+      "courseNumber": "6210",
+      "aliases": ["AOS"],
+      "url": null,
+      "isFoundational": true,
+      "isDeprecated": false
+    },
+    "CS-6250": {
+      "courseId": "CS-6250",
+      "name": "Computer Networks",
+      "departmentId": "CS",
+      "courseNumber": "6250",
+      "aliases": ["CN"],
+      "url": null,
+      "isFoundational": true,
+      "isDeprecated": false
+    }
+  },
+  "static/course-stats.json": {
+    "CS-6200": {
+      "courseId": "CS-6200",
+      "numReviews": 21,
+      "avgDifficulty": 4,
+      "avgOverall": 4,
+      "avgWorkload": 14,
+      "avgStaffSupport": null
+    },
+    "CS-6210": {
+      "courseId": "CS-6210",
+      "numReviews": 3,
+      "avgDifficulty": 4,
+      "avgOverall": 3,
+      "avgWorkload": 18,
+      "avgStaffSupport": null
+    }
+  },
+  "static/programs.json": {
+    "cs": { "programId": "cs", "name": "Computer Science" }
+  },
+  "static/specializations.json": {
+    "cs:cs": {
+      "specializationId": "cs:cs",
+      "name": "Computing Systems",
+      "programId": "cs",
+      "coreCourses": [
+        { "name": "Systems", "pickCount": 1, "courseIds": ["CS-6210"] }
+      ],
+      "electiveCourseIds": ["CS-6200", "CS-6250"]
+    }
+  },
+  "static/registration-windows.json": { "schemaVersion": 1, "terms": [] },
+  "data/published-terms.json": {
+    "schemaVersion": 1,
+    "terms": [
+      {
+        "term": "202508",
+        "termName": "Fall 2025",
+        "lastUpdated": "2025-08-15T12:00:00.000Z"
+      }
+    ]
+  },
+  "data/202508.json": {
+    "term": "202508",
+    "termName": "Fall 2025",
+    "lastUpdated": "2025-08-15T12:00:00.000Z",
+    "courses": {
+      "CS-6200": {
+        "courseId": "CS-6200",
+        "name": "Graduate Introduction to Operating Systems",
+        "sections": [
+          {
+            "crn": "12345",
+            "sectionNumber": "O01",
+            "instructor": null,
+            "enrolled": 30,
+            "capacity": 32,
+            "seatsAvailable": 2,
+            "waitCount": 0
+          }
+        ]
+      }
+    }
+  }
+}

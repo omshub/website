@@ -3,7 +3,7 @@
 import BrowserCourseData, { loadCourses } from './BrowserCourseData';
 import { getCourseTableRows, getHeroStats } from './courseTableRows';
 import HeroSection from './HeroSection';
-import LazyCoursesTable from './LazyCoursesTable';
+import CoursesTable from './CoursesTable';
 
 export default function BrowserCourseList({ home = false }: { home?: boolean }) {
   return (
@@ -13,7 +13,7 @@ export default function BrowserCourseList({ home = false }: { home?: boolean }) 
         return (
           <>
             {home && <HeroSection stats={getHeroStats(rows)} />}
-            <LazyCoursesTable rows={rows} />
+            <CoursesTable rows={rows} />
           </>
         );
       }}
