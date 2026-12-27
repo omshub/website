@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:local": "node scripts/local-supabase.js dev",
+    "db:start": "node scripts/local-supabase.js",
     "dev:debug": "cross-env NODE_OPTIONS=--inspect next dev",
     "build": "next build",
     "check:ci": "pnpm test:ci --runInBand && pnpm lint && pnpm build",
