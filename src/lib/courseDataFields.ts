@@ -60,7 +60,13 @@ function courseLink(value: unknown) {
   return link;
 }
 
-export function catalog(value: unknown) {
+export const courseCatalog = {
+  path: 'static/courses.json',
+  project: catalog,
+  ttl: 3600,
+} as const;
+
+function catalog(value: unknown) {
   return keyed(value, courseId, 'courseId', (course) => {
     check(
       typeof course.isFoundational === 'boolean' &&
@@ -88,6 +94,19 @@ export function stats(value: unknown) {
     avgWorkload: average(course.avgWorkload),
     avgStaffSupport: average(course.avgStaffSupport),
   }));
+}
+
+export function globalStats(value: unknown) {
+  const stats = row(value);
+  const weeks = row(stats.semesterWeeks);
+  return {
+    hoursSuffered: numeric(stats.hoursSuffered),
+    semesterWeeks: {
+      spring: numeric(weeks.spring),
+      fall: numeric(weeks.fall),
+      summer: numeric(weeks.summer),
+    },
+  };
 }
 
 export function programs(value: unknown) {

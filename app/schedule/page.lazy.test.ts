@@ -1,3 +1,5 @@
+/** @jest-environment node */
+
 import SchedulePage from './page';
 import LazyScheduleContent from './_components/LazyScheduleContent';
 
@@ -9,46 +11,47 @@ jest.mock('./_components/LazyScheduleContent', () => ({
 describe('schedule page stats enrichment', () => {
   const originalFetch = global.fetch;
   let fetchMock: jest.Mock;
-  let consoleWarnSpy: jest.SpyInstance;
 
   beforeEach(() => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      VERCEL_ENV: 'preview',
+    });
     fetchMock = jest.fn();
     global.fetch = fetchMock as unknown as typeof fetch;
-    consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
     jest.mocked(LazyScheduleContent).mockClear();
   });
 
   afterEach(() => {
     global.fetch = originalFetch;
-    consoleWarnSpy.mockRestore();
+    jest.restoreAllMocks();
   });
 
   it('passes the stats fetch to the lazy schedule without a second metadata read', async () => {
     const courseStats = {
       'CS-6200': {
+        courseId: 'CS-6200',
+        avgStaffSupport: null,
         numReviews: 2,
         avgDifficulty: 4,
         avgWorkload: 12,
         avgOverall: 4.5,
       },
     };
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      json: async () => courseStats,
-    });
+    fetchMock.mockResolvedValueOnce(Response.json(courseStats));
 
     const page = await SchedulePage();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://raw.githubusercontent.com/omshub/data/main/static/course-stats.json',
-      { cache: 'no-store' },
+    expect(fetchMock.mock.calls[0][0].pathname).toBe(
+      '/api/course-data/static/course-stats.json',
     );
     expect(page.type).toBe(LazyScheduleContent);
     expect(page.props).toEqual({ courseStats });
   });
 
   it('keeps the schedule mounted with empty stats when the stats request fails', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000);
     fetchMock.mockRejectedValueOnce(new Error('offline'));
 
     const page = await SchedulePage();

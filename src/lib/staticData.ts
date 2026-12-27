@@ -1,35 +1,23 @@
-import type { TPayloadCoursesDataStatic, TPayloadCoursesDataDynamic } from '@/lib/types';
+import 'server-only';
+import type {
+  TPayloadCoursesDataStatic,
+  TPayloadCoursesDataDynamic,
+} from '@/lib/types';
+import { readCourseData } from './courseDataSource';
+import { readCourseFile } from './courseDataFile';
+import { globalStats } from './courseDataFields';
 
-const DATA_REPO_BASE =
-  'https://raw.githubusercontent.com/omshub/data/main/static';
-
-async function fetchStaticData<T>(filename: string): Promise<T> {
-  const url = `${DATA_REPO_BASE}/${filename}`;
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) {
-    throw new Error(`Failed to fetch ${filename}: ${res.status}`);
-  }
-  return res.json();
-}
-
-/**
- * Fetch static course data (names, aliases, etc.) from data repo
- */
 export async function getCoursesDataStatic(): Promise<TPayloadCoursesDataStatic> {
-  return fetchStaticData<TPayloadCoursesDataStatic>('courses.json');
+  const result = await readCourseData('static/courses.json');
+  if (result.status !== 200) throw new Error('Course catalog unavailable');
+  return result.data as TPayloadCoursesDataStatic;
 }
 
-/**
- * Fetch dynamic course stats (avgWorkload, avgDifficulty, etc.) from data repo
- */
 export async function getCourseStats(): Promise<TPayloadCoursesDataDynamic> {
-  try {
-    return await fetchStaticData<TPayloadCoursesDataDynamic>('course-stats.json');
-  } catch (error) {
-    // Return empty object if stats file doesn't exist yet
-    console.warn('Could not fetch course stats:', error);
-    return {} as TPayloadCoursesDataDynamic;
-  }
+  const result = await readCourseData('static/course-stats.json');
+  return (
+    result.status === 200 ? result.data : {}
+  ) as TPayloadCoursesDataDynamic;
 }
 
 export interface GlobalStats {
@@ -41,14 +29,12 @@ export interface GlobalStats {
   };
 }
 
-/**
- * Fetch global stats (hoursSuffered, semester weeks) from data repo
- */
 export async function getGlobalStats(): Promise<GlobalStats | null> {
-  try {
-    return await fetchStaticData<GlobalStats>('global-stats.json');
-  } catch (error) {
-    console.warn('Could not fetch global stats:', error);
-    return null;
-  }
+  if (process.env.VERCEL_ENV !== 'production') return null;
+  const result = await readCourseFile({
+    path: 'static/global-stats.json',
+    project: globalStats,
+    ttl: 300,
+  }).catch(() => null);
+  return result?.status === 200 ? (result.data as GlobalStats) : null;
 }
