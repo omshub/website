@@ -1,15 +1,15 @@
 type Row = Record<string, unknown>;
 
-function check(condition: unknown): asserts condition {
+export function check(condition: unknown): asserts condition {
   if (!condition) throw new Error('Invalid course data');
 }
 
-function row(value: unknown): Row {
+export function row(value: unknown): Row {
   check(value && typeof value === 'object' && !Array.isArray(value));
   return value as Row;
 }
 
-function text(value: unknown) {
+export function text(value: unknown) {
   check(typeof value === 'string');
   return value;
 }

@@ -14,6 +14,7 @@ import {
   specializations,
   stats,
 } from './courseDataFields';
+import { studentGuidesFile, tuitionFile } from './studentResourceFields';
 
 import {
   type CourseFile,
@@ -40,6 +41,8 @@ const files: CourseFile[] = [
     ttl: 60,
   },
   courseCatalog,
+  studentGuidesFile,
+  tuitionFile,
   { path: 'static/course-stats.json', project: stats, ttl: 300 },
   {
     path: 'static/registration-windows.json',
