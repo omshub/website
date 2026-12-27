@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, expect, it } from '@jest/globals';
 import fs from 'node:fs';
+import postcss from 'postcss';
 import { screen, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { loadStudentGuides } from '@/lib/studentResources';
@@ -48,6 +49,20 @@ const guides = [
 async function open(params = {}) {
   const page = await DocumentsPage({ searchParams: Promise.resolve(params) });
   document.body.innerHTML = renderToStaticMarkup(page);
+}
+
+// JSDOM does not evaluate viewport or print media queries.
+function applyStyles(media) {
+  const css = postcss.parse(
+    fs.readFileSync('app/documents/documents.module.css', 'utf8'),
+  );
+  css.walkAtRules('media', (rule) => {
+    if (rule.params === media) rule.replaceWith(...rule.nodes);
+    else rule.remove();
+  });
+  const sheet = document.createElement('style');
+  sheet.textContent = css.toString();
+  document.body.append(sheet);
 }
 
 beforeEach(() => {
@@ -101,7 +116,8 @@ it('includes every guide in plain server HTML with keyboard-reachable index and 
     expect(index).toHaveFocus();
   }
   expect(screen.getByText(/OMSCS, OMSA · Spring 2028/)).toBeVisible();
-  expect(screen.getByText('Notes · OMSCyber')).toBeVisible();
+  expect(screen.getByText('OMSCyber')).toBeVisible();
+  expect(within(index).getByRole('heading', { name: 'Notes' })).toBeVisible();
   expect(screen.getByText('November 30, 2027')).toBeVisible();
   expect(screen.getByRole('link', { name: 'Degree planner' })).toHaveAttribute(
     'href',
@@ -133,6 +149,7 @@ it.each([
   ['', 'Compare options'],
   ['#guide-index', 'Create an index'],
   ['#section-1-index', 'Create an index'],
+  ['#chapters-index', 'Create an index'],
   ['#missing', 'Compare options'],
   ['#documents-index', 'Compare options'],
 ])(
@@ -140,12 +157,7 @@ it.each([
   async (hash, title) => {
     window.history.replaceState(null, '', `/documents${hash}`);
     await open();
-    const sheet = document.createElement('style');
-    sheet.textContent = fs.readFileSync(
-      'app/documents/documents.module.css',
-      'utf8',
-    );
-    document.body.append(sheet);
+    applyStyles();
     const article = screen.getByRole('article');
     expect(article).toHaveAccessibleName(title);
     expect(article).toBeVisible();
@@ -162,6 +174,96 @@ it.each([
     }
   },
 );
+
+it.each([
+  ['', {}, ['Compare options', 'Create an index']],
+  ['#guide-index', {}, ['Create an index']],
+  ['#section-1-index', {}, ['Create an index']],
+  ['', { topic: 'Planning' }, ['Compare options']],
+])(
+  'prints only the selected guide or the filtered collection at %s %j',
+  async (hash, params, titles) => {
+    window.history.replaceState(null, '', `/documents${hash}`);
+    await open(params);
+    applyStyles('print');
+    expect(
+      screen
+        .getAllByRole('article')
+        .map(
+          (article) =>
+            within(article).getByRole('heading', { level: 2 }).textContent,
+        ),
+    ).toEqual(titles);
+    expect(
+      screen.getAllByRole('complementary', { name: 'Sources' }),
+    ).toHaveLength(titles.length);
+    expect(screen.queryByRole('search')).toBeNull();
+    expect(screen.queryByRole('navigation')).toBeNull();
+  },
+);
+
+it.each([
+  ['', {}, false],
+  ['#documents-index', {}, true],
+  ['#guide-index', {}, false],
+  ['', { q: 'no match' }, true],
+])(
+  'keeps mobile search available at %s %j without displacing the article',
+  async (hash, params, expanded) => {
+    window.history.replaceState(null, '', `/documents${hash}`);
+    await open(params);
+    applyStyles('(max-width: 52em)');
+    if (expanded) {
+      expect(screen.getByRole('searchbox')).toBeVisible();
+    } else {
+      expect(screen.queryByRole('searchbox')).toBeNull();
+      expect(
+        screen.getByRole('link', { name: 'Browse 2 guides' }),
+      ).toBeVisible();
+      expect(screen.getByRole('article')).toBeVisible();
+    }
+  },
+);
+
+it('keeps the browse controls keyboard reachable and links each chapter list to its own guide', async () => {
+  await open();
+  const browse = screen.getByRole('link', { name: 'Browse 2 guides' });
+  browse.focus();
+  expect(browse).toHaveFocus();
+  expect(document.querySelector(browse.hash)).toBe(
+    screen.getByRole('navigation', { name: 'Guide index' }),
+  );
+  for (const article of screen.getAllByRole('article')) {
+    const chapterLink = within(article).getByRole('link', {
+      name: 'In this guide',
+    });
+    const nav = within(article).getByRole('navigation', {
+      name: 'In this guide',
+    });
+    expect(document.querySelector(chapterLink.hash)).toBe(nav);
+    nav.focus();
+    expect(nav).toHaveFocus();
+    expect(
+      within(article).getByRole('complementary', { name: 'Sources' }),
+    ).toBeVisible();
+  }
+  for (const svg of document.querySelectorAll('svg'))
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+});
+
+it('keeps the query in the search box, out of metadata and cross-tool links', async () => {
+  const q = 'shortlist';
+  await open({ q, topic: 'Planning' });
+  expect(screen.getByRole('searchbox')).toHaveValue(q);
+  expect(JSON.stringify(metadata)).not.toContain(q);
+  expect(metadata.openGraph.url).toBe('https://www.omshub.org/documents');
+  for (const link of screen.getAllByRole('link')) {
+    const href = link.getAttribute('href');
+    expect(href).not.toContain('?');
+    if (href.startsWith('/') && href !== '/documents')
+      expect(link.rel).toContain('noreferrer');
+  }
+});
 
 it.each([6, 9])(
   'indexes %i guides without truncating the list or losing deep links',
