@@ -44,12 +44,14 @@ export default async function CostsPage({
     requested ?? (schedule && defaultTerm(schedule.terms, new Date()));
 
   return (
-    <Container size='md' py='xl' className={styles.page}>
-      <Title order={1}>Tuition and fees</Title>
+    <Container size={1120} py='sm' className={styles.page}>
+      <Title order={1} size='1.75rem' fw={600}>
+        Tuition and fees
+      </Title>
       {schedule ? (
-        <p>
-          Estimate one term in US dollars. This is not your account balance or
-          an official policy statement.
+        <p className={styles.intro}>
+          Estimates are in US dollars, not your account balance or official
+          policy.
         </p>
       ) : (
         <>
@@ -68,6 +70,7 @@ export default async function CostsPage({
         <CostEstimator
           key={initialTerm}
           terms={schedule?.terms ?? []}
+          scheduleAsOf={schedule?.asOf}
           history={history}
           initialTerm={initialTerm}
           lang={lang}
@@ -75,10 +78,10 @@ export default async function CostsPage({
       )}
       {schedule && (
         <>
-          <Title order={2} mt='xl'>
+          <Title order={2} size='1.35rem' fw={600} mt='xl' id='rates'>
             Rates and final payment deadlines
           </Title>
-          <p>
+          <p className={styles.intro}>
             Georgia Tech Bursar’s Office and Registrar’s Academic Calendar.
             Snapshot as of{' '}
             <time dateTime={schedule.asOf}>{calendarDate(schedule.asOf)}</time>.

@@ -40,6 +40,7 @@ const props = {
   residency: 'inState',
   credits: 3,
   selected: '202702',
+  scheduleAsOf: '2026-12-26',
 };
 
 function openTable() {
@@ -49,26 +50,46 @@ function openTable() {
 
 test('compares like seasons by default and lets students compare a different term and metric', () => {
   render(<CostHistory {...props} />);
-  expect(
-    screen.getByText('Spring 2027 costs $42.00 more than Spring 2026.'),
-  ).toBeVisible();
-  expect(
-    screen.getByText('Spring 2026: $675.00 tuition + $176.00 fees = $851.00'),
-  ).toBeVisible();
-  fireEvent.click(screen.getByRole('radio', { name: 'Summer 2026 $821.00' }));
-  expect(
-    screen.getByText('Spring 2027 costs $72.00 more than Summer 2026.'),
-  ).toBeVisible();
+  const period = screen.getByRole('combobox', { name: 'Compare with' });
+  expect(period).toHaveValue('202602');
+  expect(screen.getByText('+$42.00 (+4.9%)')).toBeVisible();
+  const chart = within(screen.getByRole('group', { name: 'Term comparison' }));
+  const terms = chart.getAllByRole('button');
+  expect(terms[0]).toHaveAccessibleName(/^Fall 2025:/);
+  expect(terms.at(-1)).toHaveAccessibleName(/^Summer 2027:/);
+  const summer = chart.getByRole('button', {
+    name: 'Summer 2026: $675.00 tuition + $146.00 fee = $821.00',
+  });
+  fireEvent.mouseEnter(summer);
+  expect(screen.getByText('Summer 2026:').parentElement).toHaveTextContent(
+    '$675.00 tuition + $146.00 fee = $821.00',
+  );
+  expect(period).toHaveValue('202602');
+  fireEvent.click(summer);
+  expect(summer).toHaveFocus();
+  expect(summer).toHaveAttribute('aria-pressed', 'true');
+  expect(period).toHaveValue('202605');
+  expect(screen.getByText('+$72.00 (+8.8%)')).toBeVisible();
+  fireEvent.keyDown(summer, { key: 'ArrowLeft' });
+  const spring = chart.getByRole('button', { name: /Spring 2026:/ });
+  expect(spring).toHaveFocus();
+  expect(screen.getByText('Spring 2026:').parentElement).toHaveTextContent(
+    '$675.00 tuition + $176.00 fee = $851.00',
+  );
+  fireEvent.keyDown(spring, { key: 'Home' });
+  expect(terms[0]).toHaveFocus();
+  fireEvent.keyDown(terms[0], { key: 'End' });
+  expect(terms.at(-1)).toHaveFocus();
   fireEvent.click(screen.getByRole('button', { name: 'Tuition per credit' }));
-  expect(
-    screen.getByText(
-      'Spring 2027 costs $2.00 more per credit than Summer 2026.',
-    ),
-  ).toBeVisible();
-  expect(
-    screen.getByRole('radio', { name: 'Summer 2026 $225.00' }),
-  ).toBeChecked();
+  expect(screen.getByText('+$2.00 (+0.9%) per credit')).toBeVisible();
+  expect(summer).toHaveAccessibleName(/[$]225.00 per credit/);
   const table = openTable();
+  expect(table.getByRole('row', { name: /Spring 2026/ })).toHaveTextContent(
+    'December 27, 2026',
+  );
+  expect(table.getByRole('row', { name: /Spring 2027/ })).toHaveTextContent(
+    'December 26, 2026',
+  );
   expect(table.getByRole('row', { name: /Summer 2027/ })).toHaveTextContent(
     '$227.00$681.00$183.00$864.00',
   );
@@ -91,15 +112,27 @@ test('preserves missing records, rates and fees without interpolating or borrowi
   };
   render(<CostHistory {...props} residency='outOfState' history={partial} />);
   const chart = within(screen.getByRole('group', { name: 'Term comparison' }));
-  expect(chart.getByText('$675.00 tuition, fee unknown')).toBeVisible();
-  expect(chart.getByText('Rate unknown')).toBeVisible();
+  fireEvent.click(
+    chart.getByRole('button', {
+      name: 'Summer 2025: $675.00 tuition, fee unknown',
+    }),
+  );
+  expect(screen.getByText('Summer 2025:').parentElement).toHaveTextContent(
+    '$675.00 tuition, fee unknown',
+  );
   expect(
-    chart.queryByRole('radio', { name: /Summer 2025/ }),
+    chart.getByRole('button', { name: 'Spring 2026: Rate unknown' }),
+  ).not.toHaveAttribute('aria-pressed');
+  expect(
+    chart.getByRole('button', { name: 'Fall 2025: No record' }),
+  ).not.toHaveAttribute('aria-pressed');
+  expect(
+    screen.queryByRole('option', { name: 'Summer 2025' }),
   ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Tuition per credit' }));
   expect(
-    chart.getByRole('radio', { name: 'Summer 2025 $225.00' }),
-  ).toBeVisible();
+    screen.getByRole('option', { name: 'Summer 2025' }),
+  ).toBeInTheDocument();
   const table = openTable();
   expect(table.getByRole('row', { name: /Summer 2025/ })).toHaveTextContent(
     '$225.00$675.00UnknownUnknownArchived tuition',
@@ -121,8 +154,14 @@ test('never replaces a current charge and keeps genuine zero-credit totals', () 
     '$227.00$681.00$212.00$893.00',
   );
   rerender(<CostHistory {...props} credits={0} />);
+  expect(screen.getByRole('combobox', { name: 'Compare with' })).toHaveValue(
+    '202602',
+  );
+  expect(screen.queryByText(/%|NaN|Infinity/)).not.toBeInTheDocument();
   expect(
-    screen.getByText('Spring 2027 costs the same as Spring 2026.'),
+    screen.getByRole('button', {
+      name: 'Spring 2026: $0.00 tuition + $0.00 fee = $0.00',
+    }),
   ).toBeVisible();
   expect(table.getByRole('row', { name: /Spring 2026/ })).toHaveTextContent(
     '$225.00$0.00$0.00$0.00',
