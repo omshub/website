@@ -15,23 +15,23 @@ in Postgres through the Supabase Data API.
 ```mermaid
 ---
 config:
+  layout: dagre
   flowchart:
+    diagramPadding: 54
+    minNodeWidth: 60
     nodeSpacing: 16
+    rankSpacing: 32
+    padding: 6
 ---
 flowchart TD
     accTitle: Where OMSHub keeps plans, course data and reviews
     accDescr: Plans stay in the browser. The browser uses Next.js for pages and Supabase Auth for sign-in. Next.js selects public fields from course and tuition files and uses the Supabase Data API for reviews in Postgres.
-    browser(Browser) --> plans[(Local plan<br/>storage)]
-    browser --> site(Next.js<br/>pages and API)
+    browser(Browser<br/>Plans stay here) --> site(Next.js<br/>pages and API)
+    browser --> auth(Supabase<br/>sign-in)
+    site --> api(Supabase<br/>Data API)
     site --> files(Course and<br/>tuition files)
-    site --> reviews[(Reviews)]
-    browser --> auth(Sign-in)
-    subgraph Supabase
-        auth
-        reviews
-    end
-    classDef default stroke:currentColor
-    style Supabase stroke:currentColor
+    api --> reviews[(Reviews<br/>in Postgres)]
+    classDef default stroke:#808080
 ```
 
 ### Module ownership
