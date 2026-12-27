@@ -277,6 +277,9 @@
 
 .jumps a::before,
 .chapter h3::before {
+  flex: none;
+  min-inline-size: 2ch;
+  white-space: nowrap;
   font-family: var(--st-serif);
   font-weight: normal;
   color: var(--st-muted);
