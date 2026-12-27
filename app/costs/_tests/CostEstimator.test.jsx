@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import CostEstimator from '../CostEstimator';
 import { estimateCost } from '../pricing';
 import { defaultTerm } from '../term';
-import { syntheticSchedule } from './syntheticSchedule';
+import { syntheticSchedule } from '../../../test/fixtures/syntheticSchedule';
 
 const { terms } = syntheticSchedule;
 

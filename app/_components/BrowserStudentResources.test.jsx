@@ -1,7 +1,7 @@
 import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import CostsPage from '../costs/page';
-import { syntheticSchedule } from '../costs/_tests/syntheticSchedule';
+import { syntheticSchedule } from '../../test/fixtures/syntheticSchedule';
 import DocumentsPage from '../documents/page';
 import PlannerPage from '../planner/page';
 
