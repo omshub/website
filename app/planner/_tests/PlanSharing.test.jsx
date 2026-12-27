@@ -1,0 +1,186 @@
+/** @jest-environment-options {"customExportConditions":["node","node-addons"]} */
+
+import { MantineProvider } from '@mantine/core';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { PlanLinkBoundary, SharePlan } from '../PlanSharing';
+
+const plan = {
+  program: 'cs',
+  track: 'ai',
+  items: [
+    { term: '202708', courseId: 'CS-7641', completed: true },
+    { term: '202702', courseId: 'CS-6515', completed: false },
+  ],
+  shortlist: ['CS-6200'],
+  target: 20,
+};
+const hash = '#plan=v1.cs.ai.2.202702~CS-6515.202708~CS-7641';
+const second = '#plan=v1.a.tools.1.202805~ISYE-6748';
+const writeText = jest.fn();
+const originalFetch = window.fetch;
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '/planner');
+  window.fetch = jest.fn();
+  writeText.mockReset().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  });
+});
+
+afterEach(() => {
+  window.fetch = originalFetch;
+  delete navigator.clipboard;
+  jest.restoreAllMocks();
+});
+
+function click(name) {
+  fireEvent.click(screen.getByRole('button', { name }));
+}
+
+async function preview() {
+  render(
+    <MantineProvider>
+      <SharePlan plan={plan} />
+    </MantineProvider>,
+  );
+  click('Share plan');
+  const dialog = await screen.findByRole('dialog', { name: 'Share plan' });
+  await waitFor(() => expect(dialog).toBeVisible());
+  return within(dialog);
+}
+
+test('shows the exact snapshot and disclosure before copying and never changes the author URL', async () => {
+  window.history.replaceState(null, '', '/planner?draft=private#semesters');
+  const dialog = await preview();
+  expect(dialog.getByText(/Anyone with the link/)).toHaveTextContent(
+    /can’t revoke it.*later edits won’t change it/,
+  );
+  expect(
+    dialog.getByText(/Specialization: Artificial Intelligence/),
+  ).toBeVisible();
+  expect(dialog.getByText('OMSCS')).toBeVisible();
+  expect(dialog.getAllByRole('term').map((dt) => dt.textContent)).toEqual([
+    'Spring 2027',
+    'Fall 2027',
+  ]);
+  expect(dialog.getByText('CS 6515')).toBeVisible();
+  expect(dialog.getByText('CS 7641')).toBeVisible();
+  expect(dialog.queryByText(/CS 6200/)).not.toBeInTheDocument();
+  expect(writeText).not.toHaveBeenCalled();
+  click('Copy link');
+  expect(await dialog.findByText('Link copied.')).toBeVisible();
+  expect(writeText).toHaveBeenCalledWith(`http://localhost/planner${hash}`);
+  expect(window.location.href).toBe(
+    'http://localhost/planner?draft=private#semesters',
+  );
+  expect(window.fetch).not.toHaveBeenCalled();
+});
+
+test('cancel closes the preview without making a copy', async () => {
+  await preview();
+  click('Cancel');
+  expect(screen.queryByText('CS 6515')).not.toBeInTheDocument();
+  expect(writeText).not.toHaveBeenCalled();
+});
+
+test.each(['denied', 'unavailable'])(
+  'clipboard %s leaves an accessible, selected link',
+  async (reason) => {
+    if (reason === 'denied') writeText.mockRejectedValue(new Error('Denied'));
+    else delete navigator.clipboard;
+    const dialog = await preview();
+    click('Copy link');
+    const field = await dialog.findByRole('textbox', { name: 'Share link' });
+    expect(dialog.getByRole('status')).toHaveTextContent(
+      'Copy the selected text',
+    );
+    expect(field).toHaveFocus();
+    expect(field).toHaveAttribute('readonly');
+    expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(
+      `http://localhost/planner${hash}`,
+    );
+  },
+);
+
+test('server output, initial open and reload never enter private state or save the snapshot', () => {
+  const Editor = jest.fn(() => <p>Private draft</p>);
+  const onCopy = jest.fn();
+  const read = jest.spyOn(Storage.prototype, 'getItem');
+  const write = jest.spyOn(Storage.prototype, 'setItem');
+  const page = (
+    <PlanLinkBoundary onCopy={onCopy}>
+      <Editor />
+    </PlanLinkBoundary>
+  );
+  window.history.replaceState(null, '', `/planner${hash}`);
+  expect(renderToStaticMarkup(page)).not.toMatch(/Private draft|CS 6515/);
+  render(page).unmount();
+  render(page);
+  expect(screen.getByRole('heading', { name: /Read only/i })).toHaveFocus();
+  expect(screen.getByText('CS 6515')).toBeVisible();
+  expect(screen.getByText(/don’t need to sign in/)).toBeVisible();
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(Editor).not.toHaveBeenCalled();
+  expect(onCopy).not.toHaveBeenCalled();
+  expect(window.fetch).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
+  click('Open my planner');
+  expect(window.location.hash).toBe('');
+  expect(screen.getByText('Private draft')).toBeVisible();
+  expect(onCopy).not.toHaveBeenCalled();
+});
+
+test('back and forward isolate links and copy only the current one into a new local draft', async () => {
+  const onCopy = jest.fn();
+  window.history.replaceState(null, '', `/planner${hash}`);
+  render(<PlanLinkBoundary onCopy={onCopy}>Private draft</PlanLinkBoundary>);
+  window.location.hash = second;
+  expect(await screen.findByText('Summer 2028')).toBeVisible();
+  expect(screen.queryByText('CS 6515')).not.toBeInTheDocument();
+  window.history.back();
+  expect(await screen.findByText('CS 6515')).toBeVisible();
+  expect(screen.queryByText('Summer 2028')).not.toBeInTheDocument();
+  window.history.forward();
+  expect(await screen.findByText('ISYE 6748')).toBeVisible();
+  expect(screen.getByText('Track: Analytical Tools')).toBeVisible();
+  expect(onCopy).not.toHaveBeenCalled();
+  click('Make a copy on this device');
+  expect(onCopy).toHaveBeenCalledTimes(1);
+  expect(onCopy).toHaveBeenCalledWith({
+    program: 'a',
+    track: 'tools',
+    items: [{ courseId: 'ISYE-6748', term: '202805', completed: false }],
+  });
+  expect(window.location.hash).toBe('');
+  expect(screen.getByText('Private draft')).toBeVisible();
+});
+
+test.each(['#requirements', '#semesters', '#plan-cost'])(
+  'preserves %s but keeps broken links out of the editor',
+  async (anchor) => {
+    window.history.replaceState(null, '', `/planner${anchor}`);
+    const onCopy = jest.fn();
+    render(<PlanLinkBoundary onCopy={onCopy}>Private draft</PlanLinkBoundary>);
+    expect(screen.getByText('Private draft')).toBeVisible();
+    expect(window.location.hash).toBe(anchor);
+    window.location.hash = hash;
+    expect(await screen.findByText('CS 6515')).toBeVisible();
+    window.location.hash = '#plan=%E0%A4%A';
+    expect(await screen.findByText(/link doesn’t work/)).toHaveFocus();
+    expect(document.body).not.toHaveTextContent(/CS 6515|Private draft|%E0/);
+    expect(
+      screen.queryByRole('button', { name: /Make a copy/ }),
+    ).not.toBeInTheDocument();
+    expect(onCopy).not.toHaveBeenCalled();
+  },
+);
