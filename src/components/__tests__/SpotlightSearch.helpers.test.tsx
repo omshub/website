@@ -13,14 +13,6 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 
-jest.mock('@/lib/staticData', () => ({
-  getCoursesDataStatic: jest.fn(async () => ({
-    'CS-6200': { name: 'Operating Systems', aliases: ['GIOS'] },
-    'CS-9999': { name: '', aliases: undefined },
-    'CS-0000': { name: 'Deprecated', isDeprecated: true },
-  })),
-}));
-
 import {
   buildSpotlightActions,
   fetchSimpleCourses,
@@ -59,14 +51,31 @@ const courses = [
   },
 ] as any[];
 
+const staticCourses = {
+  'CS-6200': { name: 'Operating Systems', aliases: ['GIOS'] },
+  'CS-9999': { name: '', aliases: undefined },
+  'CS-0000': { name: 'Deprecated', isDeprecated: true },
+};
+
+const courseStats = {
+  'CS-6200': { numReviews: 4, avgDifficulty: 3.2, avgWorkload: 11.8, avgOverall: 4.1 },
+};
+
 describe('SpotlightSearch helpers', () => {
+  let fetchMock: jest.Mock;
+
   beforeEach(() => {
-    global.fetch = jest.fn(async () => ({
-      ok: true,
-      json: async () => ({
-        'CS-6200': { numReviews: 4, avgDifficulty: 3.2, avgWorkload: 11.8, avgOverall: 4.1 },
-      }),
-    })) as any;
+    fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/course-data/static/course-stats.json') {
+        return { ok: true, json: async () => courseStats };
+      }
+      if (url === '/api/course-data/static/courses.json') {
+        return { ok: true, json: async () => staticCourses };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
   });
 
   it('maps initial and fetched courses into simple course rows', async () => {
@@ -79,11 +88,30 @@ describe('SpotlightSearch helpers', () => {
       expect.objectContaining({ courseId: 'CS-6200', name: 'Operating Systems', avgWorkload: 11.8 }),
       expect.objectContaining({ courseId: 'CS-9999', name: 'CS-9999', numReviews: 0 }),
     ]);
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual([
+      '/api/course-data/static/course-stats.json',
+      '/api/course-data/static/courses.json',
+    ]);
 
-    global.fetch = jest.fn(async () => ({ ok: false, json: async () => ({}) })) as any;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/course-data/static/course-stats.json') {
+        return { ok: false, status: 503, json: async () => ({}) };
+      }
+      return { ok: true, json: async () => staticCourses };
+    });
     await expect(fetchSimpleCourses()).resolves.toEqual(
       expect.arrayContaining([expect.objectContaining({ courseId: 'CS-6200', numReviews: 0 })])
     );
+
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/course-data/static/courses.json') {
+        return { ok: false, status: 404, json: async () => ({}) };
+      }
+      return { ok: true, json: async () => courseStats };
+    });
+    await expect(fetchSimpleCourses()).rejects.toThrow('Failed to fetch courses.json: 404');
   });
 
   it('builds actions, ratings, navigation callbacks, and default review sorting', () => {

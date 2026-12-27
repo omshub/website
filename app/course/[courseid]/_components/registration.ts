@@ -1,10 +1,9 @@
+import { courseDataUrl } from '@/lib/courseDataUrl';
 import {
   getFutureCandidates,
   getPastSemesters,
   getTermLabel,
 } from '../../../schedule/_lib/semesters';
-
-const DATA_BASE = 'https://raw.githubusercontent.com/omshub/data/main/data';
 
 export interface RegistrationSection {
   crn: string;
@@ -28,7 +27,7 @@ export async function fetchRegistrationSnapshot(
   term: string,
   signal: AbortSignal,
 ): Promise<RegistrationSnapshot | null> {
-  const response = await fetch(`${DATA_BASE}/${term}.json`, {
+  const response = await fetch(courseDataUrl(`data/${term}.json`), {
     cache: 'no-store',
     signal,
   });

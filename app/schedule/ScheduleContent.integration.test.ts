@@ -31,7 +31,7 @@ describe('schedule content future semester probing', () => {
   });
 
   it('fetches the registration calendar once alongside future probes and renders an accessible active-phase label', () => {
-    expect(source).toContain("`${DATA_REPO_BASE}/static/registration-windows.json`");
+    expect(source).toContain("courseDataUrl('static/registration-windows.json')");
     expect(source).toContain('const registrationCalendarResponse = fetch(');
     expect(source).toContain('const registrationStatus = useMemo(');
     expect(source).toContain('aria-live="polite"');

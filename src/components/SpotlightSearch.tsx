@@ -11,8 +11,8 @@ import {
   IconStar,
   IconMessageCircle,
 } from '@tabler/icons-react';
-import { TCourseId, CourseDataDynamic } from '@/lib/types';
-import { getCoursesDataStatic } from '@/lib/staticData';
+import { TCourseId, CourseDataDynamic, TPayloadCoursesDataStatic } from '@/lib/types';
+import { courseDataUrl } from '@/lib/courseDataUrl';
 import classes from './SpotlightSearch.module.css';
 
 interface SimpleCourse {
@@ -46,16 +46,22 @@ export const mapInitialCourses = (
 
 export const fetchSimpleCourses = async (): Promise<SimpleCourse[]> => {
   const [courseStatsResponse, coursesDataStatic] = await Promise.all([
-    fetch('https://raw.githubusercontent.com/omshub/data/main/static/course-stats.json')
+    fetch(courseDataUrl('static/course-stats.json'))
       .then(res => res.ok ? res.json() : {}),
-    getCoursesDataStatic(),
+    fetch(courseDataUrl('static/courses.json')).then(res => {
+      if (!res.ok) {
+        throw new Error(`Failed to fetch courses.json: ${res.status}`);
+      }
+      return res.json();
+    }),
   ]);
   const coursesDataDynamic = courseStatsResponse as Record<TCourseId, CourseDataDynamic>;
-  // Include ALL courses from data repo, add stats where available
-  return (Object.keys(coursesDataStatic) as TCourseId[])
-    .filter((courseId) => !coursesDataStatic[courseId]?.isDeprecated)
+  const coursesStatic = coursesDataStatic as TPayloadCoursesDataStatic;
+  // Include all public catalog courses, adding stats where available
+  return (Object.keys(coursesStatic) as TCourseId[])
+    .filter((courseId) => !coursesStatic[courseId]?.isDeprecated)
     .map((courseId) => {
-      const staticData = coursesDataStatic[courseId];
+      const staticData = coursesStatic[courseId];
       const dynamicData = coursesDataDynamic[courseId];
       return {
         courseId,
