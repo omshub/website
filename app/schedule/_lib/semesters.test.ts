@@ -4,6 +4,7 @@ import {
   getInitialActiveSemester,
   getPastSemesters,
   getRegistrationDefaultTerm,
+  getRegistrationFallbackTerm,
   getRegistrationStatus,
   getScheduleSemesterOptions,
   getTermCode,
@@ -127,6 +128,13 @@ describe('schedule semester helpers', () => {
 
   it('compares date-only registration boundaries in the local calendar day', () => {
     expect(getRegistrationDefaultTerm(['202702'], registrationCalendar, new Date(2026, 10, 2, 0, 0))).toBe('202702');
+  });
+
+  it('picks a single calendar-justified registration term for cold index fallbacks', () => {
+    expect(getRegistrationFallbackTerm(registrationCalendar, new Date('2026-08-14T12:00:00'))).toBe('202608');
+    expect(getRegistrationFallbackTerm(registrationCalendar, new Date('2026-11-02T12:00:00'))).toBe('202702');
+    expect(getRegistrationFallbackTerm(null, new Date('2026-05-06T12:00:00'))).toBe('202605');
+    expect(getRegistrationFallbackTerm({ schemaVersion: 1, terms: [null] }, new Date('2026-05-06T12:00:00'))).toBe('202605');
   });
 
   it('ignores malformed registration dates', () => {

@@ -168,6 +168,32 @@ export function getRegistrationDefaultTerm(
   return eligible[0] || fallback;
 }
 
+/**
+ * Pick the single directly justified term when the published-term index cannot
+ * be read: the current registration term from the public calendar, or the
+ * calendar-current semester when the calendar itself is unavailable.
+ */
+export function getRegistrationFallbackTerm(
+  calendar: unknown,
+  now = new Date()
+): string {
+  const currentTerm = getInitialActiveSemester(getPastSemesters(now));
+  if (!isCompatibleRegistrationCalendar(calendar)) return currentTerm;
+
+  const candidates = calendar.terms!
+    .filter(isRegistrationTerm)
+    .map((term) => term.term)
+    .filter(
+      (term): term is string =>
+        typeof term === 'string' &&
+        /^\d{4}(02|05|08)$/.test(term) &&
+        term >= currentTerm
+    );
+
+  if (candidates.length === 0) return currentTerm;
+  return getRegistrationDefaultTerm(candidates, calendar, now);
+}
+
 export function getRegistrationStatus(
   activeTermCode: string,
   calendar: unknown,

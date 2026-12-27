@@ -101,6 +101,7 @@ export default function CourseRegistration({ courseId }: { courseId: string }) {
     courseId: string;
     term: string;
     sections: RegistrationSection[];
+    notice?: string;
   } | null>(null);
   const [error, setError] = useState(false);
 
@@ -110,9 +111,16 @@ export default function CourseRegistration({ courseId }: { courseId: string }) {
     setError(false);
     setResult(null);
     void discoverRegistration(controller.signal)
-      .then(({ snapshot }) => {
+      .then(({ snapshot, notice }) => {
         const sections = getCourseRegistrationSections(snapshot, courseId);
-        if (active) setResult({ courseId, term: snapshot.term, sections });
+        if (active) {
+          setResult({
+            courseId,
+            term: snapshot.term,
+            sections,
+            notice: notice?.message,
+          });
+        }
       })
       .catch(() => {
         if (active) setError(true);
@@ -168,6 +176,16 @@ export default function CourseRegistration({ courseId }: { courseId: string }) {
           <Text component='span' size='sm' c='#c5d3df'>
             {getTermLabel(visible.term)}
           </Text>
+          {visible.notice && (
+            <>
+              <Text component='span' c='#849bad' aria-hidden='true'>
+                ·
+              </Text>
+              <Text component='span' size='xs' c='#e8d99f' role='status'>
+                {visible.notice}
+              </Text>
+            </>
+          )}
           <Text component='span' c='#849bad' aria-hidden='true'>
             ·
           </Text>

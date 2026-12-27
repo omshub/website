@@ -20,6 +20,7 @@ import {
   formatSpotlightRating,
   mapInitialCourses,
 } from '@/components/SpotlightSearch';
+import { resetCourseDataForTests } from '@/lib/courseData';
 
 const courses = [
   {
@@ -76,6 +77,7 @@ describe('SpotlightSearch helpers', () => {
       return { ok: false, status: 404, json: async () => ({}) };
     });
     global.fetch = fetchMock as unknown as typeof fetch;
+    resetCourseDataForTests();
   });
 
   it('maps initial and fetched courses into simple course rows', async () => {
@@ -93,6 +95,7 @@ describe('SpotlightSearch helpers', () => {
       '/api/course-data/static/courses.json',
     ]);
 
+    resetCourseDataForTests();
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url === '/api/course-data/static/course-stats.json') {
@@ -104,6 +107,7 @@ describe('SpotlightSearch helpers', () => {
       expect.arrayContaining([expect.objectContaining({ courseId: 'CS-6200', numReviews: 0 })])
     );
 
+    resetCourseDataForTests();
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url === '/api/course-data/static/courses.json') {

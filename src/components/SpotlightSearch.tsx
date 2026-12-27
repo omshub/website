@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useEffect, useState } from 'react';
+import { useMemo, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { rem, Group, Text, Badge } from '@mantine/core';
 import { Spotlight, SpotlightActionData } from '@mantine/spotlight';
@@ -11,8 +11,8 @@ import {
   IconStar,
   IconMessageCircle,
 } from '@tabler/icons-react';
-import { TCourseId, CourseDataDynamic, TPayloadCoursesDataStatic } from '@/lib/types';
-import { courseDataUrl } from '@/lib/courseDataUrl';
+import { TCourseId } from '@/lib/types';
+import { getCourseCatalog, getCourseStats } from '@/lib/courseData';
 import classes from './SpotlightSearch.module.css';
 
 interface SimpleCourse {
@@ -25,43 +25,39 @@ interface SimpleCourse {
   avgOverall?: number | null;
 }
 
+type SpotlightCourses = Partial<Record<TCourseId, SimpleCourse>>;
+
 interface SpotlightSearchProps {
-  courses?: Record<TCourseId, SimpleCourse>;
+  courses?: SpotlightCourses;
 }
 
 export const mapInitialCourses = (
-  initialCourses?: Record<TCourseId, SimpleCourse>
+  initialCourses?: SpotlightCourses
 ): SimpleCourse[] =>
   initialCourses
-    ? Object.values(initialCourses).map((c) => ({
-        courseId: c.courseId,
-        name: c.name,
-        aliases: c.aliases || [],
-        numReviews: c.numReviews,
-        avgDifficulty: c.avgDifficulty,
-        avgWorkload: c.avgWorkload,
-        avgOverall: c.avgOverall,
-      }))
+    ? Object.values(initialCourses)
+        .filter((course): course is SimpleCourse => course !== undefined)
+        .map((c) => ({
+          courseId: c.courseId,
+          name: c.name,
+          aliases: c.aliases || [],
+          numReviews: c.numReviews,
+          avgDifficulty: c.avgDifficulty,
+          avgWorkload: c.avgWorkload,
+          avgOverall: c.avgOverall,
+        }))
     : [];
 
 export const fetchSimpleCourses = async (): Promise<SimpleCourse[]> => {
-  const [courseStatsResponse, coursesDataStatic] = await Promise.all([
-    fetch(courseDataUrl('static/course-stats.json'))
-      .then(res => res.ok ? res.json() : {}),
-    fetch(courseDataUrl('static/courses.json')).then(res => {
-      if (!res.ok) {
-        throw new Error(`Failed to fetch courses.json: ${res.status}`);
-      }
-      return res.json();
-    }),
+  const [coursesDataDynamic, coursesDataStatic] = await Promise.all([
+    getCourseStats(),
+    getCourseCatalog(),
   ]);
-  const coursesDataDynamic = courseStatsResponse as Record<TCourseId, CourseDataDynamic>;
-  const coursesStatic = coursesDataStatic as TPayloadCoursesDataStatic;
   // Include all public catalog courses, adding stats where available
-  return (Object.keys(coursesStatic) as TCourseId[])
-    .filter((courseId) => !coursesStatic[courseId]?.isDeprecated)
+  return (Object.keys(coursesDataStatic) as TCourseId[])
+    .filter((courseId) => !coursesDataStatic[courseId]?.isDeprecated)
     .map((courseId) => {
-      const staticData = coursesStatic[courseId];
+      const staticData = coursesDataStatic[courseId];
       const dynamicData = coursesDataDynamic[courseId];
       return {
         courseId,
@@ -245,24 +241,43 @@ export const filterSpotlightActions = (
 
 export default function SpotlightSearch({ courses: initialCourses }: SpotlightSearchProps) {
   const router = useRouter();
-  const [simpleCourses, setSimpleCourses] = useState<SimpleCourse[]>([]);
+  const hasInitialCourses = Boolean(initialCourses && Object.keys(initialCourses).length > 0);
+  const [simpleCourses, setSimpleCourses] = useState<SimpleCourse[]>(() =>
+    mapInitialCourses(initialCourses)
+  );
+  const [loadState, setLoadState] = useState<'idle' | 'loading' | 'ready' | 'error'>(
+    hasInitialCourses ? 'ready' : 'idle'
+  );
+  const loadedRef = useRef(hasInitialCourses);
+  const requestInFlightRef = useRef(false);
 
-  // Initialize with passed courses
   useEffect(() => {
     if (initialCourses && Object.keys(initialCourses).length > 0) {
+      loadedRef.current = true;
       setSimpleCourses(mapInitialCourses(initialCourses));
-    } else {
-      // Fetch all courses from data repo
-      const fetchCourses = async () => {
-        try {
-          setSimpleCourses(await fetchSimpleCourses());
-        } catch (error) {
-          console.error('Error fetching courses:', error);
-        }
-      };
-      fetchCourses();
+      setLoadState('ready');
     }
   }, [initialCourses]);
+
+  const ensureCoursesLoaded = () => {
+    if (initialCourses && Object.keys(initialCourses).length > 0) return;
+    if (loadedRef.current || requestInFlightRef.current) return;
+
+    requestInFlightRef.current = true;
+    setLoadState('loading');
+    void fetchSimpleCourses()
+      .then((courses) => {
+        requestInFlightRef.current = false;
+        loadedRef.current = true;
+        setSimpleCourses(courses);
+        setLoadState('ready');
+      })
+      .catch((error) => {
+        requestInFlightRef.current = false;
+        console.error('Error fetching courses:', error);
+        setLoadState('error');
+      });
+  };
 
   const actions = useMemo(() => {
     return buildSpotlightActions(simpleCourses, router);
@@ -273,12 +288,20 @@ export default function SpotlightSearch({ courses: initialCourses }: SpotlightSe
     return filterSpotlightActions(query, actions, simpleCourses);
   };
 
+  const nothingFound =
+    loadState === 'loading'
+      ? 'Loading courses...'
+      : loadState === 'error'
+        ? 'Could not load courses. Close and reopen search to retry.'
+        : 'No courses found...';
+
   return (
     <Spotlight
       actions={actions as unknown as SpotlightActionData[]}
-      nothingFound="No courses found..."
+      nothingFound={nothingFound}
       highlightQuery
       filter={filter as any}
+      onSpotlightOpen={ensureCoursesLoaded}
       searchProps={{
         leftSection: <IconSearch style={{ width: rem(20), height: rem(20) }} stroke={1.5} />,
         placeholder: 'Search courses...',

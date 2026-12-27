@@ -4,7 +4,8 @@ import ScheduleContent, {
   compareScheduleSections,
   filterAndSortScheduleSections,
 } from './ScheduleContent';
-import { getInitialActiveSemester, getPastSemesters } from '../_lib/semesters';
+import { resetCourseDataForTests } from '@/lib/courseData';
+import { getInitialActiveSemester, getPastSemesters, getTermLabel } from '../_lib/semesters';
 import { CSS_STAT_COLORS } from '@/lib/theme';
 
 jest.mock('next/link', () => {
@@ -316,6 +317,22 @@ const setupFetch = () => {
     if (url.endsWith('/static/registration-windows.json')) {
       return Promise.resolve({ ok: false, status: 404 });
     }
+    if (url.endsWith('/data/published-terms.json')) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          schemaVersion: 1,
+          terms: [
+            {
+              term: activeTerm,
+              termName: getTermLabel(activeTerm),
+              lastUpdated: '2026-12-26T12:00:00.000Z',
+            },
+          ],
+        }),
+      });
+    }
     if (init?.method === 'HEAD') {
       return Promise.resolve({ ok: false, status: 404 });
     }
@@ -372,6 +389,7 @@ let originalFetch: typeof fetch;
 
 beforeEach(() => {
   originalFetch = global.fetch;
+  resetCourseDataForTests();
   setupFetch();
 });
 

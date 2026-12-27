@@ -1,7 +1,13 @@
-import { courseDataUrl } from '@/lib/courseDataUrl';
 import {
-  getFutureCandidates,
-  getPastSemesters,
+  formatPublishedTimestamp,
+  getLatestPublishedTimestamp,
+  getPublishedTermsIndex,
+  getRegistrationWindows,
+  getTermSnapshot,
+  type PublishedTermsResult,
+} from '@/lib/courseData';
+import {
+  getRegistrationFallbackTerm,
   getTermLabel,
 } from '../../../schedule/_lib/semesters';
 
@@ -16,33 +22,44 @@ export interface RegistrationSection {
 
 export interface RegistrationSnapshot {
   term: string;
-  lastUpdated: string;
+  lastUpdated?: string;
   courses: Record<
     string,
     { courseId: string; sections: RegistrationSection[] }
   >;
 }
 
+export interface RegistrationNotice {
+  kind: 'stale-index' | 'fallback';
+  message: string;
+}
+
+export interface RegistrationDiscovery {
+  snapshot: RegistrationSnapshot;
+  terms: { value: string; label: string }[];
+  notice?: RegistrationNotice;
+}
+
 export async function fetchRegistrationSnapshot(
   term: string,
   signal: AbortSignal,
 ): Promise<RegistrationSnapshot | null> {
-  const response = await fetch(courseDataUrl(`data/${term}.json`), {
-    cache: 'no-store',
-    signal,
-  });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error('Unable to load registration data');
-  const data = await response.json();
+  const snapshot = await getTermSnapshot(term, { signal });
+  if (!snapshot) return null;
   if (
-    data?.term !== term ||
-    typeof data.courses !== 'object' ||
-    !data.courses ||
-    Array.isArray(data.courses)
+    snapshot.term !== term ||
+    typeof snapshot.courses !== 'object' ||
+    !snapshot.courses ||
+    Array.isArray(snapshot.courses)
   ) {
     throw new Error('Invalid registration data');
   }
-  return data;
+  return {
+    term: snapshot.term,
+    lastUpdated: snapshot.lastUpdated,
+    // Course entries are validated as they are read in getCourseRegistrationSections.
+    courses: snapshot.courses as unknown as RegistrationSnapshot['courses'],
+  };
 }
 
 export function getCourseRegistrationSections(
@@ -69,24 +86,72 @@ export function getCourseRegistrationSections(
   return entry.sections;
 }
 
+function throwIfAborted(signal: AbortSignal): void {
+  if (!signal.aborted) return;
+  const error = new Error('The operation was aborted.');
+  error.name = 'AbortError';
+  throw error;
+}
+
 export async function discoverRegistration(
   signal: AbortSignal,
   now = new Date(),
-) {
-  // Match the schedule's three-term publication horizon, including terms not yet in progress.
-  const candidates = [
-    ...getFutureCandidates(3, now).reverse(),
-    ...getPastSemesters(now).map(({ value }) => value),
-  ];
-  for (let index = 0; index < candidates.length; index++) {
-    const snapshot = await fetchRegistrationSnapshot(candidates[index], signal);
-    if (snapshot)
-      return {
-        snapshot,
-        terms: candidates
-          .slice(index)
-          .map((value) => ({ value, label: getTermLabel(value) })),
-      };
+): Promise<RegistrationDiscovery> {
+  let indexResult: PublishedTermsResult | null = null;
+  let indexError: string | null = null;
+
+  try {
+    indexResult = await getPublishedTermsIndex();
+  } catch (error) {
+    throwIfAborted(signal);
+    indexError = error instanceof Error ? error.message : 'Unknown error';
   }
-  throw new Error('No published registration data');
+  throwIfAborted(signal);
+
+  let term: string;
+  let terms: { value: string; label: string }[];
+  let notice: RegistrationNotice | undefined;
+
+  if (indexResult) {
+    terms = indexResult.index.terms.map((entry) => ({
+      value: entry.term,
+      label: getTermLabel(entry.term),
+    }));
+    if (indexResult.index.terms.length === 0) {
+      throw new Error('No published registration data');
+    }
+    if (indexResult.status === 'stale') {
+      const latest = formatPublishedTimestamp(
+        getLatestPublishedTimestamp(indexResult.index),
+      );
+      notice = {
+        kind: 'stale-index',
+        message: latest
+          ? `Saved term list; newest published data ${latest}.`
+          : 'Saved term list; newest published timestamp unavailable.',
+      };
+    }
+    term = indexResult.index.terms[0].term;
+  } else {
+    const calendar = await getRegistrationWindows();
+    throwIfAborted(signal);
+    term = getRegistrationFallbackTerm(calendar, now);
+    terms = [{ value: term, label: getTermLabel(term) }];
+    notice = {
+      kind: 'fallback',
+      message: `Term list unavailable (${indexError}); using the current registration term ${getTermLabel(term)}.`,
+    };
+  }
+
+  const snapshot = await fetchRegistrationSnapshot(term, signal);
+  throwIfAborted(signal);
+  if (!snapshot) {
+    throw new Error(
+      indexResult
+        ? `Registration data unavailable for ${getTermLabel(term)}`
+        : `Registration data unavailable for the fallback term ${getTermLabel(term)}`,
+    );
+  }
+
+  return { snapshot, terms, notice };
 }
