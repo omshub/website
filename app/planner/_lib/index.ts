@@ -19,6 +19,8 @@ export interface Plan {
   program: ProgramId;
   track: string;
   items: readonly PlanItem[];
+  shortlist?: readonly string[];
+  target?: number;
 }
 
 export interface Decision extends Requirement {

@@ -1,10 +1,5 @@
-import {
-  courses,
-  programs,
-  type Plan,
-  type PlanItem,
-  type ProgramId,
-} from './_lib';
+import { courses, programs, type Plan, type ProgramId } from './_lib';
+import { recoverPlan } from './_lib/plan';
 
 const key = 'omshub.planner.v1';
 export const catalog = Object.fromEntries(
@@ -26,17 +21,6 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function item(value: unknown): value is PlanItem {
-  return (
-    record(value) &&
-    typeof value.courseId === 'string' &&
-    Object.hasOwn(catalog, value.courseId) &&
-    typeof value.term === 'string' &&
-    /^20\d{2}(02|05|08)$/.test(value.term) &&
-    typeof value.completed === 'boolean'
-  );
-}
-
 function restore(raw: string | null): Session {
   const book: Notebook = {
     active: 'cs',
@@ -55,32 +39,9 @@ function restore(raw: string | null): Session {
   for (const plan of Object.values(book.plans)) {
     const { program } = plan;
     if (data.active === program) book.active = program;
-    const saved = data.plans[program];
-    if (!record(saved) || !Array.isArray(saved.items)) {
-      valid = false;
-      continue;
-    }
-    const track = programs[program].tracks.find(({ id }) => id === saved.track);
-    if (!track || saved.program !== program) valid = false;
-    const unique = new Map<string, PlanItem>();
-    for (const entry of saved.items) {
-      if (!item(entry)) {
-        valid = false;
-        continue;
-      }
-      const prior = unique.get(entry.courseId);
-      if (prior) {
-        valid = false;
-        if (prior.completed || !entry.completed) continue;
-      }
-      const { courseId, term, completed } = entry;
-      unique.set(courseId, { courseId, term, completed });
-    }
-    book.plans[program] = {
-      program,
-      track: track?.id ?? plan.track,
-      items: Array.from(unique.values()),
-    };
+    const recovered = recoverPlan(data.plans[program], program);
+    if (!recovered.valid) valid = false;
+    book.plans[program] = recovered.plan;
   }
   return valid && book.active === data.active
     ? { book, original: raw, status: 'ready' }
