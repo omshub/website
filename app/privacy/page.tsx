@@ -77,7 +77,7 @@ export default function PrivacyPage() {
 
       <Container size="md" py="xl">
         <Text size="sm" c="dimmed" mb="xl">
-          Last updated: January 2025
+          Last updated: December 2026
         </Text>
 
         <Section icon={<IconEye size={20} />} title="Information We Collect">
@@ -101,6 +101,27 @@ export default function PrivacyPage() {
               </Text>
             </List.Item>
           </List>
+        </Section>
+
+        <Section icon={<IconLock size={20} />} title="Degree Planner">
+          <Stack gap="sm">
+            <Text size="sm" c="dimmed">
+              Browser plans stay on your device, including after you sign out. Anyone using that browser can see them.
+              Clear site data to remove them. If browser storage is blocked, changes may last only in the current tab or until you reload.
+              We do not run analytics or session recording on the planner.
+            </Text>
+            <Text size="sm" c="dimmed">
+              Signing in does not upload a browser plan. When you save a private copy, we store its name, program,
+              track, course schedule, completion, shortlist and weekly target in your account.
+              Edits to private plans sync across devices. You can rename or delete them in the planner.
+              We do not save your residency or calculated estimates.
+            </Text>
+            <Text size="sm" c="dimmed">
+              A share link includes a snapshot of the program, track and course schedule in the link itself.
+              Anyone with the link can read and copy that schedule. It may remain in browser history or messages.
+              Changing or deleting your plan does not change or revoke existing links.
+            </Text>
+          </Stack>
         </Section>
 
         <Section icon={<IconDatabase size={20} />} title="How We Use Your Information">

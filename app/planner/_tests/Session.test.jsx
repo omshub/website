@@ -1,0 +1,269 @@
+import { MantineProvider } from '@mantine/core';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { useAuth } from '@/context/AuthContext';
+import Planner from '../Planner';
+import {
+  addCopy,
+  currentPlan,
+  editPlan,
+  guestKey,
+  openSession,
+  save,
+} from '../storage';
+
+jest.mock('@/context/AuthContext', () => ({ useAuth: jest.fn() }));
+
+const originalFetch = window.fetch;
+const plan = {
+  program: 'cs',
+  track: 'systems',
+  items: [],
+  shortlist: ['CS-6515'],
+  target: 20,
+};
+const record = {
+  id: 'one',
+  name: 'Night school',
+  updatedAt: '2026-12-01T12:00:00Z',
+  revision: 4,
+  plan,
+};
+const response = (value, status = 200) => ({
+  ok: status === 200,
+  status,
+  json: async () => value,
+});
+const page = () => (
+  <MantineProvider>
+    <Planner schedule={null} />
+  </MantineProvider>
+);
+const change = (label, value) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const requests = () =>
+  window.fetch.mock.calls.map(([, init]) => JSON.parse(init.body));
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '/planner');
+  localStorage.clear();
+  sessionStorage.clear();
+  useAuth.mockReturnValue({ user: { id: 'student' } });
+  window.fetch = jest.fn();
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  window.fetch = originalFetch;
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+async function openPrivate() {
+  window.fetch
+    .mockResolvedValueOnce(response([record]))
+    .mockResolvedValueOnce(response(record));
+  click('My plans');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Open Night school' }),
+  );
+  await screen.findByText('Saved to your account');
+}
+
+it('keeps browser work local across sign-in until a named private copy is submitted', async () => {
+  useAuth.mockReturnValue({ user: null });
+  const view = render(page());
+  change('Specialization', 'ml');
+  const before = localStorage.getItem(guestKey);
+  useAuth.mockReturnValue({ user: { id: 'student' } });
+  view.rerender(page());
+  click('Save a private copy');
+  change('Plan name', '  Night school  ');
+  expect(window.fetch).not.toHaveBeenCalled();
+  const submitted = JSON.parse(before).plans.cs;
+  window.fetch.mockResolvedValueOnce(response({ ...record, plan: submitted }));
+  click('Create private plan');
+  await screen.findByText('Private · Night school');
+  expect(requests()).toEqual([
+    { action: 'create', name: 'Night school', plan: submitted },
+  ]);
+  expect(window.fetch.mock.calls[0][1].headers['X-Expected-User']).toBe(
+    'student',
+  );
+  window.fetch.mockResolvedValueOnce(
+    response({ ...record, revision: 5, name: 'Evening', plan: submitted }),
+  );
+  click('Rename');
+  change('Plan name', 'Evening');
+  click('Save name');
+  await screen.findByText('Private · Evening');
+  jest
+    .spyOn(window, 'confirm')
+    .mockReturnValueOnce(false)
+    .mockReturnValueOnce(true);
+  click('Delete');
+  expect(requests()).toHaveLength(2);
+  window.fetch.mockResolvedValueOnce(response(null));
+  click('Delete');
+  await screen.findByText('Saved in this browser');
+  expect(requests().slice(1)).toEqual([
+    { action: 'rename', id: 'one', revision: 4, name: 'Evening' },
+    { action: 'delete', id: 'one', revision: 5 },
+  ]);
+  expect(localStorage.getItem(guestKey)).toBe(before);
+  expect(sessionStorage.length).toBe(0);
+});
+
+it('serializes in-flight edits against the acknowledged revision without reverting newer edits', async () => {
+  render(page());
+  await openPrivate();
+  const first = Promise.withResolvers();
+  window.fetch
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValueOnce(
+      response({ ...record, revision: 6, plan: { ...plan, track: 'hci' } }),
+    );
+  change('Specialization', 'ml');
+  change('Specialization', 'hci');
+  expect(screen.getByText('Saving…')).toBeVisible();
+  expect(requests().filter(({ action }) => action === 'update')).toHaveLength(
+    1,
+  );
+  await act(async () =>
+    first.resolve(
+      response({ ...record, revision: 5, plan: { ...plan, track: 'ml' } }),
+    ),
+  );
+  await screen.findByText('Saved to your account');
+  expect(screen.getByLabelText('Specialization')).toHaveValue('hci');
+  expect(requests().slice(2)).toEqual([
+    {
+      action: 'update',
+      id: 'one',
+      revision: 4,
+      plan: { ...plan, track: 'ml' },
+    },
+    {
+      action: 'update',
+      id: 'one',
+      revision: 5,
+      plan: { ...plan, track: 'hci' },
+    },
+  ]);
+  expect(localStorage.length + sessionStorage.length).toBe(0);
+});
+
+it('retains offline changes, handles stale writes and requires consent to discard', async () => {
+  render(page());
+  await openPrivate();
+  window.fetch
+    .mockRejectedValueOnce(new TypeError('offline'))
+    .mockResolvedValueOnce(response(null, 409));
+  change('Specialization', 'ml');
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Keep this tab open',
+  );
+  change('Specialization', 'hci');
+  fireEvent(window, new Event('online'));
+  await screen.findByText(/changed elsewhere/);
+  expect(requests().at(-1)).toEqual({
+    action: 'update',
+    id: 'one',
+    revision: 4,
+    plan: { ...plan, track: 'hci' },
+  });
+  expect(screen.getByLabelText('Specialization')).toHaveValue('hci');
+  jest
+    .spyOn(window, 'confirm')
+    .mockReturnValueOnce(false)
+    .mockReturnValueOnce(true);
+  click('Load latest version');
+  expect(requests().at(-1).action).toBe('update');
+  window.fetch.mockResolvedValueOnce(response({ ...record, revision: 6 }));
+  click('Load latest version');
+  await screen.findByText('Saved to your account');
+  expect(screen.getByLabelText('Specialization')).toHaveValue('systems');
+});
+
+it('forgets private work at identity changes, including late replies', async () => {
+  const view = render(page());
+  await openPrivate();
+  const pending = Promise.withResolvers();
+  window.fetch.mockReturnValueOnce(pending.promise);
+  change('Specialization', 'ml');
+  useAuth.mockReturnValue({ user: null });
+  view.rerender(page());
+  expect(screen.queryByText(/Night school/)).toBeNull();
+  useAuth.mockReturnValue({ user: { id: 'other' } });
+  view.rerender(page());
+  await act(async () => pending.resolve(response(record)));
+  expect(screen.queryByText(/Night school/)).toBeNull();
+  expect(screen.getByLabelText('Specialization')).not.toHaveValue('ml');
+  expect(localStorage.length + sessionStorage.length).toBe(0);
+  expect(
+    window.fetch.mock.calls.every(
+      ([, init]) => init.headers['X-Expected-User'] === 'student',
+    ),
+  ).toBe(true);
+});
+
+it('opens the account list via a saved link and clears private data on rejected identity', async () => {
+  window.history.replaceState(null, '', '/planner#saved');
+  window.fetch
+    .mockResolvedValueOnce(response([record]))
+    .mockResolvedValueOnce(response(null, 403));
+  render(page());
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Open Night school' }),
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent('session changed');
+  expect(screen.queryByText(/Night school/)).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Save a private copy' }),
+  ).toBeNull();
+});
+
+it('keeps a tab fallback after reload, never replaces a newer local copy on retry', () => {
+  const local = window.localStorage;
+  const denied = jest
+    .spyOn(window, 'localStorage', 'get')
+    .mockImplementation(() => {
+      throw new DOMException('Denied');
+    });
+  const initial = render(page());
+  change('Specialization', 'ml');
+  expect(screen.getByRole('alert')).toHaveTextContent('only in this tab');
+  initial.unmount();
+  render(page());
+  expect(screen.getByLabelText('Specialization')).toHaveValue('ml');
+  denied.mockRestore();
+  local.setItem(guestKey, 'newer');
+  click('Retry saving');
+  expect(screen.getByRole('alert')).toHaveTextContent('another tab');
+  expect(local.getItem(guestKey)).toBe('newer');
+  expect(screen.getByLabelText('Specialization')).toHaveValue('ml');
+});
+
+it('restores a browser copy independently of the previous local draft', async () => {
+  const initial = openSession();
+  const guest = save(initial, editPlan(initial.book, plan));
+  save(guest, addCopy(guest.book, { ...plan, track: 'hci' }));
+  const reopened = openSession();
+  expect(currentPlan(reopened.book).track).toBe('hci');
+  expect(reopened.book.plans.cs).toEqual(plan);
+  const view = render(page());
+  change('Browser plan', '');
+  expect(screen.getByLabelText('Specialization')).toHaveValue('systems');
+  view.unmount();
+  render(page());
+  await waitFor(() =>
+    expect(screen.getByLabelText('Specialization')).toHaveValue('systems'),
+  );
+  expect(window.fetch).not.toHaveBeenCalled();
+});

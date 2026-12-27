@@ -7,7 +7,11 @@ import type { TuitionSchedule } from '@/lib/studentResources';
 import { programs as programLabels, residencies } from '../costs/format';
 import type { Residency } from '../costs/pricing';
 import { getProgress, programs, type Plan } from './_lib';
-import { openSession, save, type Session } from './storage';
+import { useAuth } from '@/context/AuthContext';
+import { currentPlan, editPlan } from './storage';
+import { useGuestNotebook, type GuestNotebook } from './useGuestNotebook';
+import { usePrivatePlans, type PrivatePlans } from './usePrivatePlans';
+import PlanShelf from './PlanShelf';
 import { CreditKey, Requirements } from './Requirements';
 import { Timeline, semesterChoices } from './Timeline';
 import CoursePicker from './CoursePicker';
@@ -16,75 +20,75 @@ import styles from './planner.module.css';
 
 type Props = { schedule: TuitionSchedule | null };
 
-export default function Planner({ schedule }: Props) {
-  const [session, setSession] = useState<Session | null>(null);
-  useEffect(() => setSession(openSession()), []);
-  if (!session) {
+export default function Planner(props: Props) {
+  const auth = useAuth();
+  const owner = auth?.loading ? undefined : auth?.user?.id;
+  const guest = useGuestNotebook();
+  return <Account key={owner} owner={owner} guest={guest} {...props} />;
+}
+
+type AccountProps = Props & { owner: string | undefined; guest: GuestNotebook };
+
+function Account(props: AccountProps) {
+  const profile = usePrivatePlans(props.owner);
+  const { session, saving } = props.guest;
+  const warn =
+    saving ||
+    profile.unsaved ||
+    profile.action === 'create' ||
+    (!!session && session.status !== 'ready' && session.status !== 'tab');
+  useEffect(() => {
+    if (!warn) return;
+    function prevent(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', prevent);
+    return () => window.removeEventListener('beforeunload', prevent);
+  }, [warn]);
+
+  return <Workspace {...props} profile={profile} />;
+}
+
+function Workspace({
+  schedule,
+  guest,
+  profile,
+  owner,
+}: AccountProps & { profile: PrivatePlans }) {
+  useEffect(guest.activate, [guest.activate]);
+  if (!guest.session) {
     return <p>Enable JavaScript to build and save a plan in this browser.</p>;
   }
-  const { book, status } = session;
-  const plan = book.plans[book.active];
-
-  const update = (next: Plan) => {
-    setSession(
-      save(session, {
-        active: next.program,
-        plans: { ...book.plans, [next.program]: next },
-      }),
-    );
-  };
-
+  const { book } = guest.session;
+  const { active } = profile;
+  const plan = active?.plan ?? currentPlan(book);
+  const key = active
+    ? `private-${profile.generation}`
+    : `guest-${guest.generation}-${book.copy ?? ''}`;
   return (
     <div data-clarity-mask='true' data-nosnippet=''>
-      {status !== 'ready' && (
-        <div className={styles.notice} role='alert'>
-          {status === 'damaged' && (
-            <>
-              Some saved data couldn’t be read. Review the recovered courses in
-              each program. The original data has not been overwritten.{' '}
-              <button
-                type='button'
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      'Replace the damaged copy for all three programs with the plans shown here?',
-                    )
-                  ) {
-                    setSession(save({ ...session, status: 'ready' }, book));
-                  }
-                }}
-              >
-                Save recovered plans
-              </button>
-            </>
-          )}
-          {status === 'changed' &&
-            'Plans changed in another tab. The other copy has not been overwritten.'}
-          {status === 'unavailable' && (
-            <>
-              Browser storage is unavailable.{' '}
-              <button
-                type='button'
-                onClick={() => setSession(save(session, book))}
-              >
-                Retry saving
-              </button>
-            </>
-          )}
-          <p>
-            Changes are in memory only. Print a copy before leaving this page.
-          </p>
-          <button type='button' onClick={() => window.print()}>
-            Print this program
-          </button>
-        </div>
-      )}
-      <Worksheet
-        plan={plan}
-        schedule={schedule}
-        update={update}
-        switchProgram={(id) => update(book.plans[id])}
+      <PlanShelf
+        key={`${key}-${active?.name ?? ''}`}
+        guest={guest}
+        profile={profile}
+        signedIn={!!owner}
       />
+      <div inert={!!profile.action}>
+        <Worksheet
+          key={key}
+          plan={plan}
+          schedule={schedule}
+          update={
+            active ? profile.edit : (next) => guest.write(editPlan(book, next))
+          }
+          switchProgram={
+            active || book.copy !== undefined
+              ? undefined
+              : (id) => guest.write({ ...book, active: id })
+          }
+        />
+      </div>
     </div>
   );
 }
@@ -97,7 +101,7 @@ function Worksheet({
 }: Props & {
   plan: Plan;
   update: (next: Plan) => void;
-  switchProgram: (id: Plan['program']) => void;
+  switchProgram?: (id: Plan['program']) => void;
 }) {
   const program = programs[plan.program];
   const track = program.tracks.find(({ id }) => id === plan.track);
@@ -126,10 +130,11 @@ function Worksheet({
             Program
             <select
               value={plan.program}
+              disabled={!switchProgram}
               onChange={(event) => {
                 select('');
                 setMessage('');
-                switchProgram(
+                switchProgram?.(
                   programLabels[event.currentTarget.selectedIndex].value,
                 );
               }}
