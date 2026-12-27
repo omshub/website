@@ -44,6 +44,7 @@ const theme = createTheme({
 });
 
 const mockRouter: AppRouterInstance = {
+  bfcacheId: 'storybook',
   push: () => Promise.resolve(true),
   replace: () => Promise.resolve(true),
   prefetch: () => Promise.resolve(),

@@ -230,13 +230,17 @@ jest.mock('react-hook-form', () => ({
   })),
 }));
 
+function isFunctionComponent(type: React.ReactElement['type']): type is React.FunctionComponent {
+  return typeof type === 'function' && !(type.prototype instanceof React.Component);
+}
+
 function execute(element: any): string {
   if (element === null || element === undefined || typeof element === 'boolean') return '';
   if (typeof element === 'string' || typeof element === 'number') return String(element);
   if (Array.isArray(element)) return element.map(execute).join('');
-  if (!React.isValidElement(element)) return '';
-  if (element.type === React.Fragment) return execute((element.props as any).children);
-  if (typeof element.type === 'function') {
+  if (!React.isValidElement<Record<string, unknown>>(element)) return '';
+  if (element.type === React.Fragment) return execute(element.props.children);
+  if (isFunctionComponent(element.type)) {
     return execute(element.type(element.props));
   }
   const props = element.props as any;
@@ -357,7 +361,7 @@ describe('component smoke coverage', () => {
         <CourseActionBar courseId="CS-6200" courseName="Operating Systems" isLoggedIn reviewCount={2} onAddReview={jest.fn()} />
         <LoginDrawer opened onClose={jest.fn()} />
         <ReviewCard {...review} searchHighlight="systems" />
-        <ReviewForm courseId="CS-6200" courseName="Operating Systems" reviewInput={review} handleReviewModalClose={jest.fn()} />
+        <ReviewForm courseId="CS-6200" courseName="Graduate Introduction to Operating Systems" reviewInput={review} handleReviewModalClose={jest.fn()} />
         <SpotlightSearch courses={{ 'CS-6200': { courseId: 'CS-6200', name: 'Operating Systems', aliases: ['GIOS'], numReviews: 10, avgDifficulty: 3, avgWorkload: 12, avgOverall: 4.5 } as any }} />
         <SpotlightSearch />
         <TipTapEditor initialValue="<p>hello</p>" onChange={jest.fn()} />

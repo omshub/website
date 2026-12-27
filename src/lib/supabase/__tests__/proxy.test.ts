@@ -33,7 +33,7 @@ function makeMockRequest(
     host?: string;
   } = {}
 ) {
-  const headers = {
+  const headers: Record<string, string | undefined> = {
     ...(options.host ? { host: options.host } : {}),
     ...options.headers,
   };
@@ -43,7 +43,7 @@ function makeMockRequest(
       pathname: options.pathname ?? '/',
     },
     headers: {
-      get: jest.fn((name: string) => headers?.[name.toLowerCase()] ?? null),
+      get: jest.fn((name: string) => headers[name.toLowerCase()] ?? null),
     },
     cookies: {
       getAll: jest.fn(() => cookies),

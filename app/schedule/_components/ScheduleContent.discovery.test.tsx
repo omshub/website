@@ -3,11 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MantineProvider } from '@mantine/core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ScheduleContent from './ScheduleContent';
-import { resetCourseDataForTests } from '@/lib/courseData';
+import { resetCourseDataForTests, type InitialScheduleData } from '@/lib/courseData';
+import { readCourseData } from '@/lib/courseDataSource';
+import { getCoursesDataStatic } from '@/lib/staticData';
 import {
   SCHEDULE_RETURN_STORAGE_KEY,
   takeScheduleReturnState,
 } from '@/lib/scheduleReturn';
+
+jest.mock('@/lib/courseDataSource', () => ({ readCourseData: jest.fn() }));
 
 jest.mock('next/link', () => {
   const React = require('react');
@@ -119,7 +123,7 @@ const courseStats = {
 };
 
 const publishedTerms = {
-  schemaVersion: 1,
+  schemaVersion: 1 as const,
   terms: [
     {
       term: '202702',
@@ -129,20 +133,25 @@ const publishedTerms = {
   ],
 };
 
-const initialData = {
-  catalog,
-  calendar: {
-    schemaVersion: 1,
-    terms: [
-      {
-        term: '202702',
-        phase1: { start: '2020-01-01', end: '2099-12-31' },
-      },
-    ],
-  },
-  publishedTerms,
-  snapshot,
-};
+let initialData: InitialScheduleData;
+
+beforeAll(async () => {
+  jest.mocked(readCourseData).mockResolvedValueOnce({ status: 200, data: catalog, ttl: 3600 });
+  initialData = {
+    catalog: await getCoursesDataStatic(),
+    calendar: {
+      schemaVersion: 1,
+      terms: [
+        {
+          term: '202702',
+          phase1: { start: '2020-01-01', end: '2099-12-31' },
+        },
+      ],
+    },
+    publishedTerms,
+    snapshot,
+  };
+});
 
 function renderSchedule(fetchMock: jest.Mock, strict = false) {
   global.fetch = fetchMock as unknown as typeof fetch;
@@ -235,7 +244,7 @@ describe('ScheduleContent discoverability', () => {
   });
 
   it('uses complete initial server data without refetching catalog, calendar, published terms, or term snapshots', async () => {
-    const fetchMock = jest.fn(async () => ({
+    const fetchMock = jest.fn(async (_url: RequestInfo | URL) => ({
       ok: true,
       status: 200,
       json: async () => ({}),
