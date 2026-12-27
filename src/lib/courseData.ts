@@ -9,6 +9,7 @@ import {
   getTermLabel,
 } from '../../app/schedule/_lib/semesters';
 import { courseDataUrl } from './courseDataUrl';
+import { courseCatalog } from './courseDataFields';
 
 const STATIC_CACHE_TTL_MS = 5 * 60 * 1000;
 export const PUBLISHED_INDEX_STORAGE_KEY = 'omshub:published-terms-index:v1';
@@ -132,6 +133,23 @@ export function fetchCourseData(path: string, init?: RequestInit): Promise<Respo
   });
 }
 
+export function getStudentResource<T>(file: {
+  path: string;
+  project: (value: unknown) => T;
+}): Promise<T | null> {
+  return runDeduped(file.path, async () => {
+    try {
+      const response = await fetchCourseData(file.path, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (response.status !== 200) return null;
+      return file.project(await response.json());
+    } catch {
+      return null;
+    }
+  });
+}
+
 export async function getCourseCatalog(): Promise<TPayloadCoursesDataStatic> {
   const path = 'static/courses.json';
   const cached = readStaticCache<TPayloadCoursesDataStatic>(path);
@@ -146,7 +164,9 @@ export async function getCourseCatalog(): Promise<TPayloadCoursesDataStatic> {
     }
     const data: unknown = await response.json();
     if (!isRecord(data) || !Object.keys(data).length) throw new Error('Invalid courses.json');
-    const catalog = data as TPayloadCoursesDataStatic;
+    const catalog = (process.env.browserCourseData === 'true'
+      ? courseCatalog.project(data)
+      : data) as TPayloadCoursesDataStatic;
     writeStaticCache(path, catalog);
     return catalog;
   });

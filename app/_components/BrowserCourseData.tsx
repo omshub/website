@@ -8,8 +8,9 @@ export async function loadCourses() {
   return mapDynamicCoursesDataToCourses(stats, catalog);
 }
 
-export default function BrowserCourseData<T>({ load, children }: {
+export default function BrowserCourseData<T>({ load, children, loading = 'Loading courses…' }: {
   load: () => Promise<T>;
+  loading?: string;
   children: (value: T) => ReactNode;
 }) {
   const [result, setResult] = useState<{ data: T } | 'loading' | 'error'>('loading');
@@ -28,7 +29,7 @@ export default function BrowserCourseData<T>({ load, children }: {
   return (
     <Container py="xl" ta="center">
       {result === 'loading' ? (
-        <Text role="status">Loading courses…</Text>
+        <Text role="status">{loading}</Text>
       ) : (
         <>
           <Text role="alert">Could not load the course catalog.</Text>

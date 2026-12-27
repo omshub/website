@@ -66,7 +66,9 @@ module.exports = {
     browserCourseData: String(
       process.env.VERCEL_ENV === 'preview' ||
         process.env.VERCEL_ENV === 'development' ||
-        (!process.env.VERCEL && !process.env.VERCEL_ENV),
+        (!process.env.VERCEL &&
+          !process.env.VERCEL_ENV &&
+          !(process.env.NODE_ENV === 'development' && process.env.OMSHUB_LOCAL_DATA === '1')),
     ),
     baseUrl: process.env.BASE_URL,
     apiKey: process.env.API_KEY,

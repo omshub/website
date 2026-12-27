@@ -17,6 +17,7 @@ export default function BrowserCourse({ courseId, initialReviews, initialHasMore
         const course = courses[courseId];
         return (
           <CourseContent
+            key={courseId}
             courseData={course}
             initialReviews={initialReviews}
             initialHasMore={initialHasMore}

@@ -6,6 +6,9 @@ const ALLOWED_PATHS: Record<string, true> = {
   'static/registration-windows.json': true,
   'static/programs.json': true,
   'static/specializations.json': true,
+  'static/student-guides.json': true,
+  'static/tuition.json': true,
+  'static/tuition-history.json': true,
   'data/published-terms.json': true,
 };
 

@@ -35,11 +35,13 @@ crawlers to skip API and account paths. Robots rules do not enforce access.
 
 ## Data and access boundaries
 
-- Browser requests for course files use [same-origin URLs](src/lib/courseDataUrl.ts).
-  The [server reader](src/lib/courseDataSource.ts) allows specific paths and
-  [selects display fields](src/lib/courseDataFields.ts). Repository credentials
-  stay on the server. Ordinary development reads the public site. The
-  [local option](local/README.md) uses synthetic files instead.
+- Production renders course and student pages on the server. Browser requests
+  use [allowlisted paths](src/lib/courseDataUrl.ts) on the same origin.
+  In previews and ordinary development, the browser reads those paths on
+  `https://www.omshub.org` without credentials or referrers. The
+  [local option](local/README.md) uses same-origin synthetic files instead.
+  The [server reader](src/lib/courseDataSource.ts) selects public fields.
+  Repository credentials stay on the server.
 - For student tools that use published guides or tuition schedules, check the
   file reader rather than the reviews database. The local sample does not
   provide those files. An unavailable estimate does not mean tuition is zero.

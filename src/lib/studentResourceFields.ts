@@ -1,4 +1,3 @@
-import 'server-only';
 import { check, row, text } from './courseDataFields';
 
 type Program = 'cs' | 'a' | 'cy';

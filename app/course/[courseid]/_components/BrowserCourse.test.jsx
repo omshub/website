@@ -11,9 +11,19 @@ jest.mock('@tabler/icons-react', () => ({
   IconMessageCircle: () => null,
 }));
 
+const course = (courseNumber, name) => ({
+  courseId: `CS-${courseNumber}`,
+  departmentId: 'CS',
+  courseNumber,
+  name,
+  aliases: [],
+  url: null,
+  isFoundational: false,
+  isDeprecated: false,
+});
 const catalog = {
-  'CS-6200': { name: 'Operating Systems' },
-  'CS-6250': { name: 'Computer Networks' },
+  'CS-6200': course('6200', 'Operating Systems'),
+  'CS-6250': course('6250', 'Computer Networks'),
 };
 const term = {
   term: '202502',

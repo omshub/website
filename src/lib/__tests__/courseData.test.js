@@ -89,6 +89,26 @@ describe('courseData loader', () => {
     }
   });
 
+  it('keeps opt-in local development on the synthetic same-origin catalog', async () => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'development',
+      VERCEL: undefined,
+      VERCEL_ENV: undefined,
+      OMSHUB_LOCAL_DATA: '1',
+    });
+    try {
+      jest.isolateModules(() => {
+        process.env.browserCourseData = require('../../../next.config').env.browserCourseData;
+      });
+      fetchMock.mockResolvedValue(response(503));
+      await expect(getCourseCatalog()).rejects.toThrow();
+      expect(fetchMock).toHaveBeenCalledWith('/api/course-data/static/courses.json', undefined);
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
   it.each(['production', undefined])('keeps the same-origin path on Vercel with environment %s', async (environment) => {
     jest.replaceProperty(process, 'env', { ...process.env, VERCEL: '1', VERCEL_ENV: environment });
     try {

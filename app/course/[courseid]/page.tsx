@@ -30,7 +30,13 @@ interface CoursePageProps {
 // Generate dynamic metadata for SEO
 export async function generateMetadata({ params }: CoursePageProps): Promise<Metadata> {
   const { courseid } = await params;
-  if (process.env.browserCourseData === 'true') return { title: `${courseid} | OMSHub` };
+  if (process.env.browserCourseData === 'true') {
+    return {
+      title: courseid,
+      alternates: { canonical: courseUrl(encodeURIComponent(courseid)) },
+      robots: { index: false, follow: false },
+    };
+  }
   const courseId = courseid as TCourseId;
 
   const [allCourseDataDynamic, coursesDataStatic] = await Promise.all([
@@ -43,7 +49,7 @@ export async function generateMetadata({ params }: CoursePageProps): Promise<Met
   );
   const course = allCourseData[courseId];
 
-  if (!course) {
+  if (!Object.hasOwn(allCourseData, courseId)) {
     const missingTitle = pageTitle('Course Not Found');
     return {
       title: 'Course Not Found',
@@ -163,7 +169,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
   );
   const currentCourseData = allCourseData[courseId];
 
-  if (!currentCourseData) {
+  if (!Object.hasOwn(allCourseData, courseId)) {
     notFound();
   }
 
