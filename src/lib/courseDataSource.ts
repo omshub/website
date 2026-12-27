@@ -3,10 +3,12 @@ import { unstable_rethrow } from 'next/navigation';
 import {
   getFutureCandidates,
   getPastSemesters,
+  getTermLabel,
 } from '../../app/schedule/_lib/semesters';
 import {
   courseCatalog,
   programs,
+  publishedTerms,
   registrationWindows,
   snapshot,
   specializations,
@@ -19,7 +21,24 @@ import {
   readCourseFile,
 } from './courseDataFile';
 
+function addressableTerms(now = new Date()) {
+  return [
+    ...getFutureCandidates(3, now),
+    ...getPastSemesters(now).map(({ value }) => value),
+  ];
+}
+
+function projectPublishedTerms(value: unknown) {
+  const addressable = new Set(addressableTerms());
+  return publishedTerms(value, (term) => addressable.has(term), getTermLabel);
+}
+
 const files: CourseFile[] = [
+  {
+    path: 'data/published-terms.json',
+    project: projectPublishedTerms,
+    ttl: 60,
+  },
   courseCatalog,
   { path: 'static/course-stats.json', project: stats, ttl: 300 },
   {
@@ -32,15 +51,11 @@ const files: CourseFile[] = [
 ];
 
 function fileFor(path: string): CourseFile | undefined {
-  if (!path.startsWith('data/'))
-    return files.find((file) => file.path === path);
+  const listed = files.find((file) => file.path === path);
+  if (listed) return listed;
+  if (!path.startsWith('data/')) return;
 
-  const now = new Date();
-  const terms = [
-    ...getFutureCandidates(3, now),
-    ...getPastSemesters(now).map(({ value }) => value),
-  ];
-  for (const term of terms) {
+  for (const term of addressableTerms()) {
     const candidate = `data/${term}.json` as const;
     if (path === candidate) {
       return {
