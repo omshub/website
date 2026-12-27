@@ -26,6 +26,7 @@ import {
 import { SOCIAL_LINKS } from '@/lib/socialLinks';
 import { GT_COLORS } from '@/lib/theme';
 import { studentResourceLinks, useStudentResourcePage } from './studentResourceLinks';
+import tools from './StudentTools.module.css';
 
 interface NavLink {
   label: string;
@@ -90,7 +91,7 @@ export default function Footer() {
         borderTop: `4px solid ${GT_COLORS.techGold}`,
       }}
     >
-      <Container size={localOnly ? 1152 : 'xl'} py="xl">
+      <Container size="xl" className={localOnly ? tools.frame : undefined} py="xl">
         {/* Main Footer Content */}
         <SimpleGrid
           cols={{ base: 1, sm: 2, md: localOnly ? 3 : 4 }}
@@ -100,14 +101,18 @@ export default function Footer() {
           {/* Brand Section */}
           <Stack gap="md">
             <Group gap="xs">
-              <ThemeIcon
-                size={40}
-                radius="md"
-                variant="gradient"
-                gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
-              >
-                <IconBook size={22} color={GT_COLORS.navy} />
-              </ThemeIcon>
+              {localOnly ? (
+                <IconBook size={28} color="#d8b975" aria-hidden />
+              ) : (
+                <ThemeIcon
+                  size={40}
+                  radius="md"
+                  variant="gradient"
+                  gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
+                >
+                  <IconBook size={22} color={GT_COLORS.navy} />
+                </ThemeIcon>
+              )}
               <Text size="xl" fw={700} c="white">
                 <Text component="span" style={{ color: GT_COLORS.techGold }} inherit>OMS</Text>Hub
               </Text>
@@ -182,7 +187,7 @@ export default function Footer() {
                     style={{
                       color: 'rgba(255,255,255,0.8)',
                       transition: 'color 0.2s',
-                      minHeight: 24,
+                      minHeight: localOnly ? 44 : 24,
                       padding: '4px 0',
                     }}
                   >

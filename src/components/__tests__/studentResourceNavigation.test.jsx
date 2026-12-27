@@ -76,7 +76,15 @@ it.each([
       'page',
     );
     expectResources(screen.getByRole('contentinfo'));
-    expect(screen.getByText(label, { selector: 'p' })).toBeVisible();
+    const trail = within(
+      screen.getByRole('navigation', { name: 'Breadcrumb' }),
+    );
+    expect(trail.getByRole('link', { name: 'Home' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+    expect(trail.getByText(label)).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'Change theme' })).toBeEnabled();
     expect(screen.queryByTitle('GitHub')).toBeNull();
     const menu = screen.getByRole('button', { name: 'Open navigation menu' });
     menu.focus();
@@ -84,6 +92,21 @@ it.each([
     fireEvent.click(menu);
     const drawer = await screen.findByRole('dialog');
     expectResources(drawer);
+    expect(within(drawer).getByRole('link', { name: label })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(
+      within(drawer).getByRole('button', { name: 'Close menu' }),
+    ).toBeEnabled();
+    for (const choice of ['Dark theme', 'Light theme', 'System theme']) {
+      const toggle = within(drawer).getByRole('button', { name: choice });
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      expect(within(drawer).getAllByRole('button', { pressed: true })).toEqual([
+        toggle,
+      ]);
+    }
     expect(
       within(drawer).getByRole('link', { name: 'Schedule' }),
     ).toHaveAttribute('href', '/schedule');
@@ -100,6 +123,25 @@ it.each([
     }
   },
 );
+
+it('announces the theme chosen in the desktop menu when it reopens', async () => {
+  usePathname.mockReturnValue('/documents');
+  render(
+    <MantineProvider>
+      <NavBarMantine />
+    </MantineProvider>,
+  );
+  const trigger = screen.getByRole('button', { name: 'Change theme' });
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Dark' }));
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  fireEvent.click(trigger);
+  const current = await screen.findByRole('menuitem', {
+    name: 'Dark, current theme',
+  });
+  await waitFor(() => expect(current).toBeVisible());
+  fireEvent.click(screen.getByRole('menuitem', { name: 'System' }));
+});
 
 it.each([
   ['/schedule', 'Planner', '/planner'],

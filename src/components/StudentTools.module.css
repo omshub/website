@@ -1,4 +1,6 @@
-.workspace {
+.workspace,
+.trail,
+.drawer {
   color-scheme: light dark;
   --st-canvas: light-dark(#f8f9f7, #0b1621);
   --st-surface: light-dark(#fff, #122333);
@@ -13,21 +15,38 @@
   --st-link: light-dark(#005f91, #8fd5ff);
   --st-focus: light-dark(#006da8, #ffd676);
   --st-serif: Georgia, Cambria, 'Times New Roman', serif;
-  width: 100%;
-  padding-inline: max(clamp(1rem, 3vw, 2rem), (100% - 73rem) / 2);
-  padding-block: clamp(1.5rem, 3vw, 2.25rem) 4rem;
   background: var(--st-canvas);
   color: var(--st-ink);
+}
+
+@media screen {
+  :global([data-mantine-color-scheme='light']) .workspace,
+  :global([data-mantine-color-scheme='light']) .trail,
+  :global([data-mantine-color-scheme='light']) .drawer {
+    color-scheme: light;
+  }
+
+  :global([data-mantine-color-scheme='dark']) .workspace,
+  :global([data-mantine-color-scheme='dark']) .trail,
+  :global([data-mantine-color-scheme='dark']) .drawer {
+    color-scheme: dark;
+  }
+}
+
+.workspace,
+header .frame,
+footer .frame,
+.trail .frame {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  padding-inline: max(clamp(1rem, 3vw, 2rem), (100% - 73rem) / 2);
+}
+
+.workspace {
+  padding-block: clamp(1.5rem, 3vw, 2.25rem) 4rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.5;
-}
-
-:global([data-mantine-color-scheme='light']) .workspace {
-  color-scheme: light;
-}
-
-:global([data-mantine-color-scheme='dark']) .workspace {
-  color-scheme: dark;
 }
 
 .workspace :is(.title, .sectionTitle, .kicker, .subtitle) {
@@ -70,13 +89,110 @@
   scroll-margin-block-start: 5rem;
 }
 
-.workspace :focus-visible {
+.workspace :focus-visible,
+.trail :focus-visible,
+.drawer :focus-visible {
   outline: 3px solid var(--st-focus);
   outline-offset: 3px;
 }
 
+header .frame :focus-visible,
+footer .frame :focus-visible {
+  outline: 3px solid #ffd676;
+  outline-offset: 2px;
+}
+
+header .frame nav a {
+  color: #e8eff6;
+  border-radius: 0;
+  height: 3.75rem;
+  background: none;
+}
+
+header .frame nav a[aria-current],
+header .frame nav a:hover {
+  color: white;
+  box-shadow: inset 0 -3px #d8b975;
+}
+
+header .frame nav a:focus-visible {
+  outline-offset: -3px;
+}
+
+.frame :is(button, a) {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+
+.frame button {
+  min-width: 2.75rem;
+  justify-content: center;
+}
+
+.frame .search {
+  color: white;
+  padding-inline: 0.5rem;
+  background: none;
+  border: 0;
+}
+
+.frame .search:hover,
+.frame .theme:hover {
+  background: #16496d;
+}
+
+.trail .frame a {
+  text-underline-offset: 0.2em;
+}
+
+.drawer .drawerHeader {
+  background: var(--st-canvas);
+  border-bottom: 1px solid var(--st-line);
+  margin-bottom: 0.5rem;
+}
+
+.drawer .drawerTitle {
+  font: 400 1.625rem / 1.2 var(--st-serif);
+}
+
+.drawer :is(a, button) {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  scroll-margin-block-start: 5.5rem;
+}
+
+.drawer .drawerLink,
+.drawer .close,
+.drawer [aria-pressed] {
+  background: transparent;
+  color: var(--st-ink);
+}
+
+.drawer .drawerLink:hover,
+.drawer .close:hover,
+.drawer [aria-pressed='false']:hover,
+.drawer .drawerLink[aria-current] {
+  color: var(--st-brand);
+  background: var(--st-subtle);
+}
+
+.drawer .drawerLink[aria-current] {
+  box-shadow: inset 3px 0 var(--st-gold);
+}
+
+.drawer [aria-pressed='true'] {
+  background: var(--st-brand);
+  color: var(--st-on-brand);
+}
+
 @media print {
-  .workspace.workspace {
+  .trail,
+  .drawer {
+    display: none;
+  }
+
+  .workspace {
     color-scheme: light;
     --st-canvas: white;
     --st-ink: black;
