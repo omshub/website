@@ -1,0 +1,44 @@
+name: Database readiness
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+
+permissions: {}
+
+concurrency: database-readiness
+
+jobs:
+  probe:
+    # Enable DATABASE_HEALTH_ENABLED=true on each deployment before monitoring.
+    if: >-
+      github.repository == 'omshub/website' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && vars.DATABASE_HEALTH_MONITORING == 'true'))
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: dev
+            origin: https://website-git-dev-omshub.vercel.app
+          - target: production
+            origin: https://www.omshub.org
+    name: Check ${{ matrix.target }} database
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require a healthy response without following redirects
+        shell: bash
+        env:
+          ORIGIN: ${{ matrix.origin }}
+        run: |
+          body="$RUNNER_TEMP/readiness.json"
+          code=$(curl --disable --silent --max-time 10 --max-filesize 256 \
+            --output "$body" --write-out '%{http_code}' "$ORIGIN/api/health") || {
+            echo 'Readiness request failed'
+            exit 1
+          }
+          echo "Readiness returned HTTP $code"
+          [[ "$code" == 200 ]] || exit 1
+          jq -es '. == [{"status":"ok"}]' "$body" >/dev/null 2>&1

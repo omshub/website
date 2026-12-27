@@ -74,6 +74,10 @@ playwright/.cache/
 *.tmp
 *.temp
 
+# Local Supabase CLI state
+/local/supabase/.branches/
+/local/supabase/.temp/
+
 # Migration scripts
 scripts/migration/export/
 scripts/migration/firestore-export.json

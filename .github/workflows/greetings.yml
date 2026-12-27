@@ -1,6 +1,8 @@
 name: Greetings
 
-on: [pull_request_target, issues]
+on:
+  issues:
+    types: [opened]
 
 jobs:
   greeting:
@@ -8,7 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       issues: write
-      pull-requests: write
+      # First Interaction requires both messages and reads PR history for repeat issue authors.
+      pull-requests: read
     steps:
       - uses: actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d # v3.1.0
         with:

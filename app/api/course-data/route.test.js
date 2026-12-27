@@ -486,6 +486,34 @@ test('does not recurse when production configuration is missing or malformed', a
   expect(upstream).not.toHaveBeenCalled();
 });
 
+test('local development serves the seeded catalog and schedule without an upstream', async () => {
+  process.env.NODE_ENV = 'development';
+  process.env.OMSHUB_LOCAL_DATA = '1';
+  delete process.env.VERCEL_ENV;
+  delete process.env.VERCEL;
+  const courses = await (await request('static/courses.json')).json();
+  const stats = await (await request('static/course-stats.json')).json();
+  expect(courses['CS-6200'].aliases).toContain('GIOS');
+  expect(stats['CS-6200'].numReviews).toBeGreaterThan(20);
+  for (const file of ['programs', 'specializations', 'registration-windows']) {
+    expect((await request(`static/${file}.json`)).status).toBe(200);
+  }
+  const index = await (await request('data/published-terms.json')).json();
+  const { term } = index.terms[0];
+  const schedule = await (await request(`data/${term}.json`)).json();
+  expect(schedule.courses['CS-6200'].sections[0].seatsAvailable).toBe(2);
+  expect((await request('data/201402.json')).status).toBe(404);
+  expect((await request('static/global-stats.json')).status).toBe(404);
+  expect(upstream).not.toHaveBeenCalled();
+});
+
+test('a production build ignores the local data switch', async () => {
+  process.env.NODE_ENV = 'production';
+  process.env.OMSHUB_LOCAL_DATA = '1';
+  upstream.mockResolvedValueOnce(Response.json(catalog));
+  expect(await (await request('static/courses.json')).json()).toEqual(catalog);
+});
+
 test('preview reads only public data without credentials', async () => {
   process.env.VERCEL_ENV = 'preview';
   upstream.mockResolvedValueOnce(Response.json(catalog));

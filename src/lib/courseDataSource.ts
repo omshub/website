@@ -1,5 +1,6 @@
 import 'server-only';
 import { unstable_rethrow } from 'next/navigation';
+import localCourses from '../../local/supabase/courses.json';
 import {
   getFutureCandidates,
   getPastSemesters,
@@ -79,6 +80,16 @@ export async function readCourseData(path: string): Promise<CourseResult> {
   const file = fileFor(path);
   if (!file) return { status: 404 };
   try {
+    if (
+      process.env.NODE_ENV === 'development' &&
+      !process.env.VERCEL_ENV &&
+      !process.env.VERCEL &&
+      process.env.OMSHUB_LOCAL_DATA === '1'
+    ) {
+      const fixtures: Record<string, unknown> = localCourses;
+      if (!Object.hasOwn(fixtures, path)) return { status: 404 };
+      return { status: 200, data: file.project(fixtures[path]), ttl: file.ttl };
+    }
     return await readCourseFile(file);
   } catch (error) {
     unstable_rethrow(error);
