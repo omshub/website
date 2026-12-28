@@ -160,8 +160,10 @@ export const AuthProvider = ({ children }: TContextProviderProps) => {
         // Smart redirect
         const returnTo = getAndClearReturnUrl();
         if (isPlannerPath(returnTo)) {
-          if (!isPlannerPath(window.location.pathname))
-            window.location.assign('/planner');
+          if (!isPlannerPath(window.location.pathname)) {
+            // Open a fresh document so public-page recorders cannot see a plan.
+            window.location.assign(new URL('/planner', window.location.origin));
+          }
         } else if (returnTo !== '/') {
           routerRef.current.push(returnTo);
         }
