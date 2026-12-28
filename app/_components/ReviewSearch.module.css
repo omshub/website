@@ -1,0 +1,8 @@
+.controls button svg {
+  color: var(--mantine-color-text);
+}
+
+.controls :is(input, button):focus-visible {
+  outline: 2px solid var(--mantine-color-text);
+  outline-offset: 2px;
+}

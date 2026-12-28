@@ -1,93 +1,59 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { SpotlightSearchStory } from '../../../.storybook/examples/SpotlightSearchStory';
+import { expect, fireEvent, within } from 'storybook/test';
+import { Box } from '@mantine/core';
+import SpotlightSearch from '@/components/SpotlightSearch';
+import SearchButton from '../../../app/_components/SearchButton';
+import { searchCourses } from '../../../.storybook/courses';
 
-const meta: Meta<typeof SpotlightSearchStory> = {
+const meta = {
   title: 'General/SpotlightSearch',
-  component: SpotlightSearchStory,
-  parameters: {
-    layout: 'fullscreen',
-    docs: {
-      description: {
-        component: 'Spotlight search modal for finding courses with stats preview.',
-      },
-    },
-  },
-  argTypes: {
-    isOpen: { control: 'boolean' },
-    searchQuery: { control: 'text' },
-    isMobile: { control: 'boolean' },
-  },
-};
+  component: SpotlightSearch,
+  parameters: { layout: 'fullscreen' },
+  args: { courses: searchCourses },
+  argTypes: { courses: { control: false } },
+  decorators: [
+    (Story) => (
+      <>
+        <Box bg='navy.5' py='xl'>
+          <SearchButton />
+        </Box>
+        <Story />
+      </>
+    ),
+  ],
+} satisfies Meta<typeof SpotlightSearch>;
 
 export default meta;
-type Story = StoryObj<typeof SpotlightSearchStory>;
+type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {
-  args: {
-    isOpen: true,
-    searchQuery: '',
-    isMobile: false,
-  },
-};
+function search(query = '', result?: RegExp): Story['play'] {
+  return async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Search Courses' }),
+    );
+    const page = within(document.body);
+    const field = await page.findByLabelText('Search courses');
+    if (query) await fireEvent.change(field, { target: { value: query } });
+    await expect(field).toHaveValue(query);
+    if (result) await expect(await page.findByText(result)).toBeInTheDocument();
+  };
+}
 
-export const WithQuery: Story = {
-  args: {
-    isOpen: true,
-    searchQuery: 'Machine',
-    isMobile: false,
-  },
-};
-
+export const Default: Story = { play: search() };
+export const WithQuery: Story = { play: search('Machine') };
 export const SearchByCourseId: Story = {
-  args: {
-    isOpen: true,
-    searchQuery: 'CS-7637',
-    isMobile: false,
-  },
+  play: search('CS-7637', /Knowledge-Based/),
 };
-
-export const SearchByAlias: Story = {
-  args: {
-    isOpen: true,
-    searchQuery: 'KBAI',
-    isMobile: false,
-  },
-};
-
+export const SearchByAlias: Story = { play: search('KBAI', /Knowledge-Based/) };
 export const NoResults: Story = {
-  args: {
-    isOpen: true,
-    searchQuery: 'nonexistent course xyz',
-    isMobile: false,
-  },
+  play: search('nonexistent course xyz', /No courses found/),
 };
-
-export const Closed: Story = {
-  args: {
-    isOpen: false,
-    searchQuery: '',
-    isMobile: false,
-  },
-};
-
+export const Closed: Story = {};
 export const MobileView: Story = {
-  args: {
-    isOpen: true,
-    searchQuery: '',
-    isMobile: true,
-  },
-  globals: {
-    viewport: { value: 'mobile1' },
-  },
+  play: search(),
+  globals: { viewport: { value: 'mobile1' } },
 };
-
 export const MobileWithQuery: Story = {
-  args: {
-    isOpen: true,
-    searchQuery: 'AI',
-    isMobile: true,
-  },
-  globals: {
-    viewport: { value: 'mobile1' },
-  },
+  play: search('AI'),
+  globals: { viewport: { value: 'mobile1' } },
 };

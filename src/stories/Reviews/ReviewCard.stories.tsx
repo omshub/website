@@ -1,256 +1,136 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { SimpleGrid, Box } from '@mantine/core';
-import type { TRatingScale, TSemesterId } from '@/lib/types';
-import { ReviewCardStory } from '../../../.storybook/examples/ReviewCardStory';
+import { Box, SimpleGrid } from '@mantine/core';
+import ReviewCard from '@/components/ReviewCard';
+import { review } from '../../../.storybook/review';
+import { student } from '../../../.storybook/student';
 
-const meta: Meta<typeof ReviewCardStory> = {
+const meta = {
   title: 'Reviews/ReviewCard',
-  component: ReviewCardStory,
-  parameters: {
-    docs: {
-      description: {
-        component: 'Card displaying a course review with ratings, metadata, and actions.',
-      },
-    },
+  component: ReviewCard,
+  args: {
+    ...review,
+    courseName: 'Knowledge-Based Artificial Intelligence: Cognitive Systems',
   },
   argTypes: {
     overall: { control: { type: 'range', min: 1, max: 5, step: 1 } },
     difficulty: { control: { type: 'range', min: 1, max: 5, step: 1 } },
     workload: { control: { type: 'range', min: 1, max: 60, step: 1 } },
     semesterId: { control: 'select', options: ['sp', 'sm', 'fa'] },
-    year: { control: { type: 'range', min: 2015, max: 2025, step: 1 } },
-    isLegacy: { control: 'boolean' },
-    isGTVerifiedReviewer: { control: 'boolean' },
-    isOwner: { control: 'boolean' },
   },
   decorators: [
     (Story) => (
-      <Box p="md" maw={600}>
+      <Box maw={900} mx='auto'>
         <Story />
       </Box>
     ),
   ],
-};
+} satisfies Meta<typeof ReviewCard>;
 
 export default meta;
-type Story = StoryObj<typeof ReviewCardStory>;
+type Story = StoryObj<typeof meta>;
 
-// Default review
-export const Default: Story = {
-  args: {
-    reviewId: 'review-1',
-    courseId: 'CS-7637',
-    courseName: 'Knowledge-Based AI',
-    body: 'This course was excellent! The professor explained concepts clearly and the assignments were challenging but fair. I learned a lot about knowledge-based AI and would highly recommend it to anyone interested in cognitive systems.\n\nThe projects were particularly engaging and helped solidify my understanding of the material.',
-    overall: 5 as TRatingScale,
-    difficulty: 3 as TRatingScale,
-    workload: 15,
-    semesterId: 'fa' as TSemesterId,
-    year: 2024,
-    created: Date.now() - 86400000,
-    isGTVerifiedReviewer: true,
-    isOwner: false,
-  },
-};
-
-// Excellent review (high ratings)
+export const Default: Story = { args: { overall: 5 } };
 export const ExcellentReview: Story = {
   args: {
-    reviewId: 'review-2',
     courseId: 'CS-6750',
     courseName: 'Human-Computer Interaction',
-    body: 'Absolutely loved this course! Dr. Joyner is an amazing instructor. The workload is very manageable and you learn so much about HCI principles. The peer review system is well-designed and the projects are engaging.',
-    overall: 5 as TRatingScale,
-    difficulty: 1 as TRatingScale,
+    semesterId: 'sp',
+    overall: 5,
+    difficulty: 1,
     workload: 8,
-    semesterId: 'sp' as TSemesterId,
-    year: 2024,
-    created: Date.now() - 172800000,
-    isGTVerifiedReviewer: true,
-    isOwner: false,
+    body: 'Peer feedback helped me improve each prototype. I could finish the readings on weeknights.',
   },
 };
-
-// Poor review (low ratings)
 export const PoorReview: Story = {
   args: {
-    reviewId: 'review-3',
     courseId: 'CS-6515',
-    courseName: 'Graduate Algorithms',
-    body: 'Very difficult course with unclear expectations. The exams were brutal and didn\'t align well with the homework. Would not recommend unless you have a strong algorithms background.',
-    overall: 2 as TRatingScale,
-    difficulty: 5 as TRatingScale,
-    workload: 25,
-    semesterId: 'fa' as TSemesterId,
+    courseName: 'Introduction to Graduate Algorithms',
     year: 2023,
-    created: Date.now() - 31536000000,
+    overall: 2,
+    difficulty: 5,
+    workload: 25,
     isGTVerifiedReviewer: false,
-    isOwner: false,
+    body: 'I needed more practice with proofs before taking this course. The weekly problem sets took most of my weekend.',
   },
 };
-
-// Legacy review
 export const LegacyReview: Story = {
   args: {
-    reviewId: 'review-4',
     courseId: 'CS-7641',
     courseName: 'Machine Learning',
-    body: 'This review was imported from the original OMSCentral. The course has changed significantly since then, so take this with a grain of salt. Overall it was a solid ML course.',
-    overall: 4 as TRatingScale,
-    difficulty: 4 as TRatingScale,
-    workload: 20,
-    semesterId: 'sm' as TSemesterId,
     year: 2019,
-    created: Date.now() - 157680000000,
+    semesterId: 'sm',
+    created: Date.UTC(2019, 7, 15),
     isLegacy: true,
     isGTVerifiedReviewer: false,
-    isOwner: false,
+    difficulty: 4,
+    workload: 20,
+    body: 'The projects took longer than I expected, especially the reports.',
   },
 };
-
-// Owner view (with edit/delete buttons)
-export const OwnerView: Story = {
-  args: {
-    reviewId: 'review-5',
-    courseId: 'CS-7637',
-    courseName: 'Knowledge-Based AI',
-    body: 'My own review that I can edit or delete. The course was great and I learned a lot about AI systems.',
-    overall: 4 as TRatingScale,
-    difficulty: 3 as TRatingScale,
-    workload: 15,
-    semesterId: 'fa' as TSemesterId,
-    year: 2024,
-    created: Date.now() - 604800000,
-    isGTVerifiedReviewer: true,
-    isOwner: true,
-  },
-};
-
-// Long review with markdown
+export const OwnerView: Story = { parameters: { student } };
 export const LongReviewWithMarkdown: Story = {
   args: {
-    reviewId: 'review-6',
     courseId: 'CS-6250',
     courseName: 'Computer Networks',
-    body: `## Course Overview
-
-This course provides a comprehensive introduction to computer networking concepts.
-
-### Pros
-- Well-structured lectures
-- Interesting projects
-- Good TA support
-
-### Cons
-- Some outdated material
-- Exams can be tricky
-
-### Tips for Success
-1. Start projects early
-2. Review the textbook chapters
-3. Attend office hours
-
-Overall, I would **highly recommend** this course to anyone interested in networking. The workload is manageable if you stay on top of things.
-
-*Last updated: Fall 2024*`,
-    overall: 4 as TRatingScale,
-    difficulty: 3 as TRatingScale,
     workload: 12,
-    semesterId: 'fa' as TSemesterId,
-    year: 2024,
-    created: Date.now() - 259200000,
-    isGTVerifiedReviewer: true,
-    isOwner: false,
+    body: `## Course overview
+
+The labs helped me understand how routers choose a path. I kept a notebook of packet traces so I could compare results after changing the configuration.
+
+### What helped
+
+- Start each project before the weekend.
+- Read the troubleshooting notes before changing the topology.
+- Compare the **expected route** with the packet trace.
+
+### Preparing for exams
+
+1. Draw a small network on paper.
+2. Calculate each forwarding table by hand.
+3. Check the results against the lab.
+
+I spent about twelve hours a week on the course, with a few longer weeks near the end of the term.`,
   },
 };
-
-// Summer semester
 export const SummerSemester: Story = {
   args: {
-    reviewId: 'review-7',
     courseId: 'CS-6035',
-    courseName: 'Intro to Information Security',
-    body: 'Taking this in summer was intense but doable. The compressed schedule means more work per week, but you finish faster.',
-    overall: 4 as TRatingScale,
-    difficulty: 2 as TRatingScale,
+    courseName: 'Introduction to Information Security',
+    semesterId: 'sm',
+    difficulty: 2,
     workload: 18,
-    semesterId: 'sm' as TSemesterId,
-    year: 2024,
-    created: Date.now() - 7776000000,
     isGTVerifiedReviewer: false,
-    isOwner: false,
+    body: 'The shorter term meant two deadlines in some weeks. I blocked out extra time for labs.',
   },
 };
-
-// High workload
 export const HighWorkload: Story = {
   args: {
-    reviewId: 'review-8',
     courseId: 'CS-6515',
-    courseName: 'Graduate Algorithms',
-    body: 'Expect to spend 30+ hours per week on this course. The material is challenging but rewarding if you put in the effort.',
-    overall: 3 as TRatingScale,
-    difficulty: 5 as TRatingScale,
+    courseName: 'Introduction to Graduate Algorithms',
+    semesterId: 'sp',
+    overall: 3,
+    difficulty: 5,
     workload: 35,
-    semesterId: 'sp' as TSemesterId,
-    year: 2024,
-    created: Date.now() - 15552000000,
-    isGTVerifiedReviewer: true,
-    isOwner: false,
+    body: 'I spent most of my time working through proofs and checking solutions with my study group.',
   },
 };
-
-// Multiple reviews grid
 export const ReviewsGrid: Story = {
-  render: () => (
-    <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
-      <ReviewCardStory
-        reviewId="grid-1"
-        courseId="CS-7637"
-        courseName="Knowledge-Based AI"
-        body="Great course for learning AI fundamentals."
-        overall={5 as TRatingScale}
-        difficulty={3 as TRatingScale}
-        workload={15}
-        semesterId="fa"
-        year={2024}
-        created={Date.now() - 86400000}
-        isGTVerifiedReviewer={true}
-      />
-      <ReviewCardStory
-        reviewId="grid-2"
-        courseId="CS-7641"
-        courseName="Machine Learning"
-        body="Challenging but rewarding ML course."
-        overall={4 as TRatingScale}
-        difficulty={4 as TRatingScale}
+  render: (args) => (
+    <SimpleGrid cols={{ base: 1, md: 2 }} spacing='lg'>
+      <ReviewCard {...args} />
+      <ReviewCard
+        {...args}
+        reviewId='second-review'
+        courseId='CS-7641'
+        courseName='Machine Learning'
+        body='I learned the most from comparing models on the same data set.'
+        difficulty={4}
         workload={20}
-        semesterId="sp"
-        year={2024}
-        created={Date.now() - 172800000}
         isGTVerifiedReviewer={false}
       />
     </SimpleGrid>
   ),
 };
-
-// Mobile view
 export const MobileView: Story = {
-  args: {
-    reviewId: 'mobile-1',
-    courseId: 'CS-7637',
-    courseName: 'Knowledge-Based AI',
-    body: 'Great course! Highly recommend for anyone interested in AI.',
-    overall: 5 as TRatingScale,
-    difficulty: 3 as TRatingScale,
-    workload: 15,
-    semesterId: 'fa' as TSemesterId,
-    year: 2024,
-    created: Date.now(),
-    isGTVerifiedReviewer: true,
-    isOwner: false,
-  },
-  globals: {
-    viewport: { value: 'mobile1' },
-  },
+  globals: { viewport: { value: 'mobile1' } },
 };

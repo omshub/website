@@ -1,119 +1,116 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import { Box } from '@mantine/core';
-import type { TRatingScale, TSemesterId } from '@/lib/types';
-import { ReviewFormStory } from '../../../.storybook/examples/ReviewFormStory';
+import { expect, fireEvent, waitFor, within } from 'storybook/test';
+import { Box, Button } from '@mantine/core';
+import ReviewForm from '@/components/ReviewForm';
+import { review } from '../../../.storybook/review';
+import { student } from '../../../.storybook/student';
 
-const meta: Meta<typeof ReviewFormStory> = {
+const meta = {
   title: 'Forms/ReviewForm',
-  component: ReviewFormStory,
-  parameters: {
-    docs: {
-      description: {
-        component: 'Form for submitting or editing course reviews with ratings, workload, and rich text body.',
-      },
-    },
+  component: ReviewForm,
+  parameters: { student },
+  args: {
+    courseId: 'CS-7637',
+    courseName: 'Knowledge-Based Artificial Intelligence: Cognitive Systems',
+    reviewInput: null,
   },
-  argTypes: {
-    isEditMode: { control: 'boolean' },
-    isSubmitting: { control: 'boolean' },
-    initialYear: { control: { type: 'range', min: 2018, max: 2025 } },
-    initialSemester: { control: 'select', options: ['sp', 'sm', 'fa'] },
-    initialWorkload: { control: { type: 'range', min: 1, max: 60 } },
-    initialDifficulty: { control: { type: 'range', min: 1, max: 5 } },
-    initialOverall: { control: { type: 'range', min: 1, max: 5 } },
-  },
-  decorators: [
-    (Story) => (
-      <Box p="md" maw={800} mx="auto">
-        <Story />
+  render: function Form({ courseId, courseName, reviewInput }) {
+    const [open, setOpen] = useState(true);
+    return (
+      <Box maw={800} mx='auto'>
+        {open ? (
+          <ReviewForm
+            courseId={courseId}
+            courseName={courseName}
+            reviewInput={reviewInput}
+            handleReviewModalClose={() => setOpen(false)}
+          />
+        ) : (
+          <Button onClick={() => setOpen(true)}>Reopen review</Button>
+        )}
       </Box>
-    ),
-  ],
-};
+    );
+  },
+} satisfies Meta<typeof ReviewForm>;
 
 export default meta;
-type Story = StoryObj<typeof ReviewFormStory>;
+type Story = StoryObj<typeof ReviewForm>;
 
-// Empty form (new review)
-export const Default: Story = {
-  args: {
-    courseId: 'CS-7637',
-    courseName: 'Knowledge-Based AI',
-  },
-};
-
-// Edit mode with pre-filled values
-export const EditMode: Story = {
-  args: {
-    courseId: 'CS-7637',
-    courseName: 'Knowledge-Based AI',
-    isEditMode: true,
-    initialYear: 2024,
-    initialSemester: 'fa' as TSemesterId,
-    initialWorkload: 15,
-    initialDifficulty: 3 as TRatingScale,
-    initialOverall: 4 as TRatingScale,
-    initialBody: 'This course was great! I learned a lot about AI concepts.',
-  },
-};
-
-// Form in submitting state
+export const Default: Story = {};
+export const EditMode: Story = { args: { reviewInput: review } };
 export const Submitting: Story = {
   args: {
     courseId: 'CS-6750',
     courseName: 'Human-Computer Interaction',
-    isSubmitting: true,
-    initialYear: 2024,
-    initialSemester: 'sp' as TSemesterId,
-    initialWorkload: 10,
-    initialDifficulty: 2 as TRatingScale,
-    initialOverall: 5 as TRatingScale,
+    reviewInput: {
+      ...review,
+      courseId: 'CS-6750',
+      semesterId: 'sp',
+      workload: 10,
+      difficulty: 2,
+      overall: 5,
+    },
+  },
+  parameters: { pending: 'review' },
+  play: async ({ canvas, userEvent }) => {
+    const hours = canvas.getByRole('textbox', { name: 'Weekly Workload' });
+    await fireEvent.change(hours, { target: { value: '12' } });
+    const submit = canvas.getByRole('button', { name: 'Update Review' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    await userEvent.click(submit);
+    await waitFor(() => expect(submit).not.toBeInTheDocument());
   },
 };
-
-// Partially filled form
 export const PartiallyFilled: Story = {
   args: {
     courseId: 'CS-6515',
-    courseName: 'Graduate Algorithms',
-    initialYear: 2024,
-    initialSemester: 'fa' as TSemesterId,
+    courseName: 'Introduction to Graduate Algorithms',
+  },
+  play: async ({ canvas, userEvent }) => {
+    const page = within(document.body);
+    for (const [field, value] of [
+      ['Semester', 'Fall'],
+      ['Year', '2024'],
+    ]) {
+      const input = canvas.getByLabelText(field);
+      await userEvent.click(input);
+      await userEvent.click(await page.findByRole('option', { name: value }));
+      await expect(input).toHaveValue(value);
+    }
+    await expect(
+      canvas.getByRole('button', { name: 'Submit Review' }),
+    ).toBeDisabled();
   },
 };
-
-// High workload course
 export const HighWorkloadCourse: Story = {
   args: {
     courseId: 'CS-6515',
-    courseName: 'Graduate Algorithms',
-    initialYear: 2024,
-    initialSemester: 'sp' as TSemesterId,
-    initialWorkload: 35,
-    initialDifficulty: 5 as TRatingScale,
-    initialOverall: 3 as TRatingScale,
+    courseName: 'Introduction to Graduate Algorithms',
+    reviewInput: {
+      ...review,
+      courseId: 'CS-6515',
+      semesterId: 'sp',
+      workload: 35,
+      difficulty: 5,
+      overall: 3,
+    },
   },
 };
-
-// Easy course
 export const EasyCourse: Story = {
   args: {
     courseId: 'CS-6035',
-    courseName: 'Intro to Information Security',
-    initialYear: 2024,
-    initialSemester: 'sm' as TSemesterId,
-    initialWorkload: 8,
-    initialDifficulty: 1 as TRatingScale,
-    initialOverall: 5 as TRatingScale,
+    courseName: 'Introduction to Information Security',
+    reviewInput: {
+      ...review,
+      courseId: 'CS-6035',
+      semesterId: 'sm',
+      workload: 8,
+      difficulty: 1,
+      overall: 5,
+    },
   },
 };
-
-// Mobile view
 export const MobileView: Story = {
-  args: {
-    courseId: 'CS-7637',
-    courseName: 'Knowledge-Based AI',
-  },
-  globals: {
-    viewport: { value: 'mobile1' },
-  },
+  globals: { viewport: { value: 'mobile1' } },
 };

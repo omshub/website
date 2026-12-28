@@ -132,6 +132,20 @@ it.each([
   },
 );
 
+it('links only to navigable parents from My Reviews', () => {
+  usePathname.mockReturnValue('/user/reviews');
+  render(
+    <MantineProvider>
+      <AutoBreadcrumbs />
+    </MantineProvider>,
+  );
+  const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+  expect(
+    trail.getAllByRole('link').map((link) => link.getAttribute('href')),
+  ).toEqual(['/']);
+  expect(trail.getByText('My Reviews')).toHaveAttribute('aria-current', 'page');
+});
+
 it('keeps the same navigation controls when leaving and returning to student tools', async () => {
   function navigation(path, theme) {
     usePathname.mockReturnValue(path);
@@ -152,16 +166,25 @@ it('keeps the same navigation controls when leaving and returning to student too
     rerender(navigation(path, desktop));
     const banner = within(screen.getByRole('banner'));
     expect(
-      banner.getByRole('button', { name: /^Search courses\s*⌘\s*K$/ }),
+      banner.getByRole('button', { name: 'Search courses' }),
     ).toBeEnabled();
+    expect(banner.getByRole('link', { name: 'Compare' })).toHaveAttribute(
+      'href',
+      '/compare',
+    );
     expect(banner.queryByRole('button', { name: /GitHub/ })).toBeNull();
     expect(banner.getByRole('link', { current: 'page' })).toHaveAttribute(
       'href',
       path,
     );
-    const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    const trail = within(
+      screen.getByRole('navigation', { name: 'Breadcrumb' }),
+    );
     expect(trail.getByText(label)).toHaveAttribute('aria-current', 'page');
-    expect(trail.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(trail.getByRole('link', { name: 'Home' })).toHaveAttribute(
+      'href',
+      '/',
+    );
   }
 
   rerender(navigation('/about'));
@@ -170,11 +193,48 @@ it('keeps the same navigation controls when leaving and returning to student too
     await screen.findByRole('dialog', { name: 'Navigation' }),
   );
   expect(drawer.getByRole('button', { name: 'Search courses' })).toBeEnabled();
+  expect(drawer.getByRole('link', { name: 'Compare' })).toHaveAttribute(
+    'href',
+    '/compare',
+  );
   expect(drawer.getByRole('link', { current: 'page' })).toHaveAttribute(
     'href',
     '/about',
   );
   expect(drawer.getByRole('button', { name: 'Sign In' })).toBeEnabled();
+});
+
+it('closes the drawer at the desktop breakpoint and leaves it closed on return', async () => {
+  const original = window.matchMedia;
+  window.matchMedia = (query) => ({
+    matches: query === '(min-width: 64em)',
+    addEventListener() {},
+    removeEventListener() {},
+  });
+  try {
+    const nav = (theme) => (
+      <MantineProvider theme={theme}>
+        <NavBarMantine />
+      </MantineProvider>
+    );
+    const { rerender } = render(nav());
+    const burger = screen.getByRole('button', { name: 'Open navigation menu' });
+    burger.focus();
+    fireEvent.click(burger);
+    const menu = await screen.findByRole('dialog', { name: 'Navigation' });
+    within(menu).getByRole('link', { name: 'Compare' }).focus();
+
+    rerender(nav(desktop));
+    await waitFor(() => expect(menu).not.toBeInTheDocument());
+    const main = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(main.getByRole('link', { name: 'Recents' })).toHaveFocus();
+
+    rerender(nav());
+    expect(burger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  } finally {
+    window.matchMedia = original;
+  }
 });
 
 it('announces the theme chosen in the desktop menu when it reopens', async () => {

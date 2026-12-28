@@ -1,30 +1,14 @@
 'use client';
 
 import ReviewCard from '@/components/ReviewCard';
-import { Review, TPayloadCoursesDataStatic } from '@/lib/types';
-import { mapSupabaseReviewToReview } from '@/lib/supabase/mappers';
-import {
-  Container,
-  Title,
-  Text,
-  Stack,
-  Paper,
-  Group,
-  Badge,
-  Box,
-  Anchor,
-  ThemeIcon,
-  Loader,
-  Center,
-  TextInput,
-  ActionIcon,
-  Button,
-} from '@mantine/core';
-import { useDebouncedValue } from '@mantine/hooks';
-import { IconMessageCircle, IconSearch, IconX } from '@tabler/icons-react';
+import type { Review, TPayloadCoursesDataStatic } from '@/lib/types';
+import { Anchor, Box, Container, Group, Stack, Text } from '@mantine/core';
+import { IconMessageCircle } from '@tabler/icons-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { GT_COLORS } from '@/lib/theme';
+import PageIntro from '../../_components/PageIntro';
+import PageState from '../../_components/PageState';
+import { ReviewPagination, ReviewSearch } from '../../_components/ReviewSearch';
+import { useReviewSearch } from '../../_components/useReviewSearch';
 
 interface RecentsContentProps {
   initialReviews: Review[];
@@ -32,168 +16,36 @@ interface RecentsContentProps {
   initialHasMore: boolean;
 }
 
-const PAGE_SIZE = 20;
-
 export default function RecentsContent({
   initialReviews,
   coursesDataStatic,
   initialHasMore,
 }: RecentsContentProps) {
-  const [reviews, setReviews] = useState<Review[]>(initialReviews);
-  const [hasMore, setHasMore] = useState(initialHasMore);
-  const [loading, setLoading] = useState(false);
-  const [offset, setOffset] = useState(initialReviews.length);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearch] = useDebouncedValue(searchQuery, 300);
-  const effectiveSearch =
-    debouncedSearch.trim().length >= 2 ? debouncedSearch.trim() : '';
-  const [isSearching, setIsSearching] = useState(false);
-  const pinFooterRef = useRef(false);
-
-  // Reset and search when debounced search changes
-  useEffect(() => {
-    const performSearch = async () => {
-      if (effectiveSearch === '') {
-        setReviews(initialReviews);
-        setHasMore(initialHasMore);
-        setOffset(initialReviews.length);
-        return;
-      }
-
-      setIsSearching(true);
-      setLoading(true);
-      try {
-        const searchParam = effectiveSearch
-          ? `&search=${encodeURIComponent(effectiveSearch)}`
-          : '';
-        const response = await fetch(`/api/reviews/recent?limit=${PAGE_SIZE}&offset=0${searchParam}`);
-        if (!response.ok) throw new Error('Failed to fetch');
-
-        const data = await response.json();
-        const newReviews = (data.reviews || []).map(mapSupabaseReviewToReview);
-
-        setReviews(newReviews);
-        setHasMore(data.pagination?.hasMore ?? false);
-        setOffset(newReviews.length);
-      } catch (error) {
-        console.error('Error searching reviews:', error);
-      } finally {
-        setLoading(false);
-        setIsSearching(false);
-      }
-    };
-
-    performSearch();
-  }, [effectiveSearch, initialHasMore, initialReviews]);
-
-  const loadMore = useCallback(async () => {
-    if (loading || !hasMore) return;
-    const footer = document.querySelector('footer');
-    pinFooterRef.current = !!footer && footer.getBoundingClientRect().top < window.innerHeight;
-
-    setLoading(true);
-    try {
-      const searchParam = effectiveSearch
-        ? `&search=${encodeURIComponent(effectiveSearch)}`
-        : '';
-      const response = await fetch(`/api/reviews/recent?limit=${PAGE_SIZE}&offset=${offset}${searchParam}`);
-      if (!response.ok) throw new Error('Failed to fetch');
-
-      const data = await response.json();
-      const newReviews = (data.reviews || []).map(mapSupabaseReviewToReview);
-
-      setReviews((prev) => [...prev, ...newReviews]);
-      setHasMore(data.pagination?.hasMore ?? false);
-      setOffset((prev) => prev + newReviews.length);
-    } catch (error) {
-      console.error('Error loading more reviews:', error);
-    } finally {
-      setLoading(false);
-    }
-  }, [loading, hasMore, offset, effectiveSearch]);
-
-  useLayoutEffect(() => {
-    if (!pinFooterRef.current) return;
-    pinFooterRef.current = false;
-    document.querySelector('footer')?.scrollIntoView({ block: 'end', behavior: 'auto' });
-  }, [reviews]);
-
+  const search = useReviewSearch({ initialReviews, initialHasMore });
   return (
     <Box>
-      {/* Hero Section */}
-      <Box
-        py="xl"
-        style={{
-          background: `linear-gradient(135deg, ${GT_COLORS.navy} 0%, #00243f 100%)`,
-        }}
-      >
-        <Container size="lg">
-          <Stack align="center" gap="md">
-            <Badge
-              size="lg"
-              variant="gradient"
-              gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
-            >
-              Community Reviews
-            </Badge>
-            <Title order={1} c="white" ta="center">
-              Recent Reviews
-            </Title>
-            <Text c="white" ta="center" size="lg" style={{ opacity: 0.9 }} maw={500}>
-              The latest course reviews from the Georgia Tech OMS community
-            </Text>
-          </Stack>
-        </Container>
-      </Box>
-
-      <Container size="lg" py="xl">
-        {/* Search Input */}
-        <Paper p="md" radius="lg" withBorder mb="xl">
-          <TextInput
-            placeholder="Search reviews..."
-            leftSection={<IconSearch size={16} />}
-            rightSection={
-              searchQuery ? (
-                <ActionIcon
-                  size="sm"
-                  variant="subtle"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                >
-                  <IconX size={14} />
-                </ActionIcon>
-              ) : isSearching ? (
-                <Loader size="xs" />
-              ) : null
-            }
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.currentTarget.value)}
-            aria-label="Search reviews"
-          />
-          {effectiveSearch && (
-            <Text size="sm" c="grayMatter" mt="xs">
-              {reviews.length} result{reviews.length !== 1 ? 's' : ''} for "{effectiveSearch}"
-            </Text>
-          )}
-        </Paper>
-
-        {/* Reviews List */}
-        <Stack gap="md">
-          {reviews.map((review: Review) => (
+      <PageIntro
+        badge='Community Reviews'
+        title='Recent Reviews'
+        description='The latest course reviews from the Georgia Tech OMS community'
+      />
+      <Container size='lg' py='xl'>
+        <ReviewSearch search={search} />
+        <Stack gap='md'>
+          {search.reviews.map((review) => (
             <Box key={review.reviewId}>
-              {/* Course Link Header */}
-              <Group mb="xs" gap="xs">
+              <Group mb='xs' gap='xs'>
                 <Anchor
                   component={Link}
                   href={`/course/${review.courseId}`}
                   prefetch={false}
                   fw={600}
-                  size="sm"
-                  c="boldBlue"
+                  size='sm'
+                  c='boldBlue'
                 >
                   {review.courseId}: {coursesDataStatic[review.courseId]?.name}
                 </Anchor>
-                <Text size="xs" c="grayMatter" suppressHydrationWarning>
+                <Text size='xs' c='dimmed' suppressHydrationWarning>
                   {new Date(review.created).toLocaleDateString('en-US', {
                     year: 'numeric',
                     month: 'short',
@@ -202,48 +54,18 @@ export default function RecentsContent({
                   })}
                 </Text>
               </Group>
-              <ReviewCard {...review} searchHighlight={effectiveSearch} />
+              <ReviewCard {...review} searchHighlight={search.term} />
             </Box>
           ))}
         </Stack>
-
-        <Box py="xl">
-          {loading && (
-            <Center>
-              <Loader color={GT_COLORS.techGold} size="md" />
-            </Center>
-          )}
-          {!loading && hasMore && (
-            <Center>
-              <Button variant="subtle" color="gray" onClick={loadMore}>
-                Load more reviews
-              </Button>
-            </Center>
-          )}
-          {!hasMore && reviews.length > 0 && (
-            <Center>
-              <Text size="sm" c="grayMatter">
-                You've reached the end
-              </Text>
-            </Center>
-          )}
-        </Box>
-
-        {/* Empty State */}
-        {reviews.length === 0 && !loading && (
-          <Paper p="xl" radius="lg" withBorder ta="center">
-            <Stack align="center" gap="md">
-              <ThemeIcon size={60} radius="xl" variant="light" color="gray">
-                <IconMessageCircle size={30} />
-              </ThemeIcon>
-              <Title order={3} c="grayMatter">
-                No recent reviews
-              </Title>
-              <Text c="grayMatter" size="sm">
-                Be the first to share your course experience!
-              </Text>
-            </Stack>
-          </Paper>
+        <ReviewPagination search={search} />
+        {!search.filtered && initialReviews.length === 0 && (
+          <PageState
+            icon={<IconMessageCircle size={30} />}
+            order={2}
+            title='No recent reviews'
+            description='Be the first to share your course experience!'
+          />
         )}
       </Container>
     </Box>

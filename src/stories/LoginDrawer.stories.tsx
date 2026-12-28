@@ -1,116 +1,109 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import { LoginDrawerStory } from '../../.storybook/examples/LoginDrawerStory';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { Button } from '@mantine/core';
+import { useFocusReturn } from '@mantine/hooks';
+import LoginDrawer from '@/components/LoginDrawer';
+import { student } from '../../.storybook/student';
 
-const meta: Meta<typeof LoginDrawerStory> = {
+function SignIn({ opened }: { opened: boolean }) {
+  const [visible, setVisible] = useState(opened);
+  useFocusReturn({ opened: visible });
+  return (
+    <>
+      <Button onClick={() => setVisible(true)}>Sign In</Button>
+      <LoginDrawer opened={visible} onClose={() => setVisible(false)} />
+    </>
+  );
+}
+
+const meta = {
   title: 'Components/LoginDrawer',
-  component: LoginDrawerStory,
-  parameters: {
-    layout: 'fullscreen',
-    docs: {
-      description: {
-        component: 'Login drawer with email OTP authentication and social login providers (Google, GitHub).',
-      },
-    },
-  },
-  argTypes: {
-    opened: { control: 'boolean' },
-    isLoading: { control: 'boolean' },
-    loadingProvider: {
-      control: 'select',
-      options: [null, 'magic', 'otp', 'google', 'github'],
-    },
-    emailError: { control: 'text' },
-    otpSent: { control: 'boolean' },
-  },
-};
+  component: LoginDrawer,
+  parameters: { layout: 'fullscreen' },
+  args: { opened: true },
+  render: ({ opened }) => <SignIn key={String(opened)} opened={opened} />,
+} satisfies Meta<typeof LoginDrawer>;
 
 export default meta;
-type Story = StoryObj<typeof LoginDrawerStory>;
+type Story = StoryObj<typeof LoginDrawer>;
 
-// Default opened state
-export const Default: Story = {
-  args: {
-    opened: true,
-  },
-};
+async function sendCode(email: string) {
+  const page = within(document.body);
+  await fireEvent.change(await page.findByLabelText('Email address'), {
+    target: { value: email },
+  });
+  await userEvent.click(page.getByRole('button', { name: 'Email me a code' }));
+  return page;
+}
 
-// Closed state (shows how to trigger)
-export const Closed: Story = {
-  args: {
-    opened: false,
-  },
-};
+async function enterCode() {
+  const page = await sendCode(student.email);
+  const dialog = await page.findByRole('dialog', { name: 'Enter Code' });
+  await expect(within(dialog).getByRole('status')).toHaveTextContent(
+    'Enter the 8-digit code from your email.',
+  );
+  return within(dialog).getAllByLabelText('Verification code');
+}
 
-// With email validation error
+export const Default: Story = {};
+export const Closed: Story = { args: { opened: false } };
 export const WithEmailError: Story = {
-  args: {
-    opened: true,
-    emailError: 'Please enter a valid email address',
+  play: async () => {
+    const page = await sendCode('student');
+    await waitFor(
+      () =>
+        expect(
+          page.getByText('Please enter a valid email address'),
+        ).toBeVisible(),
+      { timeout: 6000 },
+    );
   },
 };
-
-// Loading state - magic link
 export const LoadingMagicLink: Story = {
-  args: {
-    opened: true,
-    isLoading: true,
-    loadingProvider: 'magic',
+  parameters: { pending: 'magic' },
+  play: async () => {
+    const page = await sendCode(student.email);
+    await expect(page.getByLabelText('Email address')).toBeDisabled();
   },
 };
-
-// Loading state - Google
 export const LoadingGoogle: Story = {
-  args: {
-    opened: true,
-    isLoading: true,
-    loadingProvider: 'google',
+  parameters: { pending: 'google' },
+  play: async () => {
+    const page = within(document.body);
+    await userEvent.click(
+      await page.findByRole('button', { name: 'Continue with Google' }),
+    );
+    await expect(page.getByLabelText('Email address')).toBeDisabled();
   },
 };
-
-// Loading state - GitHub
 export const LoadingGitHub: Story = {
-  args: {
-    opened: true,
-    isLoading: true,
-    loadingProvider: 'github',
+  parameters: { pending: 'github' },
+  play: async () => {
+    const page = within(document.body);
+    await userEvent.click(
+      await page.findByRole('button', { name: 'Continue with GitHub' }),
+    );
+    await expect(page.getByLabelText('Email address')).toBeDisabled();
   },
 };
-
-// OTP Verification View
 export const OTPVerification: Story = {
-  args: {
-    opened: true,
-    otpSent: true,
+  play: async () => {
+    await expect(await enterCode()).toHaveLength(8);
   },
 };
-
-// OTP Verification - Loading
 export const OTPVerificationLoading: Story = {
-  args: {
-    opened: true,
-    otpSent: true,
-    isLoading: true,
-    loadingProvider: 'otp',
+  parameters: { pending: 'otp' },
+  play: async () => {
+    const fields = await enterCode();
+    await fireEvent.change(fields[0], { target: { value: '12345678' } });
+    await expect(fields[0]).toBeDisabled();
   },
 };
-
-// Mobile view
 export const MobileView: Story = {
-  args: {
-    opened: true,
-  },
-  globals: {
-    viewport: { value: 'mobile1' },
-  },
+  globals: { viewport: { value: 'mobile1' } },
 };
-
-// Mobile view - OTP
 export const MobileViewOTP: Story = {
-  args: {
-    opened: true,
-    otpSent: true,
-  },
-  globals: {
-    viewport: { value: 'mobile1' },
-  },
+  ...OTPVerification,
+  globals: { viewport: { value: 'mobile1' } },
 };

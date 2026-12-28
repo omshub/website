@@ -1,14 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { HeroSectionStory } from '../../../.storybook/examples/HeroSectionStory';
+import HeroSection from '../../../app/_components/HeroSection';
+import { withSearch } from '../../../.storybook/search';
 
-const meta: Meta<typeof HeroSectionStory> = {
+const meta: Meta<typeof HeroSection> = {
   title: 'Home/HeroSection',
-  component: HeroSectionStory,
+  component: HeroSection,
+  decorators: [withSearch],
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'Hero section for the home page with background image, program badge, title, description, stats cards, and search button.',
+        component:
+          'Hero section for the home page with background image, program badge, title, description, stats cards, and search button.',
       },
     },
   },
@@ -20,7 +23,7 @@ const meta: Meta<typeof HeroSectionStory> = {
 };
 
 export default meta;
-type Story = StoryObj<typeof HeroSectionStory>;
+type Story = StoryObj<typeof HeroSection>;
 
 // Default with realistic stats
 export const Default: Story = {

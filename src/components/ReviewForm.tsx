@@ -53,8 +53,8 @@ export const loadTipTapEditor = () => import('@/components/TipTapEditor');
 const TipTapEditor = dynamic(loadTipTapEditor, {
   ssr: false,
   loading: () => (
-    <Box p="xl" ta="center">
-      <Loader color={GT_COLORS.techGold} size="sm" />
+    <Box p='xl' ta='center'>
+      <Loader color={GT_COLORS.techGold} size='sm' />
     </Box>
   ),
 });
@@ -100,7 +100,7 @@ const overallLabels = ['Terrible', 'Poor', 'Average', 'Good', 'Excellent'];
 export const buildReviewPayload = (
   courseId: TCourseId,
   data: ReviewFormInputs,
-  currentTime = Date.now()
+  currentTime = Date.now(),
 ) => {
   const semesterId = data.semesterId as TSemesterId;
   const year = Number(data.year);
@@ -120,9 +120,10 @@ export const canSubmitReview = (
   courseId: TCourseId,
   data: ReviewFormInputs,
   user: unknown,
-  isGoodSubmission: boolean
-) => Boolean(
-  isGoodSubmission &&
+  isGoodSubmission: boolean,
+) =>
+  Boolean(
+    isGoodSubmission &&
     user &&
     (user as { id?: string; email?: string }).id &&
     (user as { id?: string; email?: string }).email &&
@@ -131,13 +132,13 @@ export const canSubmitReview = (
     data.semesterId &&
     data.difficulty &&
     data.overall &&
-    data.workload
-);
+    data.workload,
+  );
 
 export const submitReviewRequest = async (
   courseId: TCourseId,
   data: ReviewFormInputs,
-  reviewInput: TNullable<Review>
+  reviewInput: TNullable<Review>,
 ) => {
   const payload = buildReviewPayload(courseId, data);
   if (reviewInput?.reviewId) {
@@ -173,7 +174,7 @@ export const submitReviewAndNotify = async (
   data: ReviewFormInputs,
   reviewInput: TNullable<Review>,
   handleReviewModalClose: () => void,
-  reload = () => window.location.reload()
+  reload = () => window.location.reload(),
 ) => {
   try {
     const payload = await submitReviewRequest(courseId, data, reviewInput);
@@ -194,7 +195,9 @@ export const submitReviewAndNotify = async (
   }
 };
 
-export const fetchUserReviews = async (_userId?: string): Promise<TUserReviews> => {
+export const fetchUserReviews = async (
+  _userId?: string,
+): Promise<TUserReviews> => {
   try {
     const response = await fetch('/api/user/reviews');
     if (response.ok) {
@@ -256,12 +259,17 @@ const ReviewForm = ({
   const watchOverall = watch('overall');
 
   const onSubmit: SubmitHandler<ReviewFormInputs> = async (
-    data: ReviewFormInputs
+    data: ReviewFormInputs,
   ) => {
     const isGoodSubmission = await trigger();
 
     if (canSubmitReview(courseId, data, user, isGoodSubmission)) {
-      await submitReviewAndNotify(courseId, data, reviewInput, handleReviewModalClose);
+      await submitReviewAndNotify(
+        courseId,
+        data,
+        reviewInput,
+        handleReviewModalClose,
+      );
     }
   };
 
@@ -293,31 +301,34 @@ const ReviewForm = ({
   ];
 
   return (
-    <Stack gap="lg">
+    <Stack gap='lg'>
       {/* Semester & Year Selection */}
-      <Paper p="md" radius="md" withBorder>
-        <Group gap="xs" mb="md">
-          <ThemeIcon size="sm" variant="light" color="blue">
+      <Paper p='md' radius='md' withBorder>
+        <Group gap='xs' mb='md'>
+          <ThemeIcon size='sm' variant='light' color='blue'>
             <IconCalendar size={14} />
           </ThemeIcon>
-          <Text size="sm" fw={600}>When did you take this course?</Text>
+          <Text size='sm' fw={600}>
+            When did you take this course?
+          </Text>
         </Group>
 
         <Box
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(2, 1fr)',
+            gridTemplateColumns:
+              'repeat(auto-fit, minmax(min(12rem, 100%), 1fr))',
             gap: '1rem',
           }}
         >
           <Controller
             control={control}
-            name="semesterId"
+            name='semesterId'
             render={({ field }) => (
               <Select
                 {...field}
-                label="Semester"
-                placeholder="Select semester"
+                label='Semester'
+                placeholder='Select semester'
                 value={field.value ?? null}
                 disabled={Boolean(reviewInput?.reviewId)}
                 data={semesterOptions}
@@ -342,14 +353,17 @@ const ReviewForm = ({
                 ? {}
                 : {
                     validateSemesterGivenYear: (semester) => {
-                      return validateSemesterYear(semester, getValues()['year']);
+                      return validateSemesterYear(
+                        semester,
+                        getValues()['year'],
+                      );
                     },
                     validateNotTakenCourse: (semester) => {
                       return validateUserNotTakenCourse(
                         userReviewKeys,
                         courseId,
                         semester,
-                        getValues()?.year
+                        getValues()?.year,
                       );
                     },
                   },
@@ -358,12 +372,12 @@ const ReviewForm = ({
 
           <Controller
             control={control}
-            name="year"
+            name='year'
             render={({ field }) => (
               <Select
                 {...field}
-                label="Year"
-                placeholder="Select year"
+                label='Year'
+                placeholder='Select year'
                 value={field.value ? String(field.value) : null}
                 onChange={(val) => {
                   field.onChange(val ? Number(val) : null);
@@ -388,14 +402,17 @@ const ReviewForm = ({
                 ? {}
                 : {
                     validateYearGivenSemester: (year) => {
-                      return validateSemesterYear(getValues()?.semesterId, year);
+                      return validateSemesterYear(
+                        getValues()?.semesterId,
+                        year,
+                      );
                     },
                     validateNotTakenCourse: (year) => {
                       return validateUserNotTakenCourse(
                         userReviewKeys,
                         courseId,
                         getValues()?.semesterId,
-                        year
+                        year,
                       );
                     },
                   },
@@ -405,50 +422,77 @@ const ReviewForm = ({
 
         {(errors.year?.type === 'validateYearGivenSemester' ||
           errors.semesterId?.type === 'validateSemesterGivenYear') && (
-          <Alert icon={<IconAlertCircle size={16} />} color="orange" mt="sm" radius="md">
-            Please wait until {fallbackDates[getValues().semesterId!]} to review this course for{' '}
-            {mapSemesterIdToName[`${getValues().semesterId!}`]} {getValues()['year']}
+          <Alert
+            icon={<IconAlertCircle size={16} />}
+            color='orange'
+            mt='sm'
+            radius='md'
+          >
+            Please wait until {fallbackDates[getValues().semesterId!]} to review
+            this course for {mapSemesterIdToName[`${getValues().semesterId!}`]}{' '}
+            {getValues()['year']}
           </Alert>
         )}
         {(errors.year?.type === 'validateNotTakenCourse' ||
           errors.semesterId?.type === 'validateNotTakenCourse') && (
-          <Alert icon={<IconAlertCircle size={16} />} color="red" mt="sm" radius="md">
+          <Alert
+            icon={<IconAlertCircle size={16} />}
+            color='red'
+            mt='sm'
+            radius='md'
+          >
             You've already reviewed this course for this semester and year.
           </Alert>
         )}
       </Paper>
 
       {/* Ratings Section */}
-      <Paper p="md" radius="md" withBorder>
-        <Text size="sm" fw={600} mb="md">Rate your experience</Text>
+      <Paper p='md' radius='md' withBorder>
+        <Text size='sm' fw={600} mb='md'>
+          Rate your experience
+        </Text>
 
-        <Stack gap="xl">
+        <Stack gap='xl'>
           {/* Workload */}
           <Box>
-            <Group justify="space-between" mb="xs">
-              <Group gap="xs">
-                <ThemeIcon size="sm" variant="light" color="cyan">
-                  <IconClock size={14} />
-                </ThemeIcon>
-                <Text size="sm" fw={500}>Weekly Workload</Text>
-              </Group>
-              <Badge variant="light" color="cyan">
-                {watchWorkload || '—'} hrs/week
-              </Badge>
-            </Group>
             <Controller
               control={control}
-              name="workload"
+              name='workload'
               render={({ field }) => (
                 <NumberInput
                   {...field}
-                  placeholder="Enter hours per week"
+                  label={
+                    <>
+                      <IconClock size={16} aria-hidden />
+                      Weekly Workload
+                      <Badge
+                        component='span'
+                        variant='light'
+                        color='cyan'
+                        c='var(--mantine-color-text)'
+                        ml='auto'
+                        aria-hidden
+                      >
+                        {watchWorkload || '—'} hrs/week
+                      </Badge>
+                    </>
+                  }
+                  placeholder='Enter hours per week'
                   min={1}
                   max={60}
                   value={field.value ?? ''}
-                  onChange={(val) => field.onChange(typeof val === 'number' ? val : null)}
-                  suffix=" hours/week"
+                  onChange={(val) =>
+                    field.onChange(typeof val === 'number' ? val : null)
+                  }
+                  suffix=' hours/week'
                   styles={{
+                    label: {
+                      display: 'flex',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 'var(--mantine-spacing-xs)',
+                      marginBottom: 'var(--mantine-spacing-xs)',
+                    },
                     input: {
                       textAlign: 'center',
                       fontWeight: 500,
@@ -472,17 +516,26 @@ const ReviewForm = ({
 
           {/* Difficulty */}
           <Box>
-            <Group justify="space-between" mb="sm">
-              <Group gap="xs">
-                <ThemeIcon size="sm" variant="light" color="red">
+            <Group justify='space-between' mb='sm'>
+              <Group gap='xs'>
+                <ThemeIcon size='sm' variant='light' color='red'>
                   <IconBrain size={14} />
                 </ThemeIcon>
-                <Text size="sm" fw={500}>Difficulty</Text>
+                <Text size='sm' fw={500}>
+                  Difficulty
+                </Text>
               </Group>
               {watchDifficulty && (
                 <Badge
-                  variant="light"
-                  color={watchDifficulty <= 2 ? 'green' : watchDifficulty <= 3 ? 'yellow' : 'red'}
+                  variant='light'
+                  c='var(--mantine-color-text)'
+                  color={
+                    watchDifficulty <= 2
+                      ? 'green'
+                      : watchDifficulty <= 3
+                        ? 'yellow'
+                        : 'red'
+                  }
                 >
                   {difficultyLabels[(watchDifficulty || 1) - 1]}
                 </Badge>
@@ -490,26 +543,42 @@ const ReviewForm = ({
             </Group>
             <Controller
               control={control}
-              name="difficulty"
+              name='difficulty'
               render={({ field }) => (
-                <Box px="xs">
+                <Box px='xs'>
                   <Rating
                     {...field}
                     value={field.value ?? 0}
-                    size="xl"
+                    size='xl'
                     count={5}
                     highlightSelectedOnly
-                    emptySymbol={<IconBrain size={28} color="var(--mantine-color-gray-4)" />}
-                    fullSymbol={<IconBrain size={28} color={GT_COLORS.newHorizon} />}
+                    role='radiogroup'
+                    aria-label='Difficulty'
+                    getSymbolLabel={(value) =>
+                      difficultyLabels[value - 1] ?? 'Not rated'
+                    }
+                    emptySymbol={
+                      <IconBrain
+                        size={28}
+                        color='var(--mantine-color-gray-4)'
+                      />
+                    }
+                    fullSymbol={
+                      <IconBrain size={28} color={GT_COLORS.newHorizon} />
+                    }
                     styles={{
                       symbolGroup: {
                         gap: 8,
                       },
                     }}
                   />
-                  <Group justify="space-between" mt="xs">
-                    <Text size="xs" c="dimmed">Very Easy</Text>
-                    <Text size="xs" c="dimmed">Very Hard</Text>
+                  <Group justify='space-between' mt='xs'>
+                    <Text size='xs' c='dimmed'>
+                      Very Easy
+                    </Text>
+                    <Text size='xs' c='dimmed'>
+                      Very Hard
+                    </Text>
                   </Group>
                 </Box>
               )}
@@ -524,17 +593,26 @@ const ReviewForm = ({
 
           {/* Overall */}
           <Box>
-            <Group justify="space-between" mb="sm">
-              <Group gap="xs">
-                <ThemeIcon size="sm" variant="light" color="green">
+            <Group justify='space-between' mb='sm'>
+              <Group gap='xs'>
+                <ThemeIcon size='sm' variant='light' color='green'>
                   <IconThumbUp size={14} />
                 </ThemeIcon>
-                <Text size="sm" fw={500}>Overall Rating</Text>
+                <Text size='sm' fw={500}>
+                  Overall Rating
+                </Text>
               </Group>
               {watchOverall && (
                 <Badge
-                  variant="light"
-                  color={watchOverall >= 4 ? 'green' : watchOverall >= 3 ? 'blue' : 'red'}
+                  variant='light'
+                  c='var(--mantine-color-text)'
+                  color={
+                    watchOverall >= 4
+                      ? 'green'
+                      : watchOverall >= 3
+                        ? 'blue'
+                        : 'red'
+                  }
                 >
                   {overallLabels[(watchOverall || 1) - 1]}
                 </Badge>
@@ -542,26 +620,42 @@ const ReviewForm = ({
             </Group>
             <Controller
               control={control}
-              name="overall"
+              name='overall'
               render={({ field }) => (
-                <Box px="xs">
+                <Box px='xs'>
                   <Rating
                     {...field}
                     value={field.value ?? 0}
-                    size="xl"
+                    size='xl'
                     count={5}
                     highlightSelectedOnly
-                    emptySymbol={<IconThumbUp size={28} color="var(--mantine-color-gray-4)" />}
-                    fullSymbol={<IconThumbUp size={28} color={GT_COLORS.canopyLime} />}
+                    role='radiogroup'
+                    aria-label='Overall Rating'
+                    getSymbolLabel={(value) =>
+                      overallLabels[value - 1] ?? 'Not rated'
+                    }
+                    emptySymbol={
+                      <IconThumbUp
+                        size={28}
+                        color='var(--mantine-color-gray-4)'
+                      />
+                    }
+                    fullSymbol={
+                      <IconThumbUp size={28} color={GT_COLORS.canopyLime} />
+                    }
                     styles={{
                       symbolGroup: {
                         gap: 8,
                       },
                     }}
                   />
-                  <Group justify="space-between" mt="xs">
-                    <Text size="xs" c="dimmed">Terrible</Text>
-                    <Text size="xs" c="dimmed">Excellent</Text>
+                  <Group justify='space-between' mt='xs'>
+                    <Text size='xs' c='dimmed'>
+                      Terrible
+                    </Text>
+                    <Text size='xs' c='dimmed'>
+                      Excellent
+                    </Text>
                   </Group>
                 </Box>
               )}
@@ -575,47 +669,50 @@ const ReviewForm = ({
       </Paper>
 
       {/* Review Body */}
-      <Paper p="md" radius="md" withBorder>
-        <Group gap="xs" mb="md">
-          <ThemeIcon size="sm" variant="light" color="grape">
+      <Paper p='md' radius='md' withBorder>
+        <Group gap='xs' mb='md'>
+          <ThemeIcon size='sm' variant='light' color='grape'>
             <IconPencil size={14} />
           </ThemeIcon>
-          <Text size="sm" fw={600}>Your Review</Text>
+          <Text size='sm' fw={600}>
+            Your Review
+          </Text>
         </Group>
-        <Text size="xs" c="dimmed" mb="sm">
-          Share your experience with the course. What did you learn? What was challenging?
-          Would you recommend it? Markdown formatting is supported.
+        <Text size='xs' c='dimmed' mb='sm'>
+          Share your experience with the course. What did you learn? What was
+          challenging? Would you recommend it? Markdown formatting is supported.
         </Text>
         <Controller
           control={control}
-          name="body"
+          name='body'
           render={({ field }) => (
             <TipTapEditor
               onChange={(body: string) => {
                 setValue('body', body, { shouldDirty: true });
               }}
               initialValue={field.value}
-              placeholder="Share your experience with this course. What did you learn? What were the assignments like? Would you recommend it to other students?"
+              placeholder='Share your experience with this course. What did you learn? What were the assignments like? Would you recommend it to other students?'
             />
           )}
         />
       </Paper>
 
       {/* Submit Button */}
-      <Group justify="flex-end" mt="md">
+      <Group justify='flex-end' mt='md'>
         <Button
-          variant="subtle"
-          color="gray"
+          variant='subtle'
+          color='gray'
+          c='var(--mantine-color-text)'
           onClick={handleReviewModalClose}
         >
           Cancel
         </Button>
         {isSubmitting ? (
-          <Loader color={GT_COLORS.techGold} size="sm" />
+          <Loader color={GT_COLORS.techGold} size='sm' />
         ) : (
           <Button
             disabled={!isDirty || !isValid || isSubmitting}
-            variant="filled"
+            variant='filled'
             leftSection={<IconCheck size={18} />}
             onClick={handleSubmit(onSubmit)}
             style={{
@@ -637,14 +734,14 @@ export const getYearRange = () => {
   const limitYear = 5;
   return Array.from(
     { length: currentYear - programStart - limitYear + 1 },
-    (_, i) => currentYear + i * -1
+    (_, i) => currentYear + i * -1,
   );
 };
 
 export const validateSemesterYear = (
   semester: TNullable<string>,
   year: TNullable<number>,
-  now = new Date()
+  now = new Date(),
 ) => {
   if (semester && year) {
     const currentYear = now.getFullYear();
@@ -669,16 +766,14 @@ export const validateUserNotTakenCourse = (
   userReviews: TUserReviews | Record<string, never> | string[],
   courseId: TCourseId,
   semester: TNullable<string>,
-  year: TNullable<number>
+  year: TNullable<number>,
 ) => {
   if (semester && year) {
     const objKey = `${courseId}-${year}-${mapSemsterIdToTerm[semester]}`;
     const reviewKeys = Array.isArray(userReviews)
       ? userReviews
       : Object.keys(userReviews);
-    return reviewKeys.find((key) => key.includes(objKey))
-      ? false
-      : true;
+    return reviewKeys.find((key) => key.includes(objKey)) ? false : true;
   }
 };
 

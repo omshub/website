@@ -20,7 +20,10 @@ const config: StorybookConfig = {
     mergeConfig(config, {
       resolve: {
         // The app tsconfig excludes stories, so its path plugin skips their imports.
-        alias: { '@': resolve('src') },
+        alias: {
+          '@/lib/supabase/client': resolve('.storybook/student.ts'),
+          '@': resolve('src'),
+        },
         preserveSymlinks: false,
       },
       optimizeDeps: { include: ['@mantine/core', '@mantine/hooks'] },
