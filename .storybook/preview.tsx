@@ -18,7 +18,13 @@ function Theme({ scheme }: { scheme: 'light' | 'dark' }) {
       setColorScheme(scheme);
     }
   }, [scheme, setColorScheme]);
-  return <style>{':root { --font-inter: Inter; }'}</style>;
+  return (
+    <style>{`
+      :root { --font-inter: Inter; }
+      /* Empty fixed notification regions otherwise extend every snapshot to the viewport bottom. */
+      .mantine-Notifications-root:has(> div:only-child:empty) { display: contents; }
+    `}</style>
+  );
 }
 
 const preview: Preview = {
