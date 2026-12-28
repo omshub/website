@@ -1,16 +1,20 @@
 import React from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { Hero } from '@/components/Hero';
+import { withSearch } from '../../../.storybook/search';
 import { IconBook, IconMessage, IconStar } from '@tabler/icons-react';
 
 const meta: Meta<typeof Hero> = {
   title: 'General/Hero',
   component: Hero,
+  args: { backgroundImage: '/gt_quad.webp' },
+  decorators: [withSearch],
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'Hero section component with background image, optional search button, and statistics display.',
+        component:
+          'Standalone Hero examples, not route previews. The home page uses Home/HeroSection.',
       },
     },
   },
@@ -41,7 +45,8 @@ type Story = StoryObj<typeof Hero>;
 export const Default: Story = {
   args: {
     title: 'OMSHub',
-    subtitle: 'Your comprehensive guide to Georgia Tech Online Master of Science courses. Read reviews, compare workloads, and make informed decisions about your degree path.',
+    subtitle:
+      'Your comprehensive guide to Georgia Tech Online Master of Science courses. Read reviews, compare workloads, and make informed decisions about your degree path.',
   },
 };
 
@@ -49,7 +54,8 @@ export const Default: Story = {
 export const WithSearch: Story = {
   args: {
     title: 'Find Your Perfect Course',
-    subtitle: 'Explore course reviews from fellow students to make informed decisions about your academic journey.',
+    subtitle:
+      'Explore course reviews from fellow students to make informed decisions about your academic journey.',
     showSearch: true,
   },
 };
@@ -58,8 +64,9 @@ export const WithSearch: Story = {
 export const WithCustomBackground: Story = {
   args: {
     title: 'Welcome to OMSHub',
-    subtitle: 'The community-driven platform for Georgia Tech OMS course reviews and insights.',
-    backgroundImage: '/static/gt-campus.jpg',
+    subtitle:
+      'The community-driven platform for Georgia Tech OMS course reviews and insights.',
+    backgroundImage: '/gt_quad.jpg',
     showSearch: true,
   },
 };
@@ -82,8 +89,9 @@ export const WithStats: Story = {
 export const FullFeatured: Story = {
   args: {
     title: 'Georgia Tech OMS Hub',
-    subtitle: 'Make informed decisions about your online master\'s degree with real reviews from real students.',
-    backgroundImage: '/static/gt-campus.jpg',
+    subtitle:
+      "Make informed decisions about your online master's degree with real reviews from real students.",
+    backgroundImage: '/gt_quad.jpg',
     showSearch: true,
     stats: [
       { icon: <IconBook size={24} />, value: '150+', label: 'Courses' },
@@ -105,7 +113,8 @@ export const RecentsPage: Story = {
 export const AboutPage: Story = {
   args: {
     title: 'About OMSHub',
-    subtitle: 'Learn about our mission to help students succeed in their Georgia Tech online master\'s journey.',
+    subtitle:
+      "Learn about our mission to help students succeed in their Georgia Tech online master's journey.",
   },
 };
 
@@ -120,8 +129,10 @@ export const ShortContent: Story = {
 // Long content hero
 export const LongContent: Story = {
   args: {
-    title: 'Understanding Knowledge-Based Artificial Intelligence and Cognitive Systems',
-    subtitle: 'The twin goals of knowledge-based artificial intelligence (AI) are to build AI agents capable of human-level intelligence and gain insights into human cognition. This course provides an in-depth exploration of cognitive architectures, analogical reasoning, and case-based reasoning approaches that form the foundation of intelligent systems.',
+    title:
+      'Understanding Knowledge-Based Artificial Intelligence and Cognitive Systems',
+    subtitle:
+      'The twin goals of knowledge-based artificial intelligence (AI) are to build AI agents capable of human-level intelligence and gain insights into human cognition. This course provides an in-depth exploration of cognitive architectures, analogical reasoning, and case-based reasoning approaches that form the foundation of intelligent systems.',
     showSearch: true,
   },
 };

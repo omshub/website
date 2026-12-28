@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import { fn } from 'storybook/test';
 import { Box } from '@mantine/core';
 import TipTapEditor from '@/components/TipTapEditor';
 
@@ -27,7 +28,7 @@ const meta: Meta<typeof TipTapEditor> = {
   },
   decorators: [
     (Story) => (
-      <Box p="md" maw={800} mx="auto">
+      <Box p='md' maw={800} mx='auto'>
         <Story />
       </Box>
     ),
@@ -40,7 +41,7 @@ type Story = StoryObj<typeof TipTapEditor>;
 // Default empty editor with default placeholder
 export const Default: Story = {
   args: {
-    onChange: (content: string) => console.log('onChange', content),
+    onChange: fn(),
   },
 };
 
@@ -48,7 +49,7 @@ export const Default: Story = {
 export const WithInitialContent: Story = {
   args: {
     initialValue: '<p>This is a great course!</p>',
-    onChange: (content: string) => console.log('onChange', content),
+    onChange: fn(),
   },
 };
 
@@ -56,7 +57,7 @@ export const WithInitialContent: Story = {
 export const CustomPlaceholder: Story = {
   args: {
     placeholder: 'Write your review here...',
-    onChange: (content: string) => console.log('onChange', content),
+    onChange: fn(),
   },
 };
 
@@ -67,6 +68,6 @@ export const WithRichContent: Story = {
 <p>This course covers <strong>machine learning</strong> fundamentals.</p>
 <ul><li>Great lectures</li><li>Challenging assignments</li></ul>
 <blockquote>Highly recommended!</blockquote>`,
-    onChange: (content: string) => console.log('onChange', content),
+    onChange: fn(),
   },
 };

@@ -1,146 +1,140 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import { Box } from '@mantine/core';
-import { CourseActionBarStory } from '../../../.storybook/examples/CourseActionBarStory';
+import { expect, waitFor } from 'storybook/test';
+import { Container, Modal, Stack, Title } from '@mantine/core';
+import CourseActionBar from '@/components/CourseActionBar';
+import ReviewCard from '@/components/ReviewCard';
+import ReviewForm from '@/components/ReviewForm';
+import type { TCourseId, TCourseName } from '@/lib/types';
+import { review } from '../../../.storybook/review';
+import { student } from '../../../.storybook/student';
 
-const meta: Meta<typeof CourseActionBarStory> = {
-  title: 'Course/CourseActionBar',
-  component: CourseActionBarStory,
-  parameters: {
-    layout: 'centered',
-    docs: {
-      description: {
-        component: 'A floating action bar for course pages that appears when scrolling. Shows course info, bookmark toggle, copy menu, random review button, scroll to top, and add review button.',
-      },
-    },
-  },
-  globals: {
-    backgrounds: { value: 'light' },
-  },
-  argTypes: {
-    courseId: {
-      control: 'text',
-      description: 'The course ID (e.g., CS-7637)',
-    },
-    courseName: {
-      control: 'text',
-      description: 'The full course name',
-    },
-    isLoggedIn: {
-      control: 'boolean',
-      description: 'Whether the user is logged in (controls Add Review button visibility)',
-    },
-    reviewCount: {
-      control: { type: 'number', min: 0 },
-      description: 'Number of reviews (Random Review button shows when > 1)',
-    },
-    isBookmarked: {
-      control: 'boolean',
-      description: 'Initial bookmark state',
-    },
-    onAddReview: {
-      action: 'onAddReview',
-      description: 'Callback when Add Review button is clicked',
-    },
-  },
-  decorators: [
-    (Story) => (
-      <Box p="xl" style={{ minWidth: 600 }}>
-        <Story />
-      </Box>
-    ),
-  ],
+type Course = {
+  courseId: TCourseId;
+  courseName: TCourseName;
+  isLoggedIn: boolean;
+  reviewCount: number;
 };
 
-export default meta;
-type Story = StoryObj<typeof CourseActionBarStory>;
+function CourseReviews({
+  courseId,
+  courseName,
+  isLoggedIn,
+  reviewCount,
+}: Course) {
+  const [editing, setEditing] = useState(false);
+  const close = () => setEditing(false);
+  return (
+    <Container size='lg' pt={340} pb={100} mih='calc(100vh + 360px)'>
+      <Stack>
+        <Title order={1}>{courseName}</Title>
+        {Array.from({ length: reviewCount }, (_, index) => (
+          <ReviewCard
+            key={index}
+            {...review}
+            courseId={courseId}
+            reviewId={`review-${index}`}
+            reviewerId={`student-${index}`}
+            year={2024 - index}
+            body={
+              index === 0
+                ? review.body
+                : 'I found it helpful to review the readings before each lab.'
+            }
+          />
+        ))}
+      </Stack>
+      <CourseActionBar
+        courseId={courseId}
+        courseName={courseName}
+        isLoggedIn={isLoggedIn}
+        reviewCount={reviewCount}
+        onAddReview={() => setEditing(true)}
+      />
+      <Modal
+        opened={editing}
+        onClose={close}
+        title={`Add Review for ${courseId}`}
+        size='lg'
+        centered
+      >
+        {editing && (
+          <ReviewForm
+            courseId={courseId}
+            courseName={courseName}
+            reviewInput={null}
+            handleReviewModalClose={close}
+          />
+        )}
+      </Modal>
+    </Container>
+  );
+}
 
-// Default - basic course info
-export const Default: Story = {
+const meta = {
+  title: 'Course/CourseActionBar',
+  component: CourseActionBar,
+  parameters: { layout: 'fullscreen' },
   args: {
     courseId: 'CS-7637',
-    courseName: 'Knowledge-Based AI',
+    courseName: 'Knowledge-Based Artificial Intelligence: Cognitive Systems',
     isLoggedIn: false,
     reviewCount: 0,
-    isBookmarked: false,
   },
-};
+  argTypes: { reviewCount: { control: { type: 'number', min: 0, max: 3 } } },
+  beforeEach({ parameters, args }) {
+    if (parameters.bookmarked)
+      localStorage.setItem('omshub-bookmarks', JSON.stringify([args.courseId]));
+    return () => window.scrollTo(0, 0);
+  },
+  render: (args) => <CourseReviews {...args} />,
+  play: async ({ canvas, args }) => {
+    window.scrollTo(0, 340);
+    // The slide-in spans several frames, throttled to 1 fps in background previews.
+    await waitFor(
+      () =>
+        expect(
+          canvas.getByText(args.courseName, { selector: 'p' }),
+        ).toBeVisible(),
+      { timeout: 6000 },
+    );
+  },
+} satisfies Meta<Course>;
 
-// LoggedIn - with Add Review button visible
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {};
 export const LoggedIn: Story = {
-  args: {
-    courseId: 'CS-7637',
-    courseName: 'Knowledge-Based AI',
-    isLoggedIn: true,
-    reviewCount: 0,
-    isBookmarked: false,
-    onAddReview: () => console.log('onAddReview'),
-  },
+  args: { isLoggedIn: true },
+  parameters: { student },
 };
-
-// WithManyReviews - shows random review button
 export const WithManyReviews: Story = {
   args: {
     courseId: 'CS-6750',
     courseName: 'Human-Computer Interaction',
-    isLoggedIn: false,
-    reviewCount: 50,
-    isBookmarked: false,
+    reviewCount: 3,
   },
 };
-
-// Bookmarked - shows bookmarked state
 export const Bookmarked: Story = {
-  args: {
-    courseId: 'CS-7641',
-    courseName: 'Machine Learning',
-    isLoggedIn: false,
-    reviewCount: 25,
-    isBookmarked: true,
-  },
+  args: { courseId: 'CS-7641', courseName: 'Machine Learning', reviewCount: 2 },
+  parameters: { bookmarked: true },
 };
-
-// FullFeatured - all features enabled
 export const FullFeatured: Story = {
   args: {
     courseId: 'CS-6515',
-    courseName: 'Graduate Algorithms',
+    courseName: 'Introduction to Graduate Algorithms',
     isLoggedIn: true,
-    reviewCount: 100,
-    isBookmarked: true,
-    onAddReview: () => console.log('onAddReview'),
+    reviewCount: 3,
   },
+  parameters: { student, bookmarked: true },
 };
-
-// Long course name - tests truncation
 export const LongCourseName: Story = {
-  args: {
-    courseId: 'CS-8803-O01',
-    courseName: 'Special Topics: Artificial Intelligence Techniques for Robotics',
-    isLoggedIn: true,
-    reviewCount: 15,
-    isBookmarked: false,
-    onAddReview: () => console.log('onAddReview'),
-  },
+  args: { isLoggedIn: true, reviewCount: 2 },
+  parameters: { student },
 };
-
-// Mobile view
 export const MobileView: Story = {
-  args: {
-    courseId: 'CS-7637',
-    courseName: 'Knowledge-Based AI',
-    isLoggedIn: true,
-    reviewCount: 50,
-    isBookmarked: false,
-    onAddReview: () => console.log('onAddReview'),
-  },
-  globals: {
-    viewport: { value: 'mobile1' },
-  },
-  decorators: [
-    (Story) => (
-      <Box p="sm" style={{ maxWidth: 375 }}>
-        <Story />
-      </Box>
-    ),
-  ],
+  args: { isLoggedIn: true, reviewCount: 2 },
+  parameters: { student },
+  globals: { viewport: { value: 'mobile1' } },
 };

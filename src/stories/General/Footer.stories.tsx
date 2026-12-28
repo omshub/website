@@ -9,7 +9,8 @@ const meta: Meta<typeof Footer> = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'Site footer with navigation links, social icons, and branding.',
+        component:
+          'Site footer with navigation links, social icons, and branding.',
       },
     },
   },
@@ -46,10 +47,14 @@ export const DesktopView: Story = {
 export const WithPageContent: Story = {
   decorators: [
     (Story) => (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ flex: 1, padding: '40px', backgroundColor: '#f8f9fa' }}>
+      <div
+        style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
+      >
+        <div style={{ flex: 1, padding: '40px' }}>
           <h1>Page Content</h1>
-          <p>This demonstrates how the footer appears at the bottom of a page.</p>
+          <p>
+            This demonstrates how the footer appears at the bottom of a page.
+          </p>
         </div>
         <Story />
       </div>
