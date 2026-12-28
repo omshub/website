@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { usePrivatePlanAccess } from '@/context/PrivatePlanAccess';
 import { currentPlan, editPlan } from './storage';
 import { useGuestNotebook, type GuestNotebook } from './useGuestNotebook';
 import { usePrivatePlans, type PrivatePlans } from './usePrivatePlans';
@@ -11,8 +12,11 @@ import Worksheet, { type PlannerData } from './Worksheet';
 
 export default function Planner(data: PlannerData) {
   const auth = useAuth();
+  const privatePlans = usePrivatePlanAccess();
   const owner =
-    auth?.loading || auth?.user?.is_anonymous ? undefined : auth?.user?.id;
+    !privatePlans || auth?.loading || auth?.user?.is_anonymous
+      ? undefined
+      : auth?.user?.id;
   const guest = useGuestNotebook();
   const [generation, setGeneration] = useState(0);
   useEffect(() => {

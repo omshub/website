@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usePrivatePlanAccess } from '@/context/PrivatePlanAccess';
 import { hasSupabaseBrowserConfig } from '@/lib/supabase/client';
 import { programs, type Plan } from './_lib';
 import { currentPlan } from './storage';
@@ -211,6 +212,7 @@ export default function PlanShelf({
   const [panel, setPanel] = useState<Panel>(null);
   const { active, action, busy, error, expired, refresh, plans } = profile;
   const account = signedIn && !expired;
+  const privatePlans = usePrivatePlanAccess();
   useEffect(() => {
     function saved() {
       if (window.location.hash !== '#saved') return;
@@ -296,8 +298,15 @@ export default function PlanShelf({
             )}
           </div>
         )}
-        {!signedIn && hasSupabaseBrowserConfig() && (
-          <span>Sign in to save private plans across devices.</span>
+        {!privatePlans ? (
+          <span>
+            Profile saving is unavailable in this preview, even if you sign in.
+          </span>
+        ) : (
+          !signedIn &&
+          hasSupabaseBrowserConfig() && (
+            <span>Sign in to save private plans across devices.</span>
+          )
         )}
       </div>
       {active && !busy && profile.unsaved && (
@@ -388,11 +397,13 @@ export default function PlanShelf({
           this browser can see them. Clearing site data removes them. Signing in
           does not upload them.
         </p>
-        <p>
-          Save a private copy to sync just the selected program. Only your
-          account can open private plans. Residency, tuition and workload
-          estimates are not saved.
-        </p>
+        {privatePlans && (
+          <p>
+            Save a private copy to sync just the selected program. Only your
+            account can open private plans. Residency, tuition and workload
+            estimates are not saved.
+          </p>
+        )}
         <p>
           Anyone with a share link can read its course schedule. Deleting a plan
           won’t revoke a link you shared.

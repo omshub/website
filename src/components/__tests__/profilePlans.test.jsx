@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { useAuth } from '@/context/AuthContext';
+import { PrivatePlanProvider } from '@/context/PrivatePlanAccess';
 import { NavBarMantine } from '../NavBarMantine';
 
 jest.mock('next/navigation', () => ({ usePathname: () => '/user/reviews' }));
@@ -22,6 +23,21 @@ beforeAll(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
+it.each(['Account menu', 'Open navigation menu'])(
+  'omits private plan links in preview: %s',
+  async (name) => {
+    useAuth.mockReturnValue({ user: { id: 'student', is_anonymous: false } });
+    render(
+      <MantineProvider>
+        <NavBarMantine />
+      </MantineProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name }));
+    await screen.findByText('My Reviews');
+    expect(screen.queryByText('My Plans')).toBeNull();
+  },
+);
+
 it.each(['desktop', 'mobile'])(
   'opens a private document from the %s account menu',
   async (view) => {
@@ -30,7 +46,9 @@ it.each(['desktop', 'mobile'])(
     });
     render(
       <MantineProvider>
-        <NavBarMantine />
+        <PrivatePlanProvider enabled>
+          <NavBarMantine />
+        </PrivatePlanProvider>
       </MantineProvider>,
     );
     const desktop = view === 'desktop';

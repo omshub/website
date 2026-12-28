@@ -40,6 +40,7 @@ import {
   IconTable,
 } from '@tabler/icons-react';
 import { useAuth } from '@/context/AuthContext';
+import { usePrivatePlanAccess } from '@/context/PrivatePlanAccess';
 import { useMenu } from '@/context/MenuContext';
 import { GT_COLORS } from '@/lib/theme';
 import { studentResourceLinks } from './studentResourceLinks';
@@ -75,6 +76,7 @@ export function NavBarMantine() {
   }, []);
 
   const authContext = useAuth();
+  const privatePlans = usePrivatePlanAccess();
   const user = authContext?.user;
   const loading = authContext?.loading;
   const logout = authContext?.logout;
@@ -232,7 +234,7 @@ export function NavBarMantine() {
                         </Text>
                       </Menu.Label>
                       <Menu.Divider />
-                      {!user.is_anonymous && (
+                      {privatePlans && !user.is_anonymous && (
                         <Menu.Item
                           leftSection={<IconListCheck size={16} aria-hidden />}
                           component={SiteLink}
@@ -394,7 +396,7 @@ export function NavBarMantine() {
                   </Text>
                 </div>
               </Group>
-              {!user.is_anonymous && (
+              {privatePlans && !user.is_anonymous && (
                 <Button
                   component={SiteLink}
                   href="/planner#saved"

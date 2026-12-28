@@ -1,6 +1,10 @@
 /** @jest-environment node */
 
 import { createClient } from '@supabase/supabase-js';
+import { NextRequest } from 'next/server';
+import { proxy } from '../../../../proxy';
+import { createClient as createServerClient } from '@/lib/supabase/server';
+import { updateSession } from '@/lib/supabase/proxy';
 import type { Database } from '@/lib/supabase/database.types';
 import {
   createPlan,
@@ -43,11 +47,12 @@ const mockDb = createClient<Database>('https://database.invalid', 'test', {
   global: { fetch: (url, options) => database(new Request(url, options)) },
 });
 
+jest.mock('@/lib/supabase/proxy', () => ({ updateSession: jest.fn() }));
 jest.mock('@/lib/supabase/server', () => ({
-  createClient: () => ({
+  createClient: jest.fn(() => ({
     auth: { getClaims: mockClaims },
     from: mockDb.from.bind(mockDb),
-  }),
+  })),
 }));
 
 function send(body: string, headers: Record<string, string> = {}) {
@@ -66,6 +71,15 @@ function send(body: string, headers: Record<string, string> = {}) {
 }
 
 beforeEach(() => {
+  jest.clearAllMocks();
+  jest.replaceProperty(process, 'env', {
+    ...process.env,
+    VERCEL: '1',
+    VERCEL_ENV: 'production',
+    VERCEL_TARGET_ENV: 'production',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://account.invalid',
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic',
+  });
   database.mockReset();
   mockClaims.mockResolvedValue({
     data: { claims: { sub: owner, is_anonymous: false } },
@@ -82,6 +96,91 @@ beforeEach(() => {
 });
 
 afterEach(() => jest.restoreAllMocks());
+
+it.each([true, false])(
+  'rejects every preview operation before session refresh or auth, signed in: %s',
+  async (signedIn) => {
+    process.env.VERCEL_ENV = 'preview';
+    process.env.VERCEL_TARGET_ENV = 'preview';
+    if (!signedIn) mockClaims.mockResolvedValue({ data: null });
+    const headers: Record<string, string> = { 'x-vercel-env': 'production' };
+    if (signedIn) headers.cookie = 'sb-test-auth-token=synthetic';
+    for (const body of [
+      { action: 'list' },
+      { action: 'open', id },
+      { action: 'create', name: 'Copy', plan },
+      { action: 'update', id, revision: 1, plan },
+      { action: 'rename', id, revision: 1, name: 'New' },
+      { action: 'delete', id, revision: 1 },
+    ]) {
+      const request = new NextRequest(`${origin}/api/user/plans`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      });
+      const blocked = await proxy(request);
+      expect(blocked.status).toBe(503);
+      expect(blocked.headers.get('cache-control')).toBe('private, no-store');
+      const result = await send(JSON.stringify(body), headers);
+      expect(result.status).toBe(503);
+      expect(result.headers.get('cache-control')).toBe('private, no-store');
+    }
+    expect(updateSession).not.toHaveBeenCalled();
+    expect(createServerClient).not.toHaveBeenCalled();
+    expect(database).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  {},
+  { VERCEL: '1' },
+  { VERCEL_ENV: 'production' },
+  { VERCEL: '1', VERCEL_ENV: 'staging' },
+  { VERCEL: '1', VERCEL_ENV: 'production', VERCEL_TARGET_ENV: 'preview' },
+  { NODE_ENV: 'development', OMSHUB_LOCAL_DATA: '1' },
+  {
+    NODE_ENV: 'production',
+    OMSHUB_LOCAL_DATA: '1',
+    NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54996',
+  },
+  {
+    NODE_ENV: 'development',
+    OMSHUB_LOCAL_DATA: '1',
+    NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54996',
+    VERCEL_ENV: 'preview',
+  },
+] as const)(
+  'fails closed with ambiguous deployment metadata %j',
+  async (env) => {
+    jest.replaceProperty(process, 'env', {
+      NODE_ENV: 'production',
+      NEXT_PUBLIC_SUPABASE_URL: 'https://account.invalid',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic',
+      ...env,
+    });
+    expect((await send(JSON.stringify({ action: 'list' }))).status).toBe(503);
+    expect(createServerClient).not.toHaveBeenCalled();
+  },
+);
+
+it('allows explicit development with a synthetic loopback backend', async () => {
+  jest.replaceProperty(process, 'env', {
+    NODE_ENV: 'development',
+    OMSHUB_LOCAL_DATA: '1',
+    NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54996',
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic',
+  });
+  database.mockResolvedValueOnce(Response.json([row]));
+  await expect(listPlans(owner)).resolves.toEqual([summary]);
+});
+
+it('leaves other preview account routes with their original auth handler', async () => {
+  process.env.VERCEL_ENV = 'preview';
+  const request = new NextRequest(`${origin}/api/user/reviews`);
+  await proxy(request);
+  expect(updateSession).toHaveBeenCalledWith(request);
+});
 
 it('creates, lists summaries and reopens a canonical private plan', async () => {
   database
@@ -199,6 +298,13 @@ it.each([
       Response.json({ code, message: 'planner_plans' }, { status }),
     );
     await expect(listPlans(owner)).rejects.toMatchObject({ status: 503 });
+    await expect(openPlan(owner, id)).rejects.toMatchObject({ status: 503 });
+    await expect(renamePlan(owner, id, 1, 'New')).rejects.toMatchObject({
+      status: 503,
+    });
+    await expect(deletePlan(owner, id, 1)).rejects.toMatchObject({
+      status: 503,
+    });
     await expect(createPlan(owner, 'New', plan)).rejects.toMatchObject({
       status: 503,
     });

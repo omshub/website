@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { useAuth } from '@/context/AuthContext';
+import { PrivatePlanProvider } from '@/context/PrivatePlanAccess';
 import Planner from '../Planner';
 import {
   addCopy,
@@ -39,9 +40,11 @@ const response = (value, status = 200) => ({
   status,
   json: async () => value,
 });
-const page = () => (
+const page = (enabled = true) => (
   <MantineProvider>
-    <Planner schedule={null} />
+    <PrivatePlanProvider enabled={enabled}>
+      <Planner schedule={null} />
+    </PrivatePlanProvider>
   </MantineProvider>
 );
 const change = (label, value) =>
@@ -75,6 +78,92 @@ async function openPrivate() {
   );
   await screen.findByText('Saved to your account');
 }
+
+it.each([
+  null,
+  { id: 'guest', is_anonymous: true },
+  { id: 'student', is_anonymous: false },
+])(
+  'keeps preview plans local across #saved, sign-in, tab recovery and shared imports for %j',
+  (user) => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NEXT_PUBLIC_SUPABASE_URL: 'https://account.invalid',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic',
+    });
+    jest.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Denied');
+    });
+    window.history.replaceState(null, '', '/planner#saved');
+    useAuth.mockReturnValue({ user });
+    const first = render(page(false));
+    expect(
+      screen.getByText(/Profile saving is unavailable in this preview/),
+    ).toBeVisible();
+    expect(screen.queryByText(/Sign in to save private plans/)).toBeNull();
+    expect(screen.queryByText('My plans')).toBeNull();
+    expect(screen.queryByText('Save a private copy')).toBeNull();
+    change('Specialization', 'ml');
+    expect(screen.getByRole('alert')).toHaveTextContent('only in this tab');
+    useAuth.mockReturnValue({ user: { id: 'other' } });
+    first.rerender(page(false));
+    expect(screen.queryByText('Saved to your account')).toBeNull();
+    first.unmount();
+
+    window.history.replaceState(
+      null,
+      '',
+      '/planner#plan=v1.cs.ai.1.202702~CS-6515',
+    );
+    const reader = render(page(false));
+    expect(screen.getByText('CS 6515')).toBeVisible();
+    click('Make a copy on this device');
+    expect(screen.getByLabelText('Specialization')).toHaveValue('ai');
+    expect(screen.getByRole('button', { name: 'Share plan' })).toBeEnabled();
+    reader.unmount();
+    render(page(false));
+    change('Browser plan', '');
+    expect(screen.getByLabelText('Specialization')).toHaveValue('ml');
+    expect(window.fetch).not.toHaveBeenCalled();
+  },
+);
+
+it('can edit and share in preview even when both browser stores are denied', async () => {
+  jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('Denied');
+  });
+  window.history.replaceState(
+    null,
+    '',
+    '/planner#plan=v1.cs.ai.1.202702~CS-6515',
+  );
+  render(page(false));
+  click('Make a copy on this device');
+  change('Specialization', 'ml');
+  expect(screen.getByRole('alert')).toHaveTextContent('in memory only');
+  expect(screen.getByLabelText('Specialization')).toHaveValue('ml');
+  click('Share plan');
+  expect(
+    await screen.findByRole('button', { name: 'Copy link' }),
+  ).toBeEnabled();
+  expect(window.fetch).not.toHaveBeenCalled();
+});
+
+it('drops the account editor rather than moving private work into preview storage', async () => {
+  const view = render(page());
+  change('Specialization', 'ml');
+  const draft = localStorage.getItem(guestKey);
+  await openPrivate();
+  window.fetch.mockClear();
+  view.rerender(page(false));
+  expect(screen.queryByText(/Night school/)).toBeNull();
+  expect(screen.getByLabelText('Specialization')).toHaveValue('ml');
+  expect(localStorage.getItem(guestKey)).toBe(draft);
+  expect(sessionStorage.length).toBe(0);
+  change('Specialization', 'hci');
+  expect(window.fetch).not.toHaveBeenCalled();
+  expect(screen.queryByText('Saved to your account')).toBeNull();
+});
 
 it('treats anonymous auth sessions as local even at the private list anchor', () => {
   useAuth.mockReturnValue({ user: { id: 'visitor', is_anonymous: true } });
@@ -135,6 +224,8 @@ it('keeps failed private saves out of the guest notebook and retries the origina
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Keep this tab open',
   );
+  expect(screen.getByText('Not saved')).toBeVisible();
+  expect(screen.queryByText('Saved to your account')).toBeNull();
   click('Retry saving');
   await screen.findByText(/changed elsewhere/);
   expect(requests().slice(2)).toEqual(

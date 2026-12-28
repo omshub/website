@@ -1,4 +1,5 @@
 import { uncachedApiJson } from '@/lib/cacheHeaders';
+import { privatePlansEnabled } from '@/lib/privatePlans';
 import { getAuthenticatedClaims } from '@/lib/supabase/auth';
 import type { Json, Tables } from '@/lib/supabase/database.types';
 import { createClient } from '@/lib/supabase/server';
@@ -46,6 +47,7 @@ function planJson(plan: Plan): Json {
 }
 
 export async function POST(request: Request) {
+  if (!privatePlansEnabled()) return failure(503);
   const origin = request.headers.get('origin');
   const site = request.headers.get('sec-fetch-site');
   // Next normalizes loopback addresses to localhost in request.url.

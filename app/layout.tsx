@@ -4,6 +4,8 @@ import DocumentBoundary from '@/components/analytics/DocumentBoundary';
 import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
 import { OrganizationSchema, WebsiteSchema } from '@/components/StructuredData';
 import Providers from '@/components/providers/Providers';
+import { PrivatePlanProvider } from '@/context/PrivatePlanAccess';
+import { privatePlansEnabled } from '@/lib/privatePlans';
 import {
   DEFAULT_SITE_TITLE,
   INDEXABLE_ROBOTS,
@@ -85,7 +87,9 @@ export default function RootLayout({
       </head>
       <body>
         <DocumentBoundary vercel={Boolean(process.env.VERCEL)}>
-          <Providers>{children}</Providers>
+          <PrivatePlanProvider enabled={privatePlansEnabled()}>
+            <Providers>{children}</Providers>
+          </PrivatePlanProvider>
         </DocumentBoundary>
       </body>
     </html>
