@@ -177,6 +177,7 @@ export function CourseActions({
             >
               <Badge
                 variant='gradient'
+                c={GT_COLORS.navy}
                 gradient={{
                   from: GT_COLORS.techGold,
                   to: GT_COLORS.buzzGold,
