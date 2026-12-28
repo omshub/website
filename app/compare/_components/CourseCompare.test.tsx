@@ -752,6 +752,39 @@ describe('CourseCompare', () => {
     );
   });
 
+  it('keeps stats and latest term when only logistics are unavailable', () => {
+    renderCompare({
+      initialSelection: ['CS-6200', 'CS-7641'],
+      initialCompare: payloadFor(['CS-6200', 'CS-7641'], {
+        courses: [
+          {
+            ...rows['CS-6200'],
+            latestReviewTerm: { year: 2026, semester: 'fa' },
+            logistics: null,
+          },
+          { ...rows['CS-7641'], logistics: emptyLogistics },
+        ],
+      }),
+    });
+
+    const unavailable = cardFor('CS-6200');
+    expect(unavailable.getByText('12.5 h/wk')).toBeInTheDocument();
+    expect(unavailable.getByText('10 reviews')).toBeInTheDocument();
+    expect(unavailable.getByText('Fall 2026')).toBeInTheDocument();
+    expect(
+      unavailable.getByText('Reported logistics unavailable.'),
+    ).toBeInTheDocument();
+    expect(
+      unavailable.queryByText('No course logistics reported yet.'),
+    ).toBeNull();
+
+    const noReports = cardFor('CS-7641');
+    expect(noReports.getByText('8.0 h/wk')).toBeInTheDocument();
+    expect(
+      noReports.getByText('No course logistics reported yet.'),
+    ).toBeInTheDocument();
+    expect(noReports.queryByText('Reported logistics unavailable.')).toBeNull();
+  });
   it('labels unavailable sources and never turns missing metrics into zero', async () => {
     renderCompare({
       initialSelection: ['CS-6200'],

@@ -263,6 +263,38 @@ describe('compare aggregation', () => {
     );
   });
 
+  it('keeps stats and latest term when the logistics projection is unavailable', () => {
+    const payload = buildComparePayload({
+      ids: ['CS-6200', 'CS-6250'],
+      catalog,
+      stats,
+      statsAvailable: true,
+      reviewRows: [{ course_id: 'CS-6200', year: 2026, semester: 'fa' }],
+      reviewDataAvailable: true,
+      logisticsAvailable: false,
+      schedule: { term: '202702', termName: 'Spring 2027' },
+      snapshot,
+    });
+
+    expect(payload.reviewDataAvailable).toBe(true);
+    expect(payload.courses[0]).toEqual(
+      expect.objectContaining({
+        workload: 12,
+        difficulty: 4,
+        rating: 4.5,
+        reviewCount: 10,
+        latestReviewTerm: { year: 2026, semester: 'fa' },
+        logistics: null,
+      }),
+    );
+    expect(payload.courses[1]).toEqual(
+      expect.objectContaining({
+        latestReviewTerm: null,
+        logistics: null,
+      }),
+    );
+  });
+
   it('marks sources unavailable without turning missing data into zero', () => {
     const payload = buildComparePayload({
       ids: ['CS-6200'],
@@ -457,6 +489,31 @@ describe('compare data service', () => {
     ]);
   });
 
+  it('preserves latest term and marks logistics unavailable after a denied projection', async () => {
+    const { deps } = createDeps({
+      readReviewRows: async () => ({
+        rows: [{ course_id: 'CS-6200', year: 2026, semester: 'fa' }],
+        logisticsAvailable: false,
+      }),
+    });
+    const service = createCompareService(deps);
+
+    const result = await service.loadPage('CS-6200');
+
+    expect(result.compare).toEqual(
+      expect.objectContaining({
+        reviewDataAvailable: true,
+        courses: [
+          expect.objectContaining({
+            workload: 12,
+            reviewCount: 10,
+            latestReviewTerm: { year: 2026, semester: 'fa' },
+            logistics: null,
+          }),
+        ],
+      }),
+    );
+  });
   it('serves a compact payload with no per-course review requests', async () => {
     const { deps } = createDeps();
     const service = createCompareService(deps);

@@ -41,20 +41,29 @@ export const PUBLIC_REVIEW_COLUMNS = [
   'modified_at',
 ].join(',');
 
-export const PUBLIC_REVIEW_COMPARE_COLUMNS: string = (
-  [
-    'course_id',
-    'year',
-    'semester',
-    'has_group_projects',
-    'has_writing_assignments',
-    'has_exams_quizzes',
-    'has_mandatory_readings',
-    'has_programming_assignments',
-    'has_provided_dev_env',
-    'has_relevant_work_experience',
-  ] as const satisfies readonly (keyof ReviewRow)[]
-).join(',');
+const COMPARE_TERM_COLUMNS = [
+  'course_id',
+  'year',
+  'semester',
+] as const satisfies readonly (keyof ReviewRow)[];
+
+const COMPARE_LOGISTICS_COLUMNS = [
+  'has_group_projects',
+  'has_writing_assignments',
+  'has_exams_quizzes',
+  'has_mandatory_readings',
+  'has_programming_assignments',
+  'has_provided_dev_env',
+  'has_relevant_work_experience',
+] as const satisfies readonly (keyof ReviewRow)[];
+
+export const PUBLIC_REVIEW_COMPARE_TERM_COLUMNS: string =
+  COMPARE_TERM_COLUMNS.join(',');
+
+export const PUBLIC_REVIEW_COMPARE_COLUMNS: string = [
+  ...COMPARE_TERM_COLUMNS,
+  ...COMPARE_LOGISTICS_COLUMNS,
+].join(',');
 
 export const MAX_PUBLIC_COMPARE_COURSES = 3;
 
@@ -96,7 +105,7 @@ export const EMPTY_PUBLIC_REVIEW_PAGE: PublicReviewPage = {
 
 export function toPublicReviewPage(
   rows: PublicReviewRow[],
-  limit: number
+  limit: number,
 ): PublicReviewPage {
   return {
     reviews: rows.slice(0, limit),
@@ -137,7 +146,7 @@ function createPublicReadClient(tags: string[]) {
         persistSession: false,
       },
       global: { fetch: cachedFetch },
-    }
+    },
   );
 }
 
@@ -170,10 +179,7 @@ export async function getPublicReviewsPage({
   if (normalizedSearch) query = query.ilike('body', `%${normalizedSearch}%`);
 
   // Request one extra row to determine hasMore without an exact COUNT query.
-  const { data, error } = await query.range(
-    safeOffset,
-    safeOffset + safeLimit
-  );
+  const { data, error } = await query.range(safeOffset, safeOffset + safeLimit);
 
   if (error) {
     throw new Error(`Failed to fetch public reviews: ${error.message}`);
@@ -181,7 +187,7 @@ export async function getPublicReviewsPage({
 
   return toPublicReviewPage(
     (data ?? []) as unknown as PublicReviewRow[],
-    safeLimit
+    safeLimit,
   );
 }
 
@@ -191,27 +197,65 @@ export async function getPublicReviewsPage({
  * include only term values and current course logistics; reviewer identity,
  * review bodies, and optional review-detail migrations are not requested.
  */
+export interface PublicReviewCompareRead {
+  rows: CompareReviewRow[];
+  logisticsAvailable: boolean;
+}
+
+function isUnavailableProjection(error: {
+  code?: string | null;
+  message?: string;
+}): boolean {
+  return (
+    error.code === '42501' ||
+    error.code === '42703' ||
+    error.code === 'PGRST204' ||
+    /permission denied|does not exist|schema cache/i.test(error.message ?? '')
+  );
+}
+
 export async function getPublicReviewCompareRows(
-  courseIds: string[]
-): Promise<CompareReviewRow[]> {
+  courseIds: string[],
+): Promise<PublicReviewCompareRead> {
   const normalized = Array.from(
     new Set(
       courseIds
         .map((id) => id.trim().toUpperCase())
-        .filter((id) => id.length > 0)
-    )
+        .filter((id) => id.length > 0),
+    ),
   ).slice(0, MAX_PUBLIC_COMPARE_COURSES);
-  if (normalized.length === 0) return [];
+  if (normalized.length === 0) return { rows: [], logisticsAvailable: true };
 
   const supabase = createPublicReadClient(
-    normalized.map((courseId) => courseReviewsCacheTag(courseId))
+    normalized.map((courseId) => courseReviewsCacheTag(courseId)),
   );
   const { data, error } = await supabase
     .from('reviews')
     .select(PUBLIC_REVIEW_COMPARE_COLUMNS)
     .in('course_id', normalized);
-  if (error) {
-    throw new Error(`Failed to fetch public review comparison rows: ${error.message}`);
+  if (!error) {
+    return {
+      rows: (data ?? []) as unknown as CompareReviewRow[],
+      logisticsAvailable: true,
+    };
   }
-  return (data ?? []) as unknown as CompareReviewRow[];
+  if (!isUnavailableProjection(error)) {
+    throw new Error(
+      `Failed to fetch public review comparison rows: ${error.message}`,
+    );
+  }
+
+  const fallback = await supabase
+    .from('reviews')
+    .select(PUBLIC_REVIEW_COMPARE_TERM_COLUMNS)
+    .in('course_id', normalized);
+  if (fallback.error) {
+    throw new Error(
+      `Failed to fetch public review comparison rows: ${error.message}`,
+    );
+  }
+  return {
+    rows: (fallback.data ?? []) as unknown as CompareReviewRow[],
+    logisticsAvailable: false,
+  };
 }

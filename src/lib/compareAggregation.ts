@@ -22,9 +22,16 @@ export interface CompareCourseDataResult {
   data?: unknown;
 }
 
+export interface CompareReviewReadResult {
+  rows: CompareReviewRow[];
+  logisticsAvailable?: boolean;
+}
+
 export interface CompareServiceDeps {
   readCourseData(path: string): Promise<CompareCourseDataResult>;
-  readReviewRows(courseIds: string[]): Promise<CompareReviewRow[]>;
+  readReviewRows(
+    courseIds: string[],
+  ): Promise<CompareReviewRow[] | CompareReviewReadResult>;
 }
 
 export interface ComparePageData {
@@ -242,6 +249,7 @@ export function buildComparePayload(input: {
   statsAvailable: boolean;
   reviewRows: readonly CompareReviewRow[];
   reviewDataAvailable: boolean;
+  logisticsAvailable?: boolean;
   schedule: { term: string; termName: string } | null;
   snapshot: unknown;
 }): ComparePayload {
@@ -252,6 +260,7 @@ export function buildComparePayload(input: {
     statsAvailable,
     reviewRows,
     reviewDataAvailable,
+    logisticsAvailable = true,
     schedule,
     snapshot,
   } = input;
@@ -273,9 +282,10 @@ export function buildComparePayload(input: {
     const courseRows = reviewDataAvailable
       ? (rowsByCourse.get(courseId) ?? [])
       : [];
-    const logistics = reviewDataAvailable
-      ? aggregateCompareLogistics(courseRows)
-      : null;
+    const logistics =
+      reviewDataAvailable && logisticsAvailable
+        ? aggregateCompareLogistics(courseRows)
+        : null;
 
     return {
       courseId,
@@ -331,13 +341,25 @@ export function createCompareService(deps: CompareServiceDeps) {
 
   async function readReviews(ids: string[]) {
     try {
-      const rows = await deps.readReviewRows(ids);
+      const result = await deps.readReviewRows(ids);
+      if (Array.isArray(result)) {
+        return {
+          available: true as const,
+          logisticsAvailable: true,
+          rows: result,
+        };
+      }
       return {
         available: true as const,
-        rows: Array.isArray(rows) ? rows : ([] as CompareReviewRow[]),
+        logisticsAvailable: result?.logisticsAvailable !== false,
+        rows: Array.isArray(result?.rows) ? result.rows : [],
       };
     } catch {
-      return { available: false as const, rows: [] as CompareReviewRow[] };
+      return {
+        available: false as const,
+        logisticsAvailable: false,
+        rows: [] as CompareReviewRow[],
+      };
     }
   }
 
@@ -374,6 +396,7 @@ export function createCompareService(deps: CompareServiceDeps) {
       statsAvailable,
       reviewRows: reviewResult.rows,
       reviewDataAvailable: reviewResult.available,
+      logisticsAvailable: reviewResult.logisticsAvailable,
       schedule,
       snapshot,
     });

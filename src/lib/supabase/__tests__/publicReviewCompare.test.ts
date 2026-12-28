@@ -13,6 +13,7 @@ jest.mock('@supabase/supabase-js', () => ({
 
 import {
   PUBLIC_REVIEW_COMPARE_COLUMNS,
+  PUBLIC_REVIEW_COMPARE_TERM_COLUMNS,
   PUBLIC_REVIEW_REVALIDATE_SECONDS,
   getPublicReviewCompareRows,
 } from '@/lib/supabase/publicReviews';
@@ -104,7 +105,7 @@ describe('getPublicReviewCompareRows', () => {
 
     await expect(
       getPublicReviewCompareRows([' cs-6200 ', 'CS-7641', 'cs-6200']),
-    ).resolves.toEqual(rows);
+    ).resolves.toEqual({ rows, logisticsAvailable: true });
 
     expect(mockFrom).toHaveBeenCalledWith('reviews');
     expect(mockSelect).toHaveBeenCalledWith(PUBLIC_REVIEW_COMPARE_COLUMNS);
@@ -137,9 +138,74 @@ describe('getPublicReviewCompareRows', () => {
     );
   });
 
+  it('keeps fallback columns within the published public review fields', () => {
+    const publishedPublicFields = [
+      'id',
+      'course_id',
+      'year',
+      'semester',
+      'body',
+      'workload',
+      'difficulty',
+      'overall',
+      'is_legacy',
+      'upvotes',
+      'downvotes',
+      'created_at',
+      'modified_at',
+    ];
+    expect(PUBLIC_REVIEW_COMPARE_TERM_COLUMNS.split(',')).toEqual([
+      'course_id',
+      'year',
+      'semester',
+    ]);
+    for (const column of PUBLIC_REVIEW_COMPARE_TERM_COLUMNS.split(',')) {
+      expect(publishedPublicFields).toContain(column);
+    }
+  });
+
   it('returns no rows without querying when no course IDs are given', async () => {
-    await expect(getPublicReviewCompareRows([' ', ''])).resolves.toEqual([]);
+    await expect(getPublicReviewCompareRows([' ', ''])).resolves.toEqual({
+      rows: [],
+      logisticsAvailable: true,
+    });
     expect(mockCreateClient).not.toHaveBeenCalled();
+  });
+
+  it('falls back to published term columns when logistics columns are unavailable', async () => {
+    const termRows = [
+      { course_id: 'CS-6200', year: 2026, semester: 'fa' },
+      { course_id: 'CS-7641', year: 2026, semester: 'sp' },
+    ];
+    mockIn
+      .mockResolvedValueOnce({
+        data: null,
+        error: {
+          code: '42501',
+          message: 'permission denied for table reviews',
+        },
+      })
+      .mockResolvedValueOnce({ data: termRows, error: null });
+
+    await expect(
+      getPublicReviewCompareRows(['CS-6200', 'CS-7641']),
+    ).resolves.toEqual({ rows: termRows, logisticsAvailable: false });
+    expect(mockSelect).toHaveBeenNthCalledWith(
+      1,
+      PUBLIC_REVIEW_COMPARE_COLUMNS,
+    );
+    expect(mockSelect).toHaveBeenNthCalledWith(
+      2,
+      PUBLIC_REVIEW_COMPARE_TERM_COLUMNS,
+    );
+    expect(mockIn).toHaveBeenNthCalledWith(1, 'course_id', [
+      'CS-6200',
+      'CS-7641',
+    ]);
+    expect(mockIn).toHaveBeenNthCalledWith(2, 'course_id', [
+      'CS-6200',
+      'CS-7641',
+    ]);
   });
 
   it('throws on query errors', async () => {
@@ -150,5 +216,6 @@ describe('getPublicReviewCompareRows', () => {
     await expect(getPublicReviewCompareRows(['CS-6200'])).rejects.toThrow(
       'Failed to fetch public review comparison rows: boom',
     );
+    expect(mockSelect).toHaveBeenCalledTimes(1);
   });
 });
