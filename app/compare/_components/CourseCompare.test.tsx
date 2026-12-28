@@ -752,6 +752,35 @@ describe('CourseCompare', () => {
     );
   });
 
+  it('shows unavailable review fields without zeroing stats or schedule', () => {
+    renderCompare({
+      initialSelection: ['CS-6200'],
+      initialCompare: payloadFor(['CS-6200'], {
+        reviewDataAvailable: false,
+        courses: [
+          {
+            ...rows['CS-6200'],
+            latestReviewTerm: null,
+            logistics: null,
+          },
+        ],
+      }),
+    });
+
+    const card = cardFor('CS-6200');
+    expect(card.getByText('12.5 h/wk')).toBeInTheDocument();
+    expect(card.getByText('10 reviews')).toBeInTheDocument();
+    expect(
+      card.getByText('Spring 2027 · 2 sections listed'),
+    ).toBeInTheDocument();
+    expect(card.getByText('Unavailable')).toBeInTheDocument();
+    expect(
+      card.getByText('Reported logistics unavailable.'),
+    ).toBeInTheDocument();
+    expect(card.queryByText('Not reported')).toBeNull();
+    expect(card.queryByText('No course logistics reported yet.')).toBeNull();
+  });
+
   it('keeps stats and latest term when only logistics are unavailable', () => {
     renderCompare({
       initialSelection: ['CS-6200', 'CS-7641'],

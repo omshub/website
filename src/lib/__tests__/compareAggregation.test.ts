@@ -514,6 +514,36 @@ describe('compare data service', () => {
       }),
     );
   });
+
+  it('keeps stats and schedule when the review read fails mid-pagination', async () => {
+    const { deps } = createDeps({
+      readReviewRows: async () => {
+        throw new Error('incomplete page result');
+      },
+    });
+    const service = createCompareService(deps);
+
+    const result = await service.loadPage('CS-6200');
+
+    expect(result.compare).toEqual(
+      expect.objectContaining({
+        statsAvailable: true,
+        reviewDataAvailable: false,
+        schedule: { term: '202702', termName: 'Spring 2027' },
+        courses: [
+          expect.objectContaining({
+            workload: 12,
+            difficulty: 4,
+            rating: 4.5,
+            reviewCount: 10,
+            latestReviewTerm: null,
+            scheduleSectionCount: 2,
+            logistics: null,
+          }),
+        ],
+      }),
+    );
+  });
   it('serves a compact payload with no per-course review requests', async () => {
     const { deps } = createDeps();
     const service = createCompareService(deps);
