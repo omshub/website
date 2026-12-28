@@ -323,7 +323,7 @@
 
 .metric {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
   gap: 0.75rem;
   align-items: baseline;
   padding: 0.45rem 0;
