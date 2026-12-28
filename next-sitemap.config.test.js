@@ -67,6 +67,22 @@ describe('course sitemap', () => {
     expect((await config.transform(config, '/about')).lastmod).toBeUndefined();
   });
 
+  it('keeps compare pages and every shared selection permutation out of the sitemap', async () => {
+    for (const path of [
+      '/compare',
+      '/compare?courses=CS-6200,CS-7641',
+      '/compare?courses=CS-7641,CS-6200',
+      '/compare?courses=CS-6200,CS-7641,CS-6250',
+      '/compare#share',
+      '/compare/CS-6200',
+    ]) {
+      await expect(config.transform(config, path)).resolves.toBeNull();
+    }
+    expect(config.exclude).toContain('/compare');
+    const paths = await config.additionalPaths();
+    expect(paths.some((entry) => entry.loc.startsWith('/compare'))).toBe(false);
+  });
+
   it('publishes the Planner landing page without plan-specific URLs', async () => {
     const page = await config.transform(config, '/planner');
     expect(page.loc).toBe('/planner');
@@ -128,6 +144,7 @@ describe('next-sitemap robots config', () => {
         '/api/*',
         '/user/*',
         '/availability',
+        '/compare',
         '/opengraph-image*',
         '/auth/*',
         '/*.jpg',
@@ -148,6 +165,7 @@ describe('next-sitemap robots config', () => {
       ]),
     );
     expect(config.exclude).toContain('/availability');
+    expect(config.exclude).toContain('/compare');
     expect(config.exclude).toContain('/opengraph-image*');
     expect(config.exclude).toContain('/auth/*');
   });

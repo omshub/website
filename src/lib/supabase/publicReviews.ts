@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
+import type { CompareReviewRow } from '../courseCompare';
 
 type ReviewRow = Database['public']['Tables']['reviews']['Row'];
 
@@ -39,6 +40,23 @@ export const PUBLIC_REVIEW_COLUMNS = [
   'created_at',
   'modified_at',
 ].join(',');
+
+export const PUBLIC_REVIEW_COMPARE_COLUMNS: string = (
+  [
+    'course_id',
+    'year',
+    'semester',
+    'has_group_projects',
+    'has_writing_assignments',
+    'has_exams_quizzes',
+    'has_mandatory_readings',
+    'has_programming_assignments',
+    'has_provided_dev_env',
+    'has_relevant_work_experience',
+  ] as const satisfies readonly (keyof ReviewRow)[]
+).join(',');
+
+export const MAX_PUBLIC_COMPARE_COURSES = 3;
 
 export const PUBLIC_REVIEW_REVALIDATE_SECONDS = 21600;
 export const RECENT_REVIEWS_CACHE_TAG = 'reviews:recent';
@@ -165,4 +183,35 @@ export async function getPublicReviewsPage({
     (data ?? []) as unknown as PublicReviewRow[],
     safeLimit
   );
+}
+
+/**
+ * Read the compact public review projection for up to three compared courses
+ * in one query. Columns are checked against the current reviews row type and
+ * include only term values and current course logistics; reviewer identity,
+ * review bodies, and optional review-detail migrations are not requested.
+ */
+export async function getPublicReviewCompareRows(
+  courseIds: string[]
+): Promise<CompareReviewRow[]> {
+  const normalized = Array.from(
+    new Set(
+      courseIds
+        .map((id) => id.trim().toUpperCase())
+        .filter((id) => id.length > 0)
+    )
+  ).slice(0, MAX_PUBLIC_COMPARE_COURSES);
+  if (normalized.length === 0) return [];
+
+  const supabase = createPublicReadClient(
+    normalized.map((courseId) => courseReviewsCacheTag(courseId))
+  );
+  const { data, error } = await supabase
+    .from('reviews')
+    .select(PUBLIC_REVIEW_COMPARE_COLUMNS)
+    .in('course_id', normalized);
+  if (error) {
+    throw new Error(`Failed to fetch public review comparison rows: ${error.message}`);
+  }
+  return (data ?? []) as unknown as CompareReviewRow[];
 }
