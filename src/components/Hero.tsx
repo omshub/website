@@ -1,6 +1,14 @@
 'use client';
 
-import { Container, Title, Text, Button, Stack, Box, Group } from '@mantine/core';
+import {
+  Container,
+  Title,
+  Text,
+  Button,
+  Stack,
+  Box,
+  Group,
+} from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconSearch } from '@tabler/icons-react';
 import { spotlight } from '@mantine/spotlight';
@@ -34,8 +42,8 @@ export function Hero({
 
   return (
     <Box
-      component="section"
-      aria-label="Page header"
+      component='section'
+      aria-label='Page header'
       style={{
         position: 'relative',
         overflow: 'hidden',
@@ -78,14 +86,21 @@ export function Hero({
       />
 
       {/* Content */}
-      <Container size="lg" style={{ position: 'relative', zIndex: 2, width: '100%' }}>
-        <Stack align={isMobile ? 'center' : 'flex-start'} gap="md">
+      <Container
+        size='lg'
+        style={{ position: 'relative', zIndex: 2, width: '100%' }}
+      >
+        <Stack align={isMobile ? 'center' : 'flex-start'} gap='md'>
           <Title
             order={1}
-            size="h1"
+            size='h1'
             fw={700}
             ta={isMobile ? 'center' : 'left'}
-            style={{ fontSize: isMobile ? 'clamp(1.5rem, 6vw, 2rem)' : 'clamp(1.75rem, 4vw, 2.5rem)' }}
+            style={{
+              fontSize: isMobile
+                ? 'clamp(1.5rem, 6vw, 2rem)'
+                : 'clamp(1.75rem, 4vw, 2.5rem)',
+            }}
           >
             {title}
           </Title>
@@ -101,22 +116,21 @@ export function Hero({
           {/* Mobile: Stacked - Search button, then Stats below */}
           {(showSearch || (stats && stats.length > 0)) && (
             <Group
-              mt="md"
+              mt='md'
               gap={isMobile ? 'xl' : 'xl'}
               justify={isMobile ? 'center' : 'space-between'}
-              align="center"
-              w="100%"
+              align='center'
+              w='100%'
               wrap={isMobile ? 'wrap' : 'nowrap'}
               style={{ flexDirection: isMobile ? 'column' : 'row' }}
             >
               {showSearch && (
                 <Button
                   size={isMobile ? 'xl' : 'lg'}
-                  variant="white"
-                  color="dark"
+                  variant='white'
+                  color='dark'
                   leftSection={<IconSearch size={isMobile ? 24 : 20} />}
                   onClick={spotlight.open}
-                  aria-label="Search for courses"
                   fullWidth={isMobile}
                   maw={isMobile ? 300 : undefined}
                 >
@@ -124,11 +138,15 @@ export function Hero({
                 </Button>
               )}
               {stats && stats.length > 0 && (
-                <Group gap={isMobile ? 'md' : 'xl'} justify="center" wrap="nowrap">
+                <Group
+                  gap={isMobile ? 'md' : 'xl'}
+                  justify='center'
+                  wrap='nowrap'
+                >
                   {stats.map((stat, index) => (
                     <Box
                       key={index}
-                      ta="center"
+                      ta='center'
                       style={{
                         minWidth: isMobile ? 80 : 100,
                       }}
@@ -146,7 +164,7 @@ export function Hero({
                       <Text size={isMobile ? 'lg' : 'xl'} fw={700} lh={1}>
                         {stat.value}
                       </Text>
-                      <Text size="xs" style={{ opacity: 0.8 }} mt={2}>
+                      <Text size='xs' style={{ opacity: 0.8 }} mt={2}>
                         {stat.label}
                       </Text>
                     </Box>

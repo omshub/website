@@ -43,27 +43,35 @@ interface CourseActionBarProps {
   reviewCount?: number;
 }
 
-export const getCourseInfoText = (courseId: string, courseName: string, href: string) => {
+export const getCourseInfoText = (
+  courseId: string,
+  courseName: string,
+  href: string,
+) => {
   return `${courseId}: ${courseName}\n${href}`;
 };
 
-export const getCourseMarkdown = (courseId: string, courseName: string, href: string) => {
+export const getCourseMarkdown = (
+  courseId: string,
+  courseName: string,
+  href: string,
+) => {
   return `**${courseId}**: ${courseName}\n[View Reviews](${href})`;
 };
 
 export const toggleBookmarkedCourses = (
   bookmarkedCourses: string[],
-  courseId: string
+  courseId: string,
 ) => {
   const isBookmarked = bookmarkedCourses.includes(courseId);
   return isBookmarked
-    ? bookmarkedCourses.filter(id => id !== courseId)
+    ? bookmarkedCourses.filter((id) => id !== courseId)
     : [...bookmarkedCourses, courseId];
 };
 
 export const scrollToRandomReview = (
   reviews: NodeListOf<Element>,
-  random = Math.random()
+  random = Math.random(),
 ) => {
   if (reviews.length === 0) {
     return false;
@@ -92,6 +100,7 @@ export default function CourseActionBar({
   });
 
   const isBookmarked = bookmarkedCourses.includes(courseId);
+  const bookmarkLabel = isBookmarked ? 'Remove Bookmark' : 'Bookmark Course';
 
   useEffect(() => {
     setVisible(scroll.y > 300);
@@ -130,10 +139,10 @@ export default function CourseActionBar({
         }
       `}</style>
 
-      <Transition mounted={visible} transition="slide-up" duration={300}>
+      <Transition mounted={visible} transition='slide-up' duration={300}>
         {(styles) => (
           <Box
-            pos="fixed"
+            pos='fixed'
             bottom={0}
             left={0}
             right={0}
@@ -144,35 +153,42 @@ export default function CourseActionBar({
             }}
           >
             <Box
-              mx="auto"
+              mx='auto'
               maw={900}
-              px="md"
-              pb="md"
+              px={{ base: 8, xs: 'md' }}
+              pb='md'
               style={{ pointerEvents: 'auto' }}
             >
               <Paper
-                shadow="xl"
-                radius="xl"
-                p="xs"
+                shadow='xl'
+                radius='xl'
+                p='xs'
                 style={{
                   backgroundColor: GT_COLORS.navy,
                   border: `1px solid ${GT_COLORS.techGold}30`,
                 }}
               >
-                <Group justify="space-between" gap="xs" wrap="nowrap">
+                <Group justify='space-between' gap='xs'>
                   {/* Course Info */}
-                  <Group gap="xs" style={{ minWidth: 0, flex: 1 }} wrap="nowrap">
+                  <Group
+                    gap='xs'
+                    style={{ minWidth: 0, flex: '1 1 10rem' }}
+                    wrap='nowrap'
+                  >
                     <Badge
-                      variant="gradient"
-                      gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
-                      size="sm"
+                      variant='gradient'
+                      gradient={{
+                        from: GT_COLORS.techGold,
+                        to: GT_COLORS.buzzGold,
+                      }}
+                      size='sm'
                       style={{ flexShrink: 0 }}
                     >
                       {courseId}
                     </Badge>
                     <Text
-                      size="sm"
-                      c="white"
+                      size='sm'
+                      c='white'
                       fw={500}
                       truncate
                       style={{ opacity: 0.9 }}
@@ -182,36 +198,46 @@ export default function CourseActionBar({
                   </Group>
 
                   {/* Actions */}
-                  <Group gap={6} wrap="nowrap">
+                  <Group gap={4} justify='center' mx='auto'>
                     {/* Bookmark */}
-                    <Tooltip label={isBookmarked ? 'Remove Bookmark' : 'Bookmark Course'} position="top">
+                    <Tooltip label={bookmarkLabel} position='top'>
                       <ActionIcon
-                        variant="subtle"
-                        size="lg"
-                        radius="xl"
+                        aria-label={bookmarkLabel}
+                        variant='subtle'
+                        size='lg'
+                        radius='xl'
                         onClick={handleToggleBookmark}
                         styles={{
                           root: {
-                            color: isBookmarked ? GT_COLORS.buzzGold : 'rgba(255,255,255,0.7)',
+                            color: isBookmarked
+                              ? GT_COLORS.buzzGold
+                              : 'rgba(255,255,255,0.7)',
                             '&:hover': {
                               backgroundColor: 'rgba(255,255,255,0.1)',
-                              color: isBookmarked ? GT_COLORS.buzzGold : 'white',
+                              color: isBookmarked
+                                ? GT_COLORS.buzzGold
+                                : 'white',
                             },
                           },
                         }}
                       >
-                        {isBookmarked ? <IconBookmarkFilled size={18} /> : <IconBookmark size={18} />}
+                        {isBookmarked ? (
+                          <IconBookmarkFilled size={18} />
+                        ) : (
+                          <IconBookmark size={18} />
+                        )}
                       </ActionIcon>
                     </Tooltip>
 
                     {/* Copy Menu */}
-                    <Menu shadow="md" width={200} position="top" withArrow>
+                    <Menu shadow='md' width={200} position='top' withArrow>
                       <Menu.Target>
-                        <Tooltip label="Copy Course Info" position="top">
+                        <Tooltip label='Copy Course Info' position='top'>
                           <ActionIcon
-                            variant="subtle"
-                            size="lg"
-                            radius="xl"
+                            aria-label='Copy Course Info'
+                            variant='subtle'
+                            size='lg'
+                            radius='xl'
                             styles={{
                               root: {
                                 color: 'rgba(255,255,255,0.7)',
@@ -231,27 +257,66 @@ export default function CourseActionBar({
                         <CopyButton value={window?.location?.href || ''}>
                           {({ copied, copy }) => (
                             <Menu.Item
-                              leftSection={copied ? <IconCheck size={14} color={GT_COLORS.canopyLime} /> : <IconLink size={14} />}
+                              leftSection={
+                                copied ? (
+                                  <IconCheck
+                                    size={14}
+                                    color={GT_COLORS.canopyLime}
+                                  />
+                                ) : (
+                                  <IconLink size={14} />
+                                )
+                              }
                               onClick={copy}
                             >
                               {copied ? 'Link Copied!' : 'Course Link'}
                             </Menu.Item>
                           )}
                         </CopyButton>
-                        <CopyButton value={getCourseInfoText(courseId, courseName, window.location.href)}>
+                        <CopyButton
+                          value={getCourseInfoText(
+                            courseId,
+                            courseName,
+                            window.location.href,
+                          )}
+                        >
                           {({ copied, copy }) => (
                             <Menu.Item
-                              leftSection={copied ? <IconCheck size={14} color={GT_COLORS.canopyLime} /> : <IconClipboard size={14} />}
+                              leftSection={
+                                copied ? (
+                                  <IconCheck
+                                    size={14}
+                                    color={GT_COLORS.canopyLime}
+                                  />
+                                ) : (
+                                  <IconClipboard size={14} />
+                                )
+                              }
                               onClick={copy}
                             >
                               {copied ? 'Copied!' : 'Course Name + Link'}
                             </Menu.Item>
                           )}
                         </CopyButton>
-                        <CopyButton value={getCourseMarkdown(courseId, courseName, window.location.href)}>
+                        <CopyButton
+                          value={getCourseMarkdown(
+                            courseId,
+                            courseName,
+                            window.location.href,
+                          )}
+                        >
                           {({ copied, copy }) => (
                             <Menu.Item
-                              leftSection={copied ? <IconCheck size={14} color={GT_COLORS.canopyLime} /> : <IconHash size={14} />}
+                              leftSection={
+                                copied ? (
+                                  <IconCheck
+                                    size={14}
+                                    color={GT_COLORS.canopyLime}
+                                  />
+                                ) : (
+                                  <IconHash size={14} />
+                                )
+                              }
                               onClick={copy}
                             >
                               {copied ? 'Copied!' : 'Markdown Format'}
@@ -263,11 +328,12 @@ export default function CourseActionBar({
 
                     {/* Random Review */}
                     {reviewCount > 1 && (
-                      <Tooltip label="Random Review" position="top">
+                      <Tooltip label='Random Review' position='top'>
                         <ActionIcon
-                          variant="subtle"
-                          size="lg"
-                          radius="xl"
+                          aria-label='Random Review'
+                          variant='subtle'
+                          size='lg'
+                          radius='xl'
                           onClick={handleRandomReview}
                           styles={{
                             root: {
@@ -284,14 +350,19 @@ export default function CourseActionBar({
                       </Tooltip>
                     )}
 
-                    <Divider orientation="vertical" color="rgba(255,255,255,0.2)" />
+                    <Divider
+                      visibleFrom='xs'
+                      orientation='vertical'
+                      color='rgba(255,255,255,0.2)'
+                    />
 
                     {/* Scroll to Top */}
-                    <Tooltip label="Back to Top" position="top">
+                    <Tooltip label='Back to Top' position='top'>
                       <ActionIcon
-                        variant="subtle"
-                        size="lg"
-                        radius="xl"
+                        aria-label='Back to Top'
+                        variant='subtle'
+                        size='lg'
+                        radius='xl'
                         onClick={handleScrollToTop}
                         styles={{
                           root: {
@@ -311,8 +382,9 @@ export default function CourseActionBar({
                     {isLoggedIn && onAddReview && (
                       <Button
                         leftSection={<IconMessagePlus size={16} />}
-                        size="sm"
-                        radius="xl"
+                        px={{ base: 'xs', xs: 18 }}
+                        size='sm'
+                        radius='xl'
                         onClick={onAddReview}
                         styles={{
                           root: {
