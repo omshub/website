@@ -88,9 +88,43 @@ beforeEach(() => {
 });
 
 describe('Sign in through the site header', () => {
+  const originalObserver = global.ResizeObserver;
+  const observers = new Map<Element, () => void>();
+  beforeAll(() => {
+    global.ResizeObserver = class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        observers.set(target, () => this.callback([], this));
+      }
+      unobserve(target: Element) {
+        observers.delete(target);
+      }
+      disconnect() {
+        observers.clear();
+      }
+    };
+  });
+  afterAll(() => {
+    global.ResizeObserver = originalObserver;
+  });
+
   beforeEach(async () => {
     render(<Providers>{null}</Providers>);
     await open();
+  });
+
+  it('returns to the menu if the desktop sign-in button is no longer focusable', async () => {
+    const dialog = screen.getByRole('dialog');
+    const notifyRemoval = observers.get(dialog);
+    const signIn = screen.getByRole('button', {
+      name: 'Sign In',
+      hidden: true,
+    });
+    signIn.setAttribute('disabled', '');
+    close();
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    act(() => notifyRemoval?.());
+    expect(button('Open navigation menu')).toHaveFocus();
   });
 
   it('validates email and submits only the complete eight-digit code', async () => {

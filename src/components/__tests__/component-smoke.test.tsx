@@ -144,6 +144,7 @@ jest.mock('@mantine/core', () => {
     Tooltip: ({ children }: any) => <>{children}</>,
     Transition: ({ children }: any) => children({}),
     UnstyledButton: Button,
+    useMantineTheme: () => ({ breakpoints: { sm: '48em', lg: '75em' } }),
     useMantineColorScheme: jest.fn(() => ({
       colorScheme: 'light',
       setColorScheme: jest.fn(),
@@ -347,7 +348,11 @@ function execute(element: any): string {
       target: { value: 'https://omshub.org/course/CS-6200' },
     });
   }
-  if (typeof props.onBlur === 'function') props.onBlur();
+  if (typeof props.onBlur === 'function')
+    props.onBlur({
+      currentTarget: document.createElement('div'),
+      relatedTarget: null,
+    });
   if (typeof props.onKeyDown === 'function') {
     props.onKeyDown({
       key: 'Enter',

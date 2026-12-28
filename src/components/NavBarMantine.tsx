@@ -13,6 +13,7 @@ import {
   Stack,
   ActionIcon,
   useMantineColorScheme,
+  useMantineTheme,
   Menu,
   Avatar,
   UnstyledButton,
@@ -20,7 +21,7 @@ import {
   Kbd,
   Divider,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { spotlight } from '@mantine/spotlight';
 import {
   IconSun,
@@ -63,6 +64,13 @@ export function NavBarMantine() {
   const [drawerOpened, { toggle: toggleDrawer, close: closeDrawer }] =
     useDisclosure(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const firstLink = useRef<HTMLAnchorElement>(null);
+  const drawerBody = useRef<HTMLDivElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const signInButton = useRef<HTMLButtonElement>(null);
+  const dialogObserver = useRef<ResizeObserver | null>(null);
+  const { breakpoints } = useMantineTheme();
+  const desktop = useMediaQuery(`(min-width: ${breakpoints.lg})`);
   const [mounted, setMounted] = useState(false);
   const { colorScheme, setColorScheme } = useMantineColorScheme();
 
@@ -88,11 +96,57 @@ export function NavBarMantine() {
 
   const { handleLoginOpen } = useMenu();
 
-  function openFromDrawer(open: () => void) {
-    // The drawer action unmounts, so the next dialog must return to the menu button.
-    menuButton.current?.focus({ preventScroll: true });
+  useEffect(() => {
+    if (!desktop || !drawerOpened) return;
+    const active = document.activeElement;
     closeDrawer();
-    open();
+    if (
+      active === document.body ||
+      active === menuButton.current ||
+      drawerBody.current?.closest('[role="dialog"]')?.contains(active)
+    ) {
+      firstLink.current?.focus({ preventScroll: true });
+    }
+  }, [closeDrawer, desktop, drawerOpened]);
+
+  useEffect(() => () => dialogObserver.current?.disconnect(), []);
+
+  function openDialog(action: 'search' | 'sign-in') {
+    const button =
+      action === 'search' ? searchButton.current : signInButton.current;
+    const menu = menuButton.current;
+    if (button && menu) {
+      const trigger = drawerOpened ? menu : button;
+      const alternate = drawerOpened ? button : menu;
+      trigger.focus({ preventScroll: true });
+
+      // If a resize hides the opener, Mantine cannot return focus on dismissal.
+      trigger.addEventListener(
+        'blur',
+        ({ relatedTarget }) => {
+          if (!(relatedTarget instanceof HTMLElement)) return;
+          const dialog = relatedTarget.closest('[role="dialog"]');
+          if (!dialog) return;
+          dialogObserver.current?.disconnect();
+          const observer = new ResizeObserver(() => {
+            if (dialog.isConnected) return;
+            observer.disconnect();
+            if (
+              document.activeElement === document.body &&
+              !trigger.getClientRects().length
+            ) {
+              alternate.focus({ preventScroll: true });
+            }
+          });
+          dialogObserver.current = observer;
+          observer.observe(dialog);
+        },
+        { once: true },
+      );
+    }
+    closeDrawer();
+    if (action === 'search') spotlight.open();
+    else handleLoginOpen();
   }
 
   return (
@@ -138,11 +192,20 @@ export function NavBarMantine() {
               aria-label='Main'
               wrap='nowrap'
               className={tools.mainNav}
+              onBlur={(event) => {
+                if (
+                  !event.relatedTarget &&
+                  !event.currentTarget.getClientRects().length
+                ) {
+                  menuButton.current?.focus({ preventScroll: true });
+                }
+              }}
             >
-              {navLinks.map((link) => (
+              {navLinks.map((link, index) => (
                 <Button
                   key={link.href}
                   component={SiteLink}
+                  ref={index === 0 ? firstLink : undefined}
                   href={link.href}
                   aria-current={pathname === link.href ? 'page' : undefined}
                   variant='subtle'
@@ -166,6 +229,7 @@ export function NavBarMantine() {
           >
             {/* Search Button */}
             <Button
+              ref={searchButton}
               className={tools.search}
               aria-keyshortcuts='Control+K Meta+K /'
               variant='default'
@@ -194,7 +258,7 @@ export function NavBarMantine() {
                   </Kbd>
                 </Group>
               }
-              onClick={() => spotlight.open()}
+              onClick={() => openDialog('search')}
             >
               Search courses
             </Button>
@@ -238,7 +302,8 @@ export function NavBarMantine() {
                   <Button
                     variant='filled'
                     size='sm'
-                    onClick={handleLoginOpen}
+                    ref={signInButton}
+                    onClick={() => openDialog('sign-in')}
                     leftSection={<IconUser size={16} />}
                     styles={{
                       root: {
@@ -345,14 +410,14 @@ export function NavBarMantine() {
         hiddenFrom='lg'
         zIndex={1000}
       >
-        <Stack gap='xs'>
+        <Stack ref={drawerBody} gap='xs'>
           {/* Search */}
           <Button
             variant='subtle'
             color='gray'
             className={tools.drawerLink}
             leftSection={<IconSearch size={18} aria-hidden />}
-            onClick={() => openFromDrawer(spotlight.open)}
+            onClick={() => openDialog('search')}
             fullWidth
             size='md'
             justify='flex-start'
@@ -417,7 +482,7 @@ export function NavBarMantine() {
             <Button
               variant='filled'
               size='md'
-              onClick={() => openFromDrawer(handleLoginOpen)}
+              onClick={() => openDialog('sign-in')}
               leftSection={<IconUser size={18} />}
               style={{
                 backgroundColor: GT_COLORS.techGold,

@@ -204,6 +204,39 @@ it('keeps the same navigation controls when leaving and returning to student too
   expect(drawer.getByRole('button', { name: 'Sign In' })).toBeEnabled();
 });
 
+it('closes the drawer at the desktop breakpoint and leaves it closed on return', async () => {
+  const original = window.matchMedia;
+  window.matchMedia = (query) => ({
+    matches: query === '(min-width: 64em)',
+    addEventListener() {},
+    removeEventListener() {},
+  });
+  try {
+    const nav = (theme) => (
+      <MantineProvider theme={theme}>
+        <NavBarMantine />
+      </MantineProvider>
+    );
+    const { rerender } = render(nav());
+    const burger = screen.getByRole('button', { name: 'Open navigation menu' });
+    burger.focus();
+    fireEvent.click(burger);
+    const menu = await screen.findByRole('dialog', { name: 'Navigation' });
+    within(menu).getByRole('link', { name: 'Compare' }).focus();
+
+    rerender(nav(desktop));
+    await waitFor(() => expect(menu).not.toBeInTheDocument());
+    const main = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(main.getByRole('link', { name: 'Recents' })).toHaveFocus();
+
+    rerender(nav());
+    expect(burger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  } finally {
+    window.matchMedia = original;
+  }
+});
+
 it('announces the theme chosen in the desktop menu when it reopens', async () => {
   usePathname.mockReturnValue('/documents');
   render(
