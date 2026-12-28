@@ -21,6 +21,7 @@ import {
   IconCheck,
 } from '@tabler/icons-react';
 import { GT_COLORS } from '@/lib/theme';
+import styles from '@/components/LoginDrawer.module.css';
 
 interface LoginDrawerStoryProps {
   opened: boolean;
@@ -77,6 +78,7 @@ export const LoginDrawerStory = ({
       padding='xl'
       withCloseButton
       title={null}
+      classNames={{ content: styles.dialog }}
       withinPortal
       zIndex={1000}
       lockScroll
@@ -129,35 +131,22 @@ export const LoginDrawerStory = ({
             <Stack gap='xl'>
               {/* Code Input Section */}
               <Stack gap='lg' align='center'>
-                <Box
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'center',
+                <PinInput
+                  length={8}
+                  value={otpCode}
+                  onChange={setOtpCode}
+                  size='md'
+                  type='number'
+                  placeholder=''
+                  disabled={isLoading}
+                  autoFocus
+                  gap={4}
+                  classNames={{
+                    root: styles.pin,
+                    pinInput: styles.digit,
+                    input: styles.input,
                   }}
-                >
-                  <PinInput
-                    length={8}
-                    value={otpCode}
-                    onChange={setOtpCode}
-                    size='md'
-                    type='number'
-                    placeholder=''
-                    disabled={isLoading}
-                    autoFocus
-                    styles={{
-                      root: {
-                        gap: 4,
-                      },
-                      input: {
-                        width: 36,
-                        height: 44,
-                        fontWeight: 600,
-                        fontSize: 18,
-                        borderRadius: 8,
-                      },
-                    }}
-                  />
-                </Box>
+                />
 
                 <Text size='sm' c='dimmed' ta='center'>
                   Enter the code from your email

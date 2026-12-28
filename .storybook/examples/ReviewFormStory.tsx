@@ -83,7 +83,7 @@ export const ReviewFormStory = ({
         <Box
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(2, 1fr)',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(12rem, 100%), 1fr))',
             gap: '1rem',
           }}
         >

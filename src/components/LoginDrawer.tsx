@@ -26,6 +26,7 @@ import { useAuth } from '@/context/AuthContext';
 import { getClient } from '@/lib/supabase/client';
 import { notifyError } from '@/utils/notifications';
 import { GT_COLORS } from '@/lib/theme';
+import styles from './LoginDrawer.module.css';
 
 interface LoginDrawerProps {
   opened: boolean;
@@ -195,6 +196,7 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
       withCloseButton
       attributes={{ content: { 'aria-label': otpSent ? 'Enter Code' : 'Sign in to OMSHub' } }}
       closeButtonProps={{ 'aria-label': 'Close sign in' }}
+      classNames={{ content: styles.dialog }}
       withinPortal
       zIndex={1000}
       lockScroll
@@ -248,40 +250,27 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
             <Stack gap="xl">
               {/* Code Input Section */}
               <Stack gap="lg" align="center">
-                <Box
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'center',
+                <PinInput
+                  length={8}
+                  ariaLabel="Verification code"
+                  oneTimeCode
+                  value={otpCode}
+                  onChange={(code) => {
+                    setOtpCode(code);
+                    if (isCompleteOtpCode(code)) void handleVerifyOtp(code);
                   }}
-                >
-                  <PinInput
-                    length={8}
-                    ariaLabel="Verification code"
-                    oneTimeCode
-                    value={otpCode}
-                    onChange={(code) => {
-                      setOtpCode(code);
-                      if (isCompleteOtpCode(code)) void handleVerifyOtp(code);
-                    }}
-                    size="md"
-                    type="number"
-                    placeholder=""
-                    disabled={isLoading}
-                    autoFocus
-                    styles={{
-                      root: {
-                        gap: 4,
-                      },
-                      input: {
-                        width: 36,
-                        height: 44,
-                        fontWeight: 600,
-                        fontSize: 18,
-                        borderRadius: 8,
-                      },
-                    }}
-                  />
-                </Box>
+                  size="md"
+                  type="number"
+                  placeholder=""
+                  disabled={isLoading}
+                  autoFocus
+                  gap={4}
+                  classNames={{
+                    root: styles.pin,
+                    pinInput: styles.digit,
+                    input: styles.input,
+                  }}
+                />
 
                 <Text size="sm" c="dimmed" ta="center">
                   Enter the code from your email

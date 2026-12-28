@@ -231,7 +231,7 @@ export function SpotlightSearchStory(props: SpotlightSearchStoryProps) {
                         </Text>
                       </Group>
                       {course.numReviews > 0 ? (
-                        <Group gap='md' mt={6} wrap='nowrap'>
+                        <Group gap='md' mt={6} wrap='wrap'>
                           <StatItem
                             icon={<IconFlame size={12} />}
                             value={course.avgDifficulty.toFixed(1)}
