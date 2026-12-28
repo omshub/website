@@ -1,7 +1,7 @@
 import React from 'react';
 import { Metadata, Viewport } from 'next';
 import DocumentBoundary from '@/components/analytics/DocumentBoundary';
-import { ColorSchemeScript } from '@mantine/core';
+import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
 import { OrganizationSchema, WebsiteSchema } from '@/components/StructuredData';
 import Providers from '@/components/providers/Providers';
 import {
@@ -70,7 +70,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={inter.variable} {...mantineHtmlProps}>
       <head>
         <link rel="shortcut icon" href="/favicon.ico" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -78,17 +78,12 @@ export default function RootLayout({
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
         <link rel="manifest" href="/site.webmanifest" />
         <ColorSchemeScript defaultColorScheme="auto" />
-        {/* WCAG-compliant dimmed color override */}
-        <style dangerouslySetInnerHTML={{ __html: `
-          :root, [data-mantine-color-scheme="light"] { --mantine-color-dimmed: #636c76 !important; }
-          [data-mantine-color-scheme="dark"] { --mantine-color-dimmed: #a6a7ab !important; }
-        `}} />
 
         {/* Schema.org Structured Data for SEO */}
         <OrganizationSchema />
         <WebsiteSchema />
       </head>
-      <body suppressHydrationWarning>
+      <body>
         <DocumentBoundary vercel={Boolean(process.env.VERCEL)}>
           <Providers>{children}</Providers>
         </DocumentBoundary>

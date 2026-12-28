@@ -19,7 +19,7 @@
   color: var(--st-ink);
 }
 
-@media screen {
+@media screen and (scripting: enabled) {
   :global([data-mantine-color-scheme='light']) .workspace,
   :global([data-mantine-color-scheme='light']) .trail,
   :global([data-mantine-color-scheme='light']) .drawer {

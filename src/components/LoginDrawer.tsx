@@ -26,6 +26,7 @@ import { useAuth } from '@/context/AuthContext';
 import { getClient } from '@/lib/supabase/client';
 import { notifyError } from '@/utils/notifications';
 import { GT_COLORS } from '@/lib/theme';
+import styles from './LoginDrawer.module.css';
 
 interface LoginDrawerProps {
   opened: boolean;
@@ -112,8 +113,9 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
     }
   };
 
-  const handleVerifyOtp = async () => {
-    if (!isCompleteOtpCode(otpCode)) {
+  const handleVerifyOtp = async (code = otpCode) => {
+    if (isLoading) return;
+    if (!isCompleteOtpCode(code)) {
       notifyError({
         title: 'Invalid Code',
         message: 'Please enter the 8-digit code from your email',
@@ -125,7 +127,7 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
     setLoadingProvider('otp');
 
     try {
-      const { error } = await verifyEmailOtp(otpEmail, otpCode);
+      const { error } = await verifyEmailOtp(otpEmail, code);
 
       if (error) {
         notifyError({
@@ -158,11 +160,7 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
   };
 
   const handleClose = () => {
-    // Reset loading and error states, but preserve OTP state
-    // so user can reopen drawer and continue entering code
     setEmailError('');
-    setIsLoading(false);
-    setLoadingProvider(null);
     onClose();
   };
 
@@ -196,7 +194,9 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
       size={420}
       padding="xl"
       withCloseButton
-      title={null}
+      attributes={{ content: { 'aria-label': otpSent ? 'Enter Code' : 'Sign in to OMSHub' } }}
+      closeButtonProps={{ 'aria-label': 'Close sign in' }}
+      classNames={{ content: styles.dialog }}
       withinPortal
       zIndex={1000}
       lockScroll
@@ -228,7 +228,7 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
               <IconBook size={24} color={GT_COLORS.navy} />
             </ThemeIcon>
           </Group>
-          <Text size="xl" fw={700} c={GT_COLORS.navy}>
+          <Text size="xl" fw={700}>
             {otpSent ? 'Enter Code' : 'Sign in to OMSHub'}
           </Text>
           <Text size="sm" c="dimmed" mt={4}>
@@ -250,36 +250,27 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
             <Stack gap="xl">
               {/* Code Input Section */}
               <Stack gap="lg" align="center">
-                <Box
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'center',
+                <PinInput
+                  length={8}
+                  ariaLabel="Verification code"
+                  oneTimeCode
+                  value={otpCode}
+                  onChange={(code) => {
+                    setOtpCode(code);
+                    if (isCompleteOtpCode(code)) void handleVerifyOtp(code);
                   }}
-                >
-                  <PinInput
-                    length={8}
-                    value={otpCode}
-                    onChange={setOtpCode}
-                    onComplete={handleVerifyOtp}
-                    size="md"
-                    type="number"
-                    placeholder=""
-                    disabled={isLoading}
-                    autoFocus
-                    styles={{
-                      root: {
-                        gap: 4,
-                      },
-                      input: {
-                        width: 36,
-                        height: 44,
-                        fontWeight: 600,
-                        fontSize: 18,
-                        borderRadius: 8,
-                      },
-                    }}
-                  />
-                </Box>
+                  size="md"
+                  type="number"
+                  placeholder=""
+                  disabled={isLoading}
+                  autoFocus
+                  gap={4}
+                  classNames={{
+                    root: styles.pin,
+                    pinInput: styles.digit,
+                    input: styles.input,
+                  }}
+                />
 
                 <Text size="sm" c="dimmed" ta="center">
                   Enter the code from your email
@@ -364,6 +355,11 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
           >
             <Stack gap="xs">
               <TextInput
+                aria-label="Email address"
+                name="email"
+                autoComplete="email"
+                inputMode="email"
+                spellCheck={false}
                 placeholder="Enter your email address"
                 leftSection={<IconMail size={18} />}
                 value={email}

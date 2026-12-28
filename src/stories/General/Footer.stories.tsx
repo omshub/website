@@ -23,28 +23,22 @@ export const Default: Story = {};
 
 // Mobile view
 export const MobileView: Story = {
-  parameters: {
-    viewport: {
-      defaultViewport: 'mobile',
-    },
+  globals: {
+    viewport: { value: 'mobile1' },
   },
 };
 
 // Tablet view
 export const TabletView: Story = {
-  parameters: {
-    viewport: {
-      defaultViewport: 'tablet',
-    },
+  globals: {
+    viewport: { value: 'tablet' },
   },
 };
 
 // Desktop view
 export const DesktopView: Story = {
-  parameters: {
-    viewport: {
-      defaultViewport: 'desktop',
-    },
+  globals: {
+    viewport: { value: 'desktop' },
   },
 };
 

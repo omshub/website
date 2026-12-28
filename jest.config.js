@@ -9,7 +9,6 @@ const createJestConfig = nextJest({
 const customJestConfig = {
   // Add more setup options before each test is run
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
-  // if using TypeScript with a baseUrl set to the root directory then you need the below for alias' to work
   moduleNameMapper: {
     // Handle module aliases (this will be automatically configured for you soon)
     '^@/pages/(.*)$': '<rootDir>/pages/$1',
@@ -41,7 +40,7 @@ const customJestConfig = {
     '!**/*.stories.{ts,tsx}',
     '!src/lib/supabase/database.types.ts',
   ],
-  testEnvironment: 'jest-environment-jsdom',
+  testEnvironment: '<rootDir>/test/jsdom.js',
 };
 
 // createJestConfig is exported this way to ensure that next/jest can load the Next.js config which is async

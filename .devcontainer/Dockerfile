@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/typescript-node:24-bookworm
+FROM mcr.microsoft.com/devcontainers/typescript-node:26-bookworm
 
-# Corepack reads the packageManager pin from the mounted repository.
-RUN corepack enable pnpm
+RUN npm install --prefix /opt/pnpm pnpm@12.31.0
+ENV PATH="/opt/pnpm/node_modules/.bin:${PATH}"

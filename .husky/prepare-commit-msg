@@ -1,1 +1,3 @@
-bash -c "exec < /dev/tty && node_modules/.bin/cz --hook || true"
+if [ -z "$2" ] && [ -t 1 ]; then
+  pnpm exec cz --hook < /dev/tty
+fi

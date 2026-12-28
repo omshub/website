@@ -1,6 +1,36 @@
 packages:
+  - .eslint
   - .storybook
   - .github/sarif
 
 # A plain install is for the app. Select optional tooling with --filter.
 recursiveInstall: false
+engineStrict: true
+strictPeerDependencies: true
+minimumReleaseAgeStrict: true
+verifyDepsBeforeRun: error
+publicHoistPattern:
+  - '*storybook*'
+
+allowBuilds:
+  '@parcel/watcher': false
+  esbuild: false
+  sharp: false
+  unrs-resolver: false
+
+catalog:
+  eslint: ^10.17.0
+
+overrides:
+  react: 19.3.1
+  react-dom: 19.3.1
+  '@types/react': ^19.3.4
+  '@types/react-dom': ^19.3.0
+  # The formatter reads ESLint.version from the CLI, not a private ESLint 8.
+  '@microsoft/eslint-formatter-sarif@3.1.0>eslint': 'catalog:'
+  # Jest uses glob.sync; glob 13 has no release with both security fixes.
+  '@jest/reporters@30.5.2>glob': 14.0.9
+  'jest-config@30.5.2>glob': 14.0.9
+  'jest-runtime@30.5.2>glob': 14.0.9
+  'test-exclude@7.0.2>glob': 14.0.9
+  'test-exclude@7.0.2>minimatch': ^11.0.10

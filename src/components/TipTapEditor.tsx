@@ -107,6 +107,7 @@ function ToolbarButton({ icon, label, active, onClick, disabled }: ToolbarButton
   return (
     <Tooltip label={label} position="top" withArrow>
       <ActionIcon
+        aria-label={label}
         variant={active ? 'filled' : 'subtle'}
         size="md"
         onClick={onClick}
@@ -161,6 +162,8 @@ export default function TipTapEditor({
           levels: [1, 2, 3, 4],
         },
         codeBlock: false,
+        link: false,
+        underline: false,
       }),
       Link.configure({
         openOnClick: false,

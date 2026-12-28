@@ -1,3 +1,5 @@
+import { clearSupabaseAuthStorage } from '../authCircuitBreaker';
+
 const mockCreateBrowserClient = jest.fn();
 
 jest.mock('@supabase/ssr', () => ({
@@ -74,6 +76,25 @@ describe('getClient()', () => {
 
   afterEach(() => {
     process.env = originalEnv;
+  });
+
+  it('clears pending sign-ins only for the configured project on session failure', () => {
+    const keys = [
+      'sb-example-auth-token',
+      'sb-example-auth-token.0',
+      'sb-example-auth-token-code-verifier',
+      'sb-example-auth-token-flow-abcdefgh-code-verifier',
+      'sb-example-auth-token-flows-code-verifier',
+    ];
+    const other = 'sb-other-auth-token-flow-abcdefgh-code-verifier';
+    for (const name of [...keys, other]) document.cookie = `${name}=value; Path=/`;
+    try {
+      clearSupabaseAuthStorage();
+      for (const name of keys) expect(document.cookie).not.toContain(`${name}=`);
+      expect(document.cookie).toContain(`${other}=value`);
+    } finally {
+      for (const name of [...keys, other]) document.cookie = `${name}=; Max-Age=0; Path=/`;
+    }
   });
 
   it('memoizes the browser Supabase client', async () => {

@@ -1,5 +1,14 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["../next-env.d.ts", "../src/stories/**/*.ts", "../src/stories/**/*.tsx", "*.ts", "*.tsx"],
+  "compilerOptions": {
+    "types": ["next"]
+  },
+  "include": [
+    "../next-env.d.ts",
+    "../src/stories/**/*.ts",
+    "../src/stories/**/*.tsx",
+    "*.ts",
+    "*.tsx"
+  ],
   "exclude": ["node_modules"]
 }

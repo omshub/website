@@ -1,11 +1,23 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
+import { readFileSync } from 'node:fs';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import MantineThemeProvider from '@/components/providers/MantineProvider';
 import ScheduleContent, {
   compareScheduleSections,
   filterAndSortScheduleSections,
 } from './ScheduleContent';
 import { resetCourseDataForTests } from '@/lib/courseData';
-import { getInitialActiveSemester, getPastSemesters, getTermLabel } from '../_lib/semesters';
+import {
+  getInitialActiveSemester,
+  getPastSemesters,
+  getTermLabel,
+} from '../_lib/semesters';
 import { CSS_STAT_COLORS } from '@/lib/theme';
 
 jest.mock('next/link', () => {
@@ -15,6 +27,7 @@ jest.mock('next/link', () => {
     default: ({
       href,
       children,
+      prefetch: _prefetch,
       ...rest
     }: {
       href: string;
@@ -23,7 +36,6 @@ jest.mock('next/link', () => {
     }) => React.createElement('a', { href, ...rest }, children),
   };
 });
-
 
 const activeTerm = getInitialActiveSemester(getPastSemesters());
 
@@ -246,7 +258,10 @@ type TestSection = {
   avgOverall?: number | null;
 };
 
-const section = (courseId: string, overrides: Partial<TestSection> = {}): TestSection => ({
+const section = (
+  courseId: string,
+  overrides: Partial<TestSection> = {},
+): TestSection => ({
   crn: `crn-${courseId}`,
   courseId,
   name: metadata[courseId as keyof typeof metadata].name,
@@ -312,53 +327,76 @@ const visibleCourseIds = () =>
     .map((row) => within(row).getByText(/^CS-\d{4}$/).textContent);
 
 const setupFetch = () => {
-  const fetchMock = jest.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (url.endsWith('/static/registration-windows.json')) {
+  const fetchMock = jest
+    .fn()
+    .mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      if (url.endsWith('/static/registration-windows.json')) {
+        return Promise.resolve({ ok: false, status: 404 });
+      }
+      if (url.endsWith('/data/published-terms.json')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schemaVersion: 1,
+            terms: [
+              {
+                term: activeTerm,
+                termName: getTermLabel(activeTerm),
+                lastUpdated: '2026-12-26T12:00:00.000Z',
+              },
+            ],
+          }),
+        });
+      }
+      if (init?.method === 'HEAD') {
+        return Promise.resolve({ ok: false, status: 404 });
+      }
+      if (url.endsWith('/static/courses.json')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => metadata,
+        });
+      }
+      if (url.endsWith(`/data/${activeTerm}.json`)) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => availability,
+        });
+      }
+      if (url.endsWith('/static/specializations.json')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => specializations,
+        });
+      }
+      if (url.endsWith('/static/programs.json')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => programs,
+        });
+      }
       return Promise.resolve({ ok: false, status: 404 });
-    }
-    if (url.endsWith('/data/published-terms.json')) {
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          schemaVersion: 1,
-          terms: [
-            {
-              term: activeTerm,
-              termName: getTermLabel(activeTerm),
-              lastUpdated: '2026-12-26T12:00:00.000Z',
-            },
-          ],
-        }),
-      });
-    }
-    if (init?.method === 'HEAD') {
-      return Promise.resolve({ ok: false, status: 404 });
-    }
-    if (url.endsWith('/static/courses.json')) {
-      return Promise.resolve({ ok: true, status: 200, json: async () => metadata });
-    }
-    if (url.endsWith(`/data/${activeTerm}.json`)) {
-      return Promise.resolve({ ok: true, status: 200, json: async () => availability });
-    }
-    if (url.endsWith('/static/specializations.json')) {
-      return Promise.resolve({ ok: true, status: 200, json: async () => specializations });
-    }
-    if (url.endsWith('/static/programs.json')) {
-      return Promise.resolve({ ok: true, status: 200, json: async () => programs });
-    }
-    return Promise.resolve({ ok: false, status: 404 });
-  });
+    });
   global.fetch = fetchMock as unknown as typeof fetch;
   return fetchMock;
 };
 
 const renderSchedule = async (stats = courseStats) => {
   render(
-    <MantineProvider>
+    <MantineThemeProvider>
       <ScheduleContent courseStats={stats} />
-    </MantineProvider>,
+    </MantineThemeProvider>,
   );
   await screen.findByText('CS-6035');
 };
@@ -400,7 +438,11 @@ afterEach(() => {
 
 describe('schedule sorting and foundational filtering', () => {
   it('keeps zero values before positives and unknowns last in both directions', () => {
-    const assertSorted = (sortBy: 'courseId' | 'difficulty' | 'workload' | 'overall', reverse: boolean, expected: string[]) => {
+    const assertSorted = (
+      sortBy: 'courseId' | 'difficulty' | 'workload' | 'overall',
+      reverse: boolean,
+      expected: string[],
+    ) => {
       const sorted = filterAndSortScheduleSections(sortedFixture, {
         ...sortDefaults,
         sortBy,
@@ -409,14 +451,62 @@ describe('schedule sorting and foundational filtering', () => {
       expect(idsFor(sorted)).toEqual(expected);
     };
 
-    assertSorted('courseId', false, ['CS-6035', 'CS-6200', 'CS-6250', 'CS-6515', 'CS-6601']);
-    assertSorted('courseId', true, ['CS-6601', 'CS-6515', 'CS-6250', 'CS-6200', 'CS-6035']);
-    assertSorted('difficulty', false, ['CS-6515', 'CS-6200', 'CS-6250', 'CS-6035', 'CS-6601']);
-    assertSorted('difficulty', true, ['CS-6035', 'CS-6250', 'CS-6200', 'CS-6515', 'CS-6601']);
-    assertSorted('workload', false, ['CS-6200', 'CS-6515', 'CS-6250', 'CS-6035', 'CS-6601']);
-    assertSorted('workload', true, ['CS-6035', 'CS-6250', 'CS-6515', 'CS-6200', 'CS-6601']);
-    assertSorted('overall', false, ['CS-6200', 'CS-6515', 'CS-6250', 'CS-6035', 'CS-6601']);
-    assertSorted('overall', true, ['CS-6035', 'CS-6250', 'CS-6515', 'CS-6200', 'CS-6601']);
+    assertSorted('courseId', false, [
+      'CS-6035',
+      'CS-6200',
+      'CS-6250',
+      'CS-6515',
+      'CS-6601',
+    ]);
+    assertSorted('courseId', true, [
+      'CS-6601',
+      'CS-6515',
+      'CS-6250',
+      'CS-6200',
+      'CS-6035',
+    ]);
+    assertSorted('difficulty', false, [
+      'CS-6515',
+      'CS-6200',
+      'CS-6250',
+      'CS-6035',
+      'CS-6601',
+    ]);
+    assertSorted('difficulty', true, [
+      'CS-6035',
+      'CS-6250',
+      'CS-6200',
+      'CS-6515',
+      'CS-6601',
+    ]);
+    assertSorted('workload', false, [
+      'CS-6200',
+      'CS-6515',
+      'CS-6250',
+      'CS-6035',
+      'CS-6601',
+    ]);
+    assertSorted('workload', true, [
+      'CS-6035',
+      'CS-6250',
+      'CS-6515',
+      'CS-6200',
+      'CS-6601',
+    ]);
+    assertSorted('overall', false, [
+      'CS-6200',
+      'CS-6515',
+      'CS-6250',
+      'CS-6035',
+      'CS-6601',
+    ]);
+    assertSorted('overall', true, [
+      'CS-6035',
+      'CS-6250',
+      'CS-6515',
+      'CS-6200',
+      'CS-6601',
+    ]);
   });
 
   it('compares missing values as equal and treats zero as a present value', () => {
@@ -445,11 +535,14 @@ describe('schedule sorting and foundational filtering', () => {
     });
     expect(idsFor(filtered)).toEqual(['CS-6035', 'CS-6200']);
 
-    const specializationSections = filterAndSortScheduleSections(sortedFixture, {
-      ...sortDefaults,
-      showFoundationalOnly: true,
-      hasSelectedSpecialization: true,
-    });
+    const specializationSections = filterAndSortScheduleSections(
+      sortedFixture,
+      {
+        ...sortDefaults,
+        showFoundationalOnly: true,
+        hasSelectedSpecialization: true,
+      },
+    );
     expect(idsFor(specializationSections)).toEqual([
       'CS-6035',
       'CS-6200',
@@ -489,7 +582,9 @@ describe('schedule sorting and foundational filtering', () => {
     });
     fireEvent.click(allCoursesOption);
 
-    const restoredToggle = await screen.findByLabelText('Foundational courses only');
+    const restoredToggle = await screen.findByLabelText(
+      'Foundational courses only',
+    );
     expect(restoredToggle).toBeChecked();
     await waitFor(() =>
       expect(visibleCourseIds()).toEqual(['CS-6035', 'CS-6200']),
@@ -510,7 +605,9 @@ describe('schedule sorting and foundational filtering', () => {
   it('sorts through the header, keeps unknowns last, and exposes aria-sort', async () => {
     await renderSchedule();
 
-    const difficultyHeader = screen.getByText('Difficulty').closest('[role="columnheader"]');
+    const difficultyHeader = screen
+      .getByText('Difficulty')
+      .closest('[role="columnheader"]');
     expect(difficultyHeader).not.toHaveAttribute('aria-sort');
 
     const difficultyButton = screen.getByText('Difficulty').closest('button');
@@ -555,15 +652,28 @@ describe('schedule sorting and foundational filtering', () => {
     const midRating = screen.getByText('3.2').closest('a');
     expect(midRating).toHaveAttribute('href', '/course/CS-6250');
 
-    expect(screen.getByText('0h/wk')).toHaveStyle({ color: CSS_STAT_COLORS.teal });
-    expect(screen.getByText('14h/wk')).toHaveStyle({ color: CSS_STAT_COLORS.gold });
-    expect(screen.getByText('22h/wk')).toHaveStyle({ color: CSS_STAT_COLORS.orange });
-    expect(screen.getByText('4.6')).toHaveStyle({ color: CSS_STAT_COLORS.lime });
-    expect(screen.getByText('3.2')).toHaveStyle({ color: CSS_STAT_COLORS.teal });
-    expect(screen.getByText('0.0')).toHaveStyle({ color: CSS_STAT_COLORS.orange });
+    render(<style>{readFileSync('app/globals.css', 'utf8')}</style>);
+    const colors = getComputedStyle(document.documentElement);
+    const resolved = (token: string) =>
+      colors.getPropertyValue(token.slice(4, -1));
+    for (const [text, token] of [
+      ['0h/wk', CSS_STAT_COLORS.teal],
+      ['14h/wk', CSS_STAT_COLORS.gold],
+      ['22h/wk', CSS_STAT_COLORS.orange],
+      ['4.6', CSS_STAT_COLORS.lime],
+      ['3.2', CSS_STAT_COLORS.teal],
+      ['0.0', CSS_STAT_COLORS.orange],
+    ]) {
+      const metric = screen.getByText(text);
+      expect(metric.style.color).toBe(token);
+      expect(metric).toHaveStyle({ color: resolved(token) });
+    }
 
     const star = screen.getByText('4.6').parentElement?.querySelector('svg');
     expect(star).not.toBeNull();
-    expect(star).toHaveStyle({ color: CSS_STAT_COLORS.lime, fill: CSS_STAT_COLORS.lime });
+    expect(star?.style.color).toBe(CSS_STAT_COLORS.lime);
+    expect(star?.style.fill).toBe(CSS_STAT_COLORS.lime);
+    const lime = resolved(CSS_STAT_COLORS.lime);
+    expect(star).toHaveStyle({ color: lime, fill: lime });
   });
 });

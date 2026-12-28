@@ -1,53 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { Box } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
-
-// Since SearchButton depends on Mantine Spotlight, we create a wrapper for stories
-const SearchButtonStory = () => {
-  return (
-    <Box ta="center">
-      <button
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '12px 24px',
-          fontSize: '16px',
-          fontWeight: 600,
-          backgroundColor: '#B3A369', // GT Tech Gold
-          color: '#003057', // GT Navy
-          border: 'none',
-          borderRadius: '8px',
-          cursor: 'pointer',
-        }}
-        onClick={() => alert('Spotlight would open here')}
-      >
-        <IconSearch size={18} />
-        Search Courses
-      </button>
-      <p
-        style={{
-          fontSize: '12px',
-          color: 'white',
-          marginTop: '8px',
-          opacity: 0.7,
-        }}
-      >
-        Press{' '}
-        <kbd
-          style={{
-            background: 'rgba(255,255,255,0.2)',
-            padding: '2px 6px',
-            borderRadius: 4,
-          }}
-        >
-          Ctrl+K
-        </kbd>{' '}
-        to search
-      </p>
-    </Box>
-  );
-};
+import { SearchButtonStory } from '../../../.storybook/examples/SearchButtonStory';
 
 const meta: Meta<typeof SearchButtonStory> = {
   title: 'Home/SearchButton',
@@ -60,12 +14,14 @@ const meta: Meta<typeof SearchButtonStory> = {
       },
     },
     backgrounds: {
-      default: 'dark',
-      values: [
-        { name: 'dark', value: '#003057' },
-        { name: 'light', value: '#ffffff' },
-      ],
+      options: {
+        dark: { name: 'dark', value: '#003057' },
+        light: { name: 'light', value: '#ffffff' },
+      },
     },
+  },
+  globals: {
+    backgrounds: { value: 'dark' },
   },
   decorators: [
     (Story) => (
@@ -219,10 +175,10 @@ export const MobileView: Story = {
       </button>
     </Box>
   ),
+  globals: {
+    viewport: { value: 'mobile1' },
+  },
   parameters: {
-    viewport: {
-      defaultViewport: 'mobile1',
-    },
     docs: {
       description: {
         story: 'On mobile devices, the keyboard shortcut hint may be hidden as it is not applicable to touch interfaces.',

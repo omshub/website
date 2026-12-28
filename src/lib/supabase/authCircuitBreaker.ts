@@ -1,3 +1,5 @@
+import { verifierStorageKey } from './authCookies';
+
 export const SUPABASE_AUTH_CIRCUIT_EVENT = 'omshub:supabase-restricted';
 
 function getRequestUrl(input: RequestInfo | URL) {
@@ -65,7 +67,7 @@ export function clearSupabaseAuthStorage() {
     if (
       name === storageKey ||
       name?.startsWith(`${storageKey}.`) ||
-      name === `${storageKey}-code-verifier`
+      verifierStorageKey(name) === storageKey
     ) {
       document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`;
     }

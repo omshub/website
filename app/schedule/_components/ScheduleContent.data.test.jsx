@@ -13,7 +13,7 @@ import {
   render,
   screen,
 } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
+import MantineThemeProvider from '@/components/providers/MantineProvider';
 import ScheduleContent from './ScheduleContent';
 import {
   PUBLISHED_INDEX_STORAGE_KEY,
@@ -210,11 +210,7 @@ function createFetch(overrides = {}) {
 const renderSchedule = (
   content = <ScheduleContent courseStats={courseStats} />,
 ) =>
-  render(
-    <MantineProvider>
-      {content}
-    </MantineProvider>,
-  );
+  render(<MantineThemeProvider>{content}</MantineThemeProvider>);
 
 const mountSchedule = (
   fetchMock,

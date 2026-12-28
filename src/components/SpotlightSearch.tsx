@@ -302,8 +302,10 @@ export default function SpotlightSearch({ courses: initialCourses }: SpotlightSe
       highlightQuery
       filter={filter as any}
       onSpotlightOpen={ensureCoursesLoaded}
+      attributes={{ content: { 'aria-label': 'Course search' } }}
       searchProps={{
-        leftSection: <IconSearch style={{ width: rem(20), height: rem(20) }} stroke={1.5} />,
+        'aria-label': 'Search courses',
+        leftSection: <IconSearch aria-hidden style={{ width: rem(20), height: rem(20) }} stroke={1.5} />,
         placeholder: 'Search courses...',
       }}
       shortcut={['mod + k', '/']}

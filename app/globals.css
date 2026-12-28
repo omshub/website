@@ -22,13 +22,15 @@
   --stat-color-red: #ffa8a8;
 }
 
-:root:not([data-mantine-color-scheme]) body:has(main[data-student-resource]) {
-  color-scheme: light;
-  --mantine-color-body: white;
-  --mantine-color-text: black;
-  --mantine-color-default-border: #ced4da;
-  background: white;
-  color: black;
+@media (scripting: none) {
+  body:has(main[data-student-resource]) {
+    color-scheme: light;
+    --mantine-color-body: white;
+    --mantine-color-text: black;
+    --mantine-color-default-border: #ced4da;
+    background: white;
+    color: black;
+  }
 }
 
 @media print {

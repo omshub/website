@@ -117,7 +117,7 @@ module.exports = {
   // Reduce unused JavaScript with tree shaking
   modularizeImports: {
     '@tabler/icons-react': {
-      transform: '@tabler/icons-react/dist/esm/icons/{{member}}',
+      transform: '@tabler/icons-react/icons/{{member}}',
     },
   },
 };

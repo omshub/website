@@ -6,7 +6,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
+import { createTheme, MantineProvider } from '@mantine/core';
+import MantineThemeProvider from '../providers/MantineProvider';
 import { usePathname } from 'next/navigation';
 import { NavBarMantine } from '../NavBarMantine';
 import AutoBreadcrumbs from '../AutoBreadcrumbs';
@@ -26,12 +27,10 @@ jest.mock('@/context/MenuContext', () => ({
   useMenu: () => ({ handleLoginOpen: jest.fn() }),
 }));
 
+// Exercise both sides of the lg breakpoint at jsdom's fixed 1024px viewport.
+const desktop = createTheme({ breakpoints: { lg: '64em' } });
+
 beforeAll(() => {
-  window.matchMedia = () => ({
-    matches: false,
-    addEventListener() {},
-    removeEventListener() {},
-  });
   global.ResizeObserver = class {
     observe() {}
     unobserve() {}
@@ -62,12 +61,15 @@ it.each([
   'keeps header, mobile drawer and footer local on %s',
   async (path, label) => {
     usePathname.mockReturnValue(path);
-    render(
-      <MantineProvider>
+    const layout = (
+      <>
         <NavBarMantine />
         <AutoBreadcrumbs />
         <Footer />
-      </MantineProvider>,
+      </>
+    );
+    const { rerender } = render(
+      <MantineProvider theme={desktop}>{layout}</MantineProvider>,
     );
     expectResources(screen.getByRole('navigation', { name: 'Main' }));
     const current = within(screen.getByRole('navigation', { name: 'Main' }));
@@ -86,6 +88,12 @@ it.each([
     expect(trail.getByText(label)).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Change theme' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: /GitHub/ })).toBeNull();
+    expect(screen.queryByTitle('GitHub')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Open navigation menu' }),
+    ).toBeNull();
+    rerender(<MantineThemeProvider>{layout}</MantineThemeProvider>);
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
     const menu = screen.getByRole('button', { name: 'Open navigation menu' });
     menu.focus();
     expect(menu).toHaveFocus();
@@ -125,25 +133,27 @@ it.each([
 );
 
 it('keeps the same navigation controls when leaving and returning to student tools', async () => {
-  function navigation(path) {
+  function navigation(path, theme) {
     usePathname.mockReturnValue(path);
     return (
-      <MantineProvider>
+      <MantineProvider theme={theme}>
         <NavBarMantine />
         <AutoBreadcrumbs />
       </MantineProvider>
     );
   }
 
-  const { rerender } = render(navigation('/documents'));
+  const { rerender } = render(navigation('/documents', desktop));
   for (const [path, label] of [
     ['/recents', 'Recent Reviews'],
     ['/costs', 'Costs'],
     ['/about', 'About'],
   ]) {
-    rerender(navigation(path));
+    rerender(navigation(path, desktop));
     const banner = within(screen.getByRole('banner'));
-    expect(banner.getByRole('button', { name: /^Search courses / })).toBeEnabled();
+    expect(
+      banner.getByRole('button', { name: /^Search courses\s*⌘\s*K$/ }),
+    ).toBeEnabled();
     expect(banner.queryByRole('button', { name: /GitHub/ })).toBeNull();
     expect(banner.getByRole('link', { current: 'page' })).toHaveAttribute(
       'href',
@@ -154,6 +164,7 @@ it('keeps the same navigation controls when leaving and returning to student too
     expect(trail.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
   }
 
+  rerender(navigation('/about'));
   fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
   const drawer = within(
     await screen.findByRole('dialog', { name: 'Navigation' }),
@@ -169,9 +180,9 @@ it('keeps the same navigation controls when leaving and returning to student too
 it('announces the theme chosen in the desktop menu when it reopens', async () => {
   usePathname.mockReturnValue('/documents');
   render(
-    <MantineProvider>
+    <MantineThemeProvider>
       <NavBarMantine />
-    </MantineProvider>,
+    </MantineThemeProvider>,
   );
   const trigger = screen.getByRole('button', { name: 'Change theme' });
   fireEvent.click(trigger);
@@ -193,7 +204,7 @@ it.each([
 ])('uses native navigation from %s via %s', (from, name, href) => {
   usePathname.mockReturnValue(from);
   render(
-    <MantineProvider>
+    <MantineProvider theme={desktop}>
       {from === '/costs' ? (
         <CostEstimator terms={syntheticSchedule.terms} initialTerm='203202' />
       ) : (
@@ -220,13 +231,13 @@ it.each([
 it('keeps community links on other pages and offers resources on a missing page', async () => {
   usePathname.mockReturnValue('/missing');
   render(
-    <MantineProvider>
+    <MantineThemeProvider>
       <NavBarMantine />
       <main>
         <NotFound />
       </main>
       <Footer />
-    </MantineProvider>,
+    </MantineThemeProvider>,
   );
   expectResources(screen.getByRole('main'));
   const footer = within(screen.getByRole('contentinfo'));

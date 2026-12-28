@@ -1,0 +1,326 @@
+import { useState } from 'react';
+import {
+  Drawer,
+  Stack,
+  Button,
+  Text,
+  Divider,
+  TextInput,
+  Group,
+  ThemeIcon,
+  Box,
+  Loader,
+  PinInput,
+} from '@mantine/core';
+import {
+  IconMail,
+  IconBrandGoogle,
+  IconBrandGithub,
+  IconBook,
+  IconArrowLeft,
+  IconCheck,
+} from '@tabler/icons-react';
+import { GT_COLORS } from '@/lib/theme';
+import styles from '@/components/LoginDrawer.module.css';
+
+interface LoginDrawerStoryProps {
+  opened: boolean;
+  isLoading?: boolean;
+  loadingProvider?: string | null;
+  emailError?: string;
+  otpSent?: boolean;
+}
+
+export const LoginDrawerStory = ({
+  opened,
+  isLoading = false,
+  loadingProvider = null,
+  emailError = '',
+  otpSent: initialOtpSent = false,
+}: LoginDrawerStoryProps) => {
+  const [isOpen, setIsOpen] = useState(opened);
+  const [email, setEmail] = useState('');
+  const [error, setError] = useState(emailError);
+  const [otpSent, setOtpSent] = useState(initialOtpSent);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpEmail] = useState('user@example.com');
+
+  const providers = [
+    {
+      name: 'google',
+      displayName: 'Google',
+      icon: IconBrandGoogle,
+      color: '#4285F4',
+      bg: '#ffffff',
+      textColor: '#1f1f1f',
+    },
+    {
+      name: 'github',
+      displayName: 'GitHub',
+      icon: IconBrandGithub,
+      color: '#ffffff',
+      bg: '#24292e',
+      textColor: '#ffffff',
+    },
+  ];
+
+  const handleBackToEmail = () => {
+    setOtpSent(false);
+    setOtpCode('');
+  };
+
+  return (
+    <Drawer
+      opened={isOpen}
+      onClose={() => setIsOpen(false)}
+      position='right'
+      size={420}
+      padding='xl'
+      withCloseButton
+      title={null}
+      classNames={{ content: styles.dialog }}
+      withinPortal
+      zIndex={1000}
+      lockScroll
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      keepMounted
+      styles={{
+        body: {
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+        },
+        content: {
+          display: 'flex',
+          flexDirection: 'column',
+        },
+      }}
+    >
+      <Stack gap='lg' style={{ flex: 1 }}>
+        {/* Header with Logo */}
+        <Box ta='center' pt='md'>
+          <Group justify='center' gap='xs' mb='md'>
+            <ThemeIcon
+              size={44}
+              radius='md'
+              variant='gradient'
+              gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
+            >
+              <IconBook size={24} color={GT_COLORS.navy} />
+            </ThemeIcon>
+          </Group>
+          <Text size='xl' fw={700} c={GT_COLORS.navy}>
+            {otpSent ? 'Enter Code' : 'Sign in to OMSHub'}
+          </Text>
+          <Text size='sm' c='dimmed' mt={4}>
+            {otpSent
+              ? `We sent a code to ${otpEmail}`
+              : 'Access course reviews, submit your own, and track your progress'}
+          </Text>
+        </Box>
+
+        {otpSent ? (
+          /* OTP Verification View */
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          >
+            <Stack gap='xl'>
+              {/* Code Input Section */}
+              <Stack gap='lg' align='center'>
+                <PinInput
+                  length={8}
+                  value={otpCode}
+                  onChange={setOtpCode}
+                  size='md'
+                  type='number'
+                  placeholder=''
+                  disabled={isLoading}
+                  autoFocus
+                  gap={4}
+                  classNames={{
+                    root: styles.pin,
+                    pinInput: styles.digit,
+                    input: styles.input,
+                  }}
+                />
+
+                <Text size='sm' c='dimmed' ta='center'>
+                  Enter the code from your email
+                </Text>
+              </Stack>
+
+              {/* Verify Button */}
+              <Button
+                type='submit'
+                fullWidth
+                size='lg'
+                loading={loadingProvider === 'otp'}
+                disabled={isLoading || otpCode.length !== 8}
+                leftSection={<IconCheck size={20} />}
+                styles={{
+                  root: {
+                    backgroundColor: GT_COLORS.techGold,
+                    color: GT_COLORS.navy,
+                    height: 48,
+                    '&:hover': {
+                      backgroundColor: GT_COLORS.buzzGold,
+                    },
+                    '&:disabled': {
+                      backgroundColor: 'var(--mantine-color-gray-2)',
+                      color: 'var(--mantine-color-gray-5)',
+                    },
+                  },
+                }}
+              >
+                Verify Code
+              </Button>
+
+              {/* Secondary Actions */}
+              <Stack gap='xs'>
+                <Group justify='center' gap='xs'>
+                  <Text size='sm' c='dimmed'>
+                    Didn't receive it?
+                  </Text>
+                  <Button
+                    type='button'
+                    variant='transparent'
+                    size='compact-sm'
+                    color='blue'
+                    loading={loadingProvider === 'magic'}
+                    disabled={isLoading}
+                    p={0}
+                    styles={{
+                      root: {
+                        fontWeight: 600,
+                        '&:hover': {
+                          textDecoration: 'underline',
+                        },
+                      },
+                    }}
+                  >
+                    Resend code
+                  </Button>
+                </Group>
+
+                <Button
+                  type='button'
+                  fullWidth
+                  variant='subtle'
+                  color='gray'
+                  size='sm'
+                  leftSection={<IconArrowLeft size={16} />}
+                  onClick={handleBackToEmail}
+                  disabled={isLoading}
+                >
+                  Use different email
+                </Button>
+              </Stack>
+            </Stack>
+          </form>
+        ) : (
+          /* Email Entry View */
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setOtpSent(true);
+            }}
+          >
+            <Stack gap='xs'>
+              <TextInput
+                placeholder='Enter your email address'
+                leftSection={<IconMail size={18} />}
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.currentTarget.value);
+                  setError('');
+                }}
+                error={error}
+                disabled={isLoading}
+                size='md'
+              />
+              <Button
+                type='submit'
+                fullWidth
+                size='md'
+                disabled={isLoading}
+                loading={loadingProvider === 'magic'}
+                styles={{
+                  root: {
+                    backgroundColor: GT_COLORS.techGold,
+                    color: GT_COLORS.navy,
+                    '&:hover': {
+                      backgroundColor: GT_COLORS.buzzGold,
+                    },
+                    '&:disabled': {
+                      backgroundColor: GT_COLORS.techGold,
+                      opacity: 0.6,
+                    },
+                  },
+                }}
+              >
+                Send Magic Link
+              </Button>
+              <Text size='xs' c='dimmed' ta='center'>
+                We'll email you a sign-in link and a one-time code.
+              </Text>
+            </Stack>
+
+            <Divider label='or continue with' labelPosition='center' />
+
+            {/* Provider Buttons */}
+            <Stack gap='sm'>
+              {providers.map((provider) => (
+                <Button
+                  key={provider.name}
+                  type='button'
+                  fullWidth
+                  size='md'
+                  disabled={isLoading}
+                  leftSection={
+                    loadingProvider === provider.name ? (
+                      <Loader size={18} color={provider.textColor} />
+                    ) : (
+                      <provider.icon size={20} />
+                    )
+                  }
+                  styles={{
+                    root: {
+                      backgroundColor: provider.bg,
+                      color: provider.textColor,
+                      border:
+                        provider.name === 'google'
+                          ? '1px solid #dadce0'
+                          : 'none',
+                      '&:hover': {
+                        backgroundColor: provider.bg,
+                        opacity: 0.9,
+                      },
+                      '&:disabled': {
+                        backgroundColor: provider.bg,
+                        opacity: 0.6,
+                      },
+                    },
+                  }}
+                >
+                  Continue with {provider.displayName}
+                </Button>
+              ))}
+            </Stack>
+          </form>
+        )}
+
+        {/* Footer */}
+        <Box mt='auto' pt='xl'>
+          <Text size='xs' c='dimmed' ta='center'>
+            By signing in, you agree to our Terms of Service and Privacy Policy
+          </Text>
+        </Box>
+      </Stack>
+    </Drawer>
+  );
+};

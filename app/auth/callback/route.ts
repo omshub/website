@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { verifierStorageKey } from '@/lib/supabase/authCookies';
 
 /**
  * OAuth / magic-link callback.
@@ -170,6 +171,7 @@ export async function GET(request: Request) {
   // Buffer cookies from setAll() so we can explicitly stamp them onto the
   // redirect response. Next.js does not propagate cookies() mutations into
   // NextResponse.redirect() automatically — omitting this loses the session.
+  const pendingHeaders: Record<string, string> = {};
   const pendingCookies: Array<{
     name: string;
     value: string;
@@ -202,8 +204,9 @@ export async function GET(request: Request) {
           getAll() {
             return cookieStore.getAll();
           },
-          setAll(cookiesToSet) {
+          setAll(cookiesToSet, headers) {
             pendingCookies.push(...cookiesToSet);
+            Object.assign(pendingHeaders, headers);
           },
         },
       }
@@ -310,7 +313,7 @@ export async function GET(request: Request) {
   // domains and matches the browser client.
   const cookieDomain = getCookieDomainForRequest(request, origin);
 
-  const response = NextResponse.redirect(redirectUrl);
+  const response = NextResponse.redirect(redirectUrl, { headers: pendingHeaders });
   for (const { name, value, options } of pendingCookies) {
     response.cookies.set(name, value, {
       ...(options as Parameters<typeof response.cookies.set>[2]),
@@ -332,7 +335,7 @@ function clearVerifierAndReturn(
   // Clear the PKCE verifier so the next attempt starts fresh.
   // Avoid clearing all sb-* cookies — a valid parallel session should survive.
   for (const c of cookieStore.getAll()) {
-    if (c.name.endsWith('-auth-token-code-verifier')) {
+    if (verifierStorageKey(c.name)) {
       response.cookies.set(c.name, '', { maxAge: 0, path: '/' });
       if (cookieDomain) {
         response.cookies.set(c.name, '', {

@@ -19,6 +19,9 @@ describe('/auth/logout', () => {
       { name: 'sb-abc123-auth-token', value: 'token' },
       { name: 'sb-abc123-auth-token.0', value: 'chunk' },
       { name: 'sb-abc123-auth-token-code-verifier', value: 'verifier' },
+      { name: 'sb-abc123-auth-token-flow-abcdefgh-code-verifier', value: 'verifier' },
+      { name: 'sb-abc123-auth-token-flows-code-verifier', value: 'index' },
+      { name: 'sb-abc123-auth-token-flow-settings', value: 'keep' },
       { name: 'unrelated', value: 'keep' },
     ]);
   });
@@ -37,6 +40,9 @@ describe('/auth/logout', () => {
     expect(setCookie).toContain('sb-abc123-auth-token=');
     expect(setCookie).toContain('sb-abc123-auth-token.0=');
     expect(setCookie).toContain('sb-abc123-auth-token-code-verifier=');
+    expect(setCookie).toContain('sb-abc123-auth-token-flow-abcdefgh-code-verifier=');
+    expect(setCookie).toContain('sb-abc123-auth-token-flows-code-verifier=');
+    expect(setCookie).not.toContain('sb-abc123-auth-token-flow-settings=');
     expect(setCookie).toContain('Domain=omshub.org');
     expect(setCookie).not.toContain('unrelated=');
   });
