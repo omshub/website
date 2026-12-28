@@ -5,6 +5,7 @@ import { programs } from '../_lib';
 import Planner from '../Planner';
 import PlannerError from '../error';
 import { semesterChoices } from '../Timeline';
+import { guestKey } from '../storage';
 
 beforeAll(() => {
   HTMLElement.prototype.scrollIntoView = jest.fn();
@@ -163,8 +164,16 @@ test.each(Object.values(programs))(
   (program) => {
     planner();
     change('Program', program.id);
+    const selector = program.id === 'cs' ? 'Specialization' : 'Track';
+    expect(
+      Array.from(
+        screen.getByLabelText(selector).options,
+        (option) => option.text,
+      ),
+    ).toEqual(program.tracks.map((track) => track.name));
     for (const track of program.tracks) {
-      change(program.id === 'cs' ? 'Specialization' : 'Track', track.id);
+      change(selector, track.id);
+      expect(screen.getByLabelText(selector)).toHaveDisplayValue(track.name);
       const requirements = screen.getByRole('region', {
         name:
           program.id === 'cs'
@@ -187,6 +196,55 @@ test.each(Object.values(programs))(
     }
   },
 );
+
+test('shares the selected path and known hours, without changing a previous browser draft', async () => {
+  const view = planner(null, { 'CS-6515': 9 });
+  change('Specialization', 'systems');
+  add('6515');
+  click('Share plan');
+  const dialog = await screen.findByRole('dialog', { name: 'Share plan' });
+  expect(dialog).toHaveTextContent('Specialization: Computing Systems');
+  expect(dialog).toHaveTextContent('9 h/week');
+  const before = window.localStorage.getItem(guestKey);
+  view.unmount();
+
+  window.history.replaceState(
+    null,
+    '',
+    '/planner#plan=v1.a.tools.1.202805~CSE-6040',
+  );
+  const reader = planner(null, { 'CSE-6040': 7 });
+  expect(screen.getByText('Summer 2028').parentElement).toHaveTextContent(
+    '7 h/week',
+  );
+  expect(window.localStorage.getItem(guestKey)).toBe(before);
+  click('Make a copy on this device');
+  expect(JSON.parse(window.localStorage.getItem(guestKey)).plans).toEqual(
+    JSON.parse(before).plans,
+  );
+  change('Track', 'business');
+  reader.unmount();
+  planner();
+  expect(screen.getByLabelText('Track')).toHaveValue('business');
+  change('Browser plan', '');
+  expect(screen.getByLabelText('Specialization')).toHaveValue('systems');
+  expect(
+    screen.getByRole('button', { name: 'Mark complete: CS 6515' }),
+  ).toBeVisible();
+});
+
+test('does not project spare hours when two practicum listings overlap', () => {
+  planner(null, { 'ISYE-6748': 10, 'MGT-6748': 11 });
+  change('Program', 'a');
+  add('ISYE-6748');
+  compare('MGT-6748');
+  const spring = screen.getByRole('region', { name: 'Spring 2032' });
+  expect(spring).toHaveTextContent('Possible overlap');
+  expect(spring).not.toHaveTextContent(/21 h\/week|h free/);
+  expect(screen.getByRole('region', { name: 'Summer 2032' })).toHaveTextContent(
+    '11 h/week',
+  );
+});
 
 test('combines all term credits under one fee, uses residency and never reuses a different term’s rate', () => {
   planner();
@@ -312,7 +370,10 @@ test('five practicum credits do not grant eligibility or count again under a dif
   ).toBeVisible();
   add('ECE 6727');
   expect(progress()[1]).toBe('Planned 5');
-  expect(screen.getByText(/Possible overlap/)).toBeVisible();
+  expect(
+    screen.getByText(/Possible overlap with .*No credit counted/),
+  ).toBeVisible();
+  expect(screen.getByText('Possible overlap · no total')).toBeVisible();
   fireEvent.click(screen.getByText('Program rules and sources'));
   expect(screen.getByText(/does not verify permits/)).toBeVisible();
 });

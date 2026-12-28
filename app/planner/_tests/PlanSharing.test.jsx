@@ -10,6 +10,8 @@ import {
 } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PlanLinkBoundary, SharePlan } from '../PlanSharing';
+import { programs } from '../_lib';
+import { shareSnapshot } from '../planLink';
 
 const plan = {
   program: 'cs',
@@ -49,7 +51,7 @@ function click(name) {
 async function preview() {
   render(
     <MantineProvider>
-      <SharePlan plan={plan} />
+      <SharePlan plan={plan} workloads={{ 'CS-6515': 12.5 }} />
     </MantineProvider>,
   );
   click('Share plan');
@@ -73,6 +75,12 @@ test('shows the exact snapshot and disclosure before copying and never changes t
     'Fall 2027',
   ]);
   expect(dialog.getByText('CS 6515')).toBeVisible();
+  expect(dialog.getByText('Spring 2027').parentElement).toHaveTextContent(
+    '12.5 h/week',
+  );
+  expect(dialog.getByText('Fall 2027').parentElement).toHaveTextContent(
+    'Hours unknown',
+  );
   expect(dialog.getByText('CS 7641')).toBeVisible();
   expect(dialog.queryByText(/CS 6200/)).not.toBeInTheDocument();
   expect(writeText).not.toHaveBeenCalled();
@@ -83,6 +91,71 @@ test('shows the exact snapshot and disclosure before copying and never changes t
     'http://localhost/planner?draft=private#semesters',
   );
   expect(window.fetch).not.toHaveBeenCalled();
+});
+
+test.each(
+  Object.values(programs).flatMap(({ id, tracks }) =>
+    tracks.map(({ id: track, name }) => [id, track, name]),
+  ),
+)(
+  'shows the exact %s / %s path without editable selectors',
+  (program, track, name) => {
+    const courseId = { cs: 'CS-6515', a: 'CSE-6040', cy: 'CS-6035' }[program];
+    const link = shareSnapshot({
+      ...plan,
+      program,
+      track,
+      items: [{ term: '202805', courseId, completed: true }],
+    });
+    window.history.replaceState(null, '', `/planner${link.hash}`);
+    render(
+      <PlanLinkBoundary workloads={{ [courseId]: 9.5 }} onCopy={jest.fn()}>
+        Editor
+      </PlanLinkBoundary>,
+    );
+    expect(
+      screen.getByText({ cs: 'OMSCS', a: 'OMSA', cy: 'OMSCyber' }[program]),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        `${program === 'cs' ? 'Specialization' : 'Track'}: ${name}`,
+      ),
+    ).toBeVisible();
+    expect(screen.getByText('Summer 2028').parentElement).toHaveTextContent(
+      '9.5 h/week',
+    );
+    expect(screen.getByText(courseId.replace('-', ' '))).toBeVisible();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(document.body).not.toHaveTextContent(
+      /Editor|Completed|Shortlist|target|tuition/i,
+    );
+    expect(window.fetch).not.toHaveBeenCalled();
+  },
+);
+
+test('keeps distinct cross-listed codes visible without adding overlapping work twice', () => {
+  window.history.replaceState(
+    null,
+    '',
+    '/planner#plan=v1.a.tools.2.202805~MGT-6748.202805~ISYE-6748',
+  );
+  render(
+    <PlanLinkBoundary
+      workloads={{ 'ISYE-6748': 9, 'MGT-6748': 11 }}
+      onCopy={jest.fn()}
+    >
+      Editor
+    </PlanLinkBoundary>,
+  );
+  const term = screen.getByText('Summer 2028').parentElement;
+  expect(term).toHaveTextContent(
+    'ISYE 6748 Applied Analytics Practicum · 9 h/week',
+  );
+  expect(term).toHaveTextContent(
+    'MGT 6748 Applied Analytics Practicum · 11 h/week',
+  );
+  expect(term).toHaveTextContent('Possible overlap');
+  expect(term).not.toHaveTextContent('20 h/week');
 });
 
 test('cancel closes the preview without making a copy', async () => {

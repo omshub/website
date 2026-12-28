@@ -9,6 +9,9 @@ test('an existing link stays fixed and never includes private plan or course fie
     ...plan,
     id: 'private-plan',
     name: 'My draft',
+    notes: 'Private notes',
+    title: 'Private title',
+    workloads: { 'CS-6515': 12.5 },
     owner: 'private-owner',
     target: 12,
     shortlist: ['CS-7641'],
@@ -48,6 +51,18 @@ test('every path and course fits in a fragment, regardless of entry order or com
   }
 });
 
+test('moving a course to another semester changes the link and the recovered timetable', () => {
+  const first = shareSnapshot(plan);
+  const moved = shareSnapshot({
+    ...plan,
+    items: [{ ...item, term: '202705' }],
+  });
+  expect(moved?.hash).not.toBe(first?.hash);
+  expect(readPlanLink(moved?.hash ?? '')?.items).toEqual([
+    { ...item, term: '202705' },
+  ]);
+});
+
 test('resolves an exact former course number to its current course', () => {
   expect(readPlanLink('#plan=v1.cs.ai.1.202702~CS-8803-GA')).toEqual(plan);
 });
@@ -67,6 +82,11 @@ test.each([
   '#plan=v1.cs.ai.1.202702~constructor',
   '#plan=v1.__proto__.ai.1.202702~CS-6515',
   '#plan=v1.cy.ai.1.202702~CS-6515',
+  '#plan=v1.a.security.1.202702~CS-6035',
+  '#plan=v1.cs.tools.1.202702~CS-6515',
+  '#plan=v1.cs.unknown.1.202702~CS-6515',
+  '#plan=v1.unknown.ml.1.202702~CS-6515',
+  '#plan=v1.cs.ml.1.202702~CS-9999',
   '#plan=v1.cs.ai.1.202712~CS-6515',
   '#plan=v1.cs.ai.1.199908~CS-6515',
   '#plan=v1.cs.ai.2.202702~CS-6515.202708~CS-6515',

@@ -266,7 +266,10 @@ export function Timeline({
       ...studyLoad(items, workloads),
     };
   });
-  const scale = Math.max(target * 1.2, ...summaries.map(({ hours }) => hours));
+  const scale = Math.max(
+    target * 1.2,
+    ...summaries.map(({ hours }) => hours ?? 0),
+  );
   const costScale = Math.max(
     ...summaries.map(({ semester }) => semester?.total ?? 0),
   );
@@ -285,12 +288,14 @@ export function Timeline({
             semester,
             items,
             hours,
+            label: workload,
             missing,
           }) => {
             const label = getTermLabel(term);
             const here = !!courseId && proposed === plan;
             const others = items.filter((item) => item.courseId !== courseId);
-            const room = Math.round((target - hours) * 10) / 10;
+            const room =
+              hours === null ? null : Math.round((target - hours) * 10) / 10;
             const price = semester?.total;
             const chosen = preferred === term;
             return (
@@ -316,25 +321,25 @@ export function Timeline({
                 </div>
                 <div className={styles.summary}>
                   <div className={styles.metric}>
-                    <strong>
-                      {missing && !hours
-                        ? 'Hours unknown'
-                        : `${missing ? 'At least ' : ''}${hours} h/week`}
-                    </strong>
+                    <strong>{workload}</strong>
                     <span>
-                      {missing
-                        ? `Missing ${missing} ${missing === 1 ? 'average' : 'averages'}`
-                        : room < 0
-                          ? `${-room} h over target`
-                          : room
-                            ? `${room} h free`
-                            : 'At target'}
+                      {room === null
+                        ? 'Check cross-listed courses'
+                        : missing
+                          ? `Missing ${missing} ${missing === 1 ? 'average' : 'averages'}`
+                          : room < 0
+                            ? `${-room} h over target`
+                            : room
+                              ? `${room} h free`
+                              : 'At target'}
                     </span>
                   </div>
-                  <div className={styles.meter} aria-hidden='true'>
-                    <span style={{ width: `${(100 * hours) / scale}%` }} />
-                    <i style={{ left: `${(100 * target) / scale}%` }} />
-                  </div>
+                  {hours !== null && (
+                    <div className={styles.meter} aria-hidden='true'>
+                      <span style={{ width: `${(100 * hours) / scale}%` }} />
+                      <i style={{ left: `${(100 * target) / scale}%` }} />
+                    </div>
+                  )}
                   {residency && (
                     <>
                       <div className={styles.metric}>

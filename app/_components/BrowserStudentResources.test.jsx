@@ -1,5 +1,5 @@
 import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import CostsPage from '../costs/page';
 import { syntheticSchedule } from '../../test/fixtures/syntheticSchedule';
 import DocumentsPage from '../documents/page';
@@ -98,6 +98,74 @@ test('planner fetches only public rates and averages, never sending selections o
   expect(global.fetch.mock.calls).toEqual([
     [`${base}tuition.json`, options],
     [`${base}course-stats.json`, options],
+  ]);
+});
+
+test('shared semesters use only public averages and distinguish zero from missing', async () => {
+  const row = {
+    avgDifficulty: null,
+    avgStaffSupport: null,
+    avgOverall: null,
+    author: 'not-for-display',
+  };
+  const data = Object.fromEntries(
+    [
+      ['CS-6515', 12.25],
+      ['CS-7641', 10.25],
+      ['CS-6200', 0],
+      ['CS-6210', null],
+      ['CS-6250', 8, 0],
+    ].map(([courseId, avgWorkload, numReviews = 2]) => [
+      courseId,
+      { ...row, courseId, avgWorkload, numReviews },
+    ]),
+  );
+  global.fetch.mockImplementation(async (url) => ({
+    status: 200,
+    json: async () =>
+      url === `${base}course-stats.json` ? data : syntheticSchedule,
+  }));
+  window.history.replaceState(
+    null,
+    '',
+    '/planner#plan=v1.cs.ml.5.202708~CS-6250.202702~CS-7641.202705~CS-6210.202702~CS-8803-GA.202705~CS-6200',
+  );
+  render(<MantineProvider>{await PlannerPage()}</MantineProvider>);
+  const reader = within(
+    await screen.findByRole('region', { name: /Shared plan/ }),
+  );
+  expect(reader.getByText('Specialization: Machine Learning')).toBeVisible();
+  expect(reader.getAllByRole('term').map((term) => term.textContent)).toEqual([
+    'Spring 2027',
+    'Summer 2027',
+    'Fall 2027',
+  ]);
+  const spring = screen.getByText('Spring 2027').parentElement;
+  expect(spring).toHaveTextContent('22.5 h/week');
+  expect(spring).toHaveTextContent('Averages: 2 of 2 courses');
+  expect(spring).toHaveTextContent(
+    'CS 6515 Introduction to Graduate Algorithms · 12.3 h/week',
+  );
+  const summer = screen.getByText('Summer 2027').parentElement;
+  expect(summer).toHaveTextContent('At least 0 h/week');
+  expect(summer).toHaveTextContent('Averages: 1 of 2 courses');
+  expect(summer).toHaveTextContent(
+    'CS 6200 Introduction to Operating Systems · 0 h/week',
+  );
+  const fall = screen.getByText('Fall 2027').parentElement;
+  expect(fall).toHaveTextContent('Hours unknown');
+  expect(fall).toHaveTextContent('Averages: 0 of 1 course');
+  expect(fall).not.toHaveTextContent('8 h/week');
+  expect(document.body).not.toHaveTextContent(
+    /not-for-display|Weekly target|Residency/,
+  );
+  expect(screen.getByText(/The schedule stays fixed/)).toHaveTextContent(
+    'can change',
+  );
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
+    `${base}tuition.json`,
+    `${base}course-stats.json`,
   ]);
 });
 

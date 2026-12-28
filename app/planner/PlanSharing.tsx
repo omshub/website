@@ -12,17 +12,20 @@ import {
 import tools from '@/components/StudentTools.module.css';
 import { programs as labels } from '../costs/format';
 import { getTermLabel } from '../schedule/_lib/semesters';
-import { programs, type Plan } from './_lib';
+import { programs, type Plan, type PlanItem } from './_lib';
+import { courseHours, studyLoad, type Workloads } from './_lib/workload';
 import { readPlanLink, shareSnapshot } from './planLink';
 import { catalog } from './storage';
 import styles from './sharing.module.css';
 
-function Snapshot({ plan }: { plan: Plan }) {
+type SnapshotProps = { plan: Plan; workloads?: Workloads };
+
+function Snapshot({ plan, workloads = {} }: SnapshotProps) {
   const program = programs[plan.program];
   const track = program.tracks.find(({ id }) => id === plan.track);
-  const terms: Record<string, string[]> = {};
-  for (const { term, courseId } of plan.items) {
-    (terms[term] ??= []).push(courseId);
+  const terms: Record<string, PlanItem[]> = {};
+  for (const item of plan.items) {
+    (terms[item.term] ??= []).push(item);
   }
   return (
     <div className={styles.snapshot}>
@@ -36,18 +39,30 @@ function Snapshot({ plan }: { plan: Plan }) {
       <p>
         {plan.program === 'cs' ? 'Specialization' : 'Track'}: {track?.name}
       </p>
+      <p>
+        The schedule stays fixed. Weekly estimates use current student averages
+        and can change. Totals exclude courses without an average.
+      </p>
       <dl>
-        {Object.entries(terms).map(([term, ids]) => (
-          <div key={term} className={styles.semester}>
-            <dt>{getTermLabel(term)}</dt>
-            {ids.sort().map((id) => (
-              <dd key={id}>
-                <strong translate='no'>{catalog[id].code}</strong>{' '}
-                {catalog[id].title}
+        {Object.entries(terms).map(([term, items]) => {
+          items.sort((a, b) => a.courseId.localeCompare(b.courseId));
+          const { known, label } = studyLoad(items, workloads);
+          return (
+            <div key={term} className={styles.semester}>
+              <dt>{getTermLabel(term)}</dt>
+              <dd>
+                <b>{label}</b> · Averages: {known} of {items.length}{' '}
+                {items.length === 1 ? 'course' : 'courses'}
               </dd>
-            ))}
-          </div>
-        ))}
+              {items.map(({ courseId: id }) => (
+                <dd key={id}>
+                  <strong translate='no'>{catalog[id].code}</strong>{' '}
+                  {catalog[id].title} · {courseHours(workloads[id])}
+                </dd>
+              ))}
+            </div>
+          );
+        })}
       </dl>
     </div>
   );
@@ -108,7 +123,7 @@ function CopyLink({ hash, close }: { hash: string; close: () => void }) {
   );
 }
 
-export function SharePlan({ plan }: { plan: Plan }) {
+export function SharePlan({ plan, workloads }: SnapshotProps) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const share = open && shareSnapshot(plan);
@@ -154,7 +169,7 @@ export function SharePlan({ plan }: { plan: Plan }) {
                   semesters and course codes below are in the link. Completed
                   courses appear without their status.
                 </p>
-                <Snapshot plan={share.snapshot} />
+                <Snapshot plan={share.snapshot} workloads={workloads} />
                 <CopyLink key={share.hash} hash={share.hash} close={close} />
               </>
             ) : (
@@ -185,9 +200,11 @@ function subscribe(notify: () => void) {
 export function PlanLinkBoundary({
   children,
   onCopy,
+  workloads,
 }: {
   children: ReactNode;
   onCopy: (plan: Plan) => void;
+  workloads?: Workloads;
 }) {
   // The server never sees the fragment. Don't mount a private editor until we know it.
   const hash = useSyncExternalStore(
@@ -238,7 +255,7 @@ export function PlanLinkBoundary({
             This is a snapshot. You don’t need to sign in. Nothing has been
             saved to your planner.
           </p>
-          <Snapshot plan={plan} />
+          <Snapshot plan={plan} workloads={workloads} />
           <p>
             Make a separate copy on this device to edit it. Your existing plans
             won’t change.

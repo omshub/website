@@ -51,6 +51,10 @@ const sharedCredit: Record<string, string> = {
   'PUBP-8803-IR': 'CS-6261',
 };
 
+export function creditKey(courseId: string) {
+  return sharedCredit[courseId] ?? courseId;
+}
+
 interface Candidate extends PlanItem {
   creditKey: string;
   credits: number;
@@ -80,7 +84,7 @@ function candidates(plan: Plan, warnings: string[]) {
       courseId,
       term: item.term,
       completed: item.completed,
-      creditKey: sharedCredit[courseId] ?? courseId,
+      creditKey: creditKey(courseId),
       credits: course.credits,
     });
   }

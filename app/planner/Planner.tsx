@@ -63,6 +63,7 @@ function Account(props: AccountProps) {
 
   return (
     <PlanLinkBoundary
+      workloads={props.data.workloads}
       onCopy={(plan) => {
         props.guest.copy(plan);
         if (profile.active && !profile.busy && !profile.unsaved)
@@ -103,7 +104,7 @@ function Workspace({
           key={key}
           plan={plan}
           {...data}
-          actions={<SharePlan plan={plan} />}
+          actions={<SharePlan plan={plan} workloads={data.workloads} />}
           update={
             active ? profile.edit : (next) => guest.write(editPlan(book, next))
           }
