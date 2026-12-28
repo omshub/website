@@ -1,6 +1,5 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import {
   Group,
   Button,
@@ -43,27 +42,35 @@ interface CourseActionBarProps {
   reviewCount?: number;
 }
 
-export const getCourseInfoText = (courseId: string, courseName: string, href: string) => {
+export const getCourseInfoText = (
+  courseId: string,
+  courseName: string,
+  href: string,
+) => {
   return `${courseId}: ${courseName}\n${href}`;
 };
 
-export const getCourseMarkdown = (courseId: string, courseName: string, href: string) => {
+export const getCourseMarkdown = (
+  courseId: string,
+  courseName: string,
+  href: string,
+) => {
   return `**${courseId}**: ${courseName}\n[View Reviews](${href})`;
 };
 
 export const toggleBookmarkedCourses = (
   bookmarkedCourses: string[],
-  courseId: string
+  courseId: string,
 ) => {
   const isBookmarked = bookmarkedCourses.includes(courseId);
   return isBookmarked
-    ? bookmarkedCourses.filter(id => id !== courseId)
+    ? bookmarkedCourses.filter((id) => id !== courseId)
     : [...bookmarkedCourses, courseId];
 };
 
 export const scrollToRandomReview = (
   reviews: NodeListOf<Element>,
-  random = Math.random()
+  random = Math.random(),
 ) => {
   if (reviews.length === 0) {
     return false;
@@ -77,28 +84,43 @@ export const scrollToRandomReview = (
   return true;
 };
 
-export default function CourseActionBar({
+export default function CourseActionBar(props: CourseActionBarProps) {
+  const [scroll] = useWindowScroll();
+
+  return (
+    <Transition mounted={scroll.y > 300} transition='slide-up' duration={300}>
+      {(styles) => (
+        <Box
+          pos='fixed'
+          bottom={0}
+          left={0}
+          right={0}
+          style={{ ...styles, zIndex: 100, pointerEvents: 'none' }}
+        >
+          <CourseActions {...props} />
+        </Box>
+      )}
+    </Transition>
+  );
+}
+
+export function CourseActions({
   courseId,
   courseName,
   onAddReview,
   isLoggedIn = false,
   reviewCount = 0,
 }: CourseActionBarProps) {
-  const [scroll, scrollTo] = useWindowScroll();
-  const [visible, setVisible] = useState(false);
   const [bookmarkedCourses, setBookmarkedCourses] = useLocalStorage<string[]>({
     key: 'omshub-bookmarks',
     defaultValue: [],
   });
 
   const isBookmarked = bookmarkedCourses.includes(courseId);
-
-  useEffect(() => {
-    setVisible(scroll.y > 300);
-  }, [scroll.y]);
+  const bookmarkLabel = isBookmarked ? 'Remove Bookmark' : 'Bookmark Course';
 
   const handleScrollToTop = () => {
-    scrollTo({ y: 0 });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleRandomReview = () => {
@@ -130,210 +152,247 @@ export default function CourseActionBar({
         }
       `}</style>
 
-      <Transition mounted={visible} transition="slide-up" duration={300}>
-        {(styles) => (
-          <Box
-            pos="fixed"
-            bottom={0}
-            left={0}
-            right={0}
-            style={{
-              ...styles,
-              zIndex: 100,
-              pointerEvents: 'none',
-            }}
-          >
-            <Box
-              mx="auto"
-              maw={900}
-              px="md"
-              pb="md"
-              style={{ pointerEvents: 'auto' }}
+      <Box
+        mx='auto'
+        maw={900}
+        px={{ base: 8, xs: 'md' }}
+        pb='md'
+        style={{ pointerEvents: 'auto' }}
+      >
+        <Paper
+          shadow='xl'
+          radius='xl'
+          p='xs'
+          style={{
+            backgroundColor: GT_COLORS.navy,
+            border: `1px solid ${GT_COLORS.techGold}30`,
+          }}
+        >
+          <Group justify='space-between' gap='xs'>
+            {/* Course Info */}
+            <Group
+              gap='xs'
+              style={{ minWidth: 0, flex: '1 1 10rem' }}
+              wrap='nowrap'
             >
-              <Paper
-                shadow="xl"
-                radius="xl"
-                p="xs"
-                style={{
-                  backgroundColor: GT_COLORS.navy,
-                  border: `1px solid ${GT_COLORS.techGold}30`,
+              <Badge
+                variant='gradient'
+                c={GT_COLORS.navy}
+                gradient={{
+                  from: GT_COLORS.techGold,
+                  to: GT_COLORS.buzzGold,
                 }}
+                size='sm'
+                style={{ flexShrink: 0 }}
               >
-                <Group justify="space-between" gap="xs" wrap="nowrap">
-                  {/* Course Info */}
-                  <Group gap="xs" style={{ minWidth: 0, flex: 1 }} wrap="nowrap">
-                    <Badge
-                      variant="gradient"
-                      gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
-                      size="sm"
-                      style={{ flexShrink: 0 }}
+                {courseId}
+              </Badge>
+              <Text
+                size='sm'
+                c='white'
+                fw={500}
+                truncate
+                style={{ opacity: 0.9 }}
+              >
+                {courseName}
+              </Text>
+            </Group>
+
+            {/* Actions */}
+            <Group gap={4} justify='center' mx='auto'>
+              {/* Bookmark */}
+              <Tooltip label={bookmarkLabel} position='top'>
+                <ActionIcon
+                  aria-label={bookmarkLabel}
+                  variant='subtle'
+                  size='lg'
+                  radius='xl'
+                  onClick={handleToggleBookmark}
+                  styles={{
+                    root: {
+                      color: isBookmarked
+                        ? GT_COLORS.buzzGold
+                        : 'rgba(255,255,255,0.7)',
+                      '&:hover': {
+                        backgroundColor: 'rgba(255,255,255,0.1)',
+                        color: isBookmarked ? GT_COLORS.buzzGold : 'white',
+                      },
+                    },
+                  }}
+                >
+                  {isBookmarked ? (
+                    <IconBookmarkFilled size={18} />
+                  ) : (
+                    <IconBookmark size={18} />
+                  )}
+                </ActionIcon>
+              </Tooltip>
+
+              {/* Copy Menu */}
+              <Menu shadow='md' width={200} position='top' withArrow>
+                <Menu.Target>
+                  <Tooltip label='Copy Course Info' position='top'>
+                    <ActionIcon
+                      aria-label='Copy Course Info'
+                      variant='subtle'
+                      size='lg'
+                      radius='xl'
+                      styles={{
+                        root: {
+                          color: 'rgba(255,255,255,0.7)',
+                          '&:hover': {
+                            backgroundColor: 'rgba(255,255,255,0.1)',
+                            color: 'white',
+                          },
+                        },
+                      }}
                     >
-                      {courseId}
-                    </Badge>
-                    <Text
-                      size="sm"
-                      c="white"
-                      fw={500}
-                      truncate
-                      style={{ opacity: 0.9 }}
-                    >
-                      {courseName}
-                    </Text>
-                  </Group>
-
-                  {/* Actions */}
-                  <Group gap={6} wrap="nowrap">
-                    {/* Bookmark */}
-                    <Tooltip label={isBookmarked ? 'Remove Bookmark' : 'Bookmark Course'} position="top">
-                      <ActionIcon
-                        variant="subtle"
-                        size="lg"
-                        radius="xl"
-                        onClick={handleToggleBookmark}
-                        styles={{
-                          root: {
-                            color: isBookmarked ? GT_COLORS.buzzGold : 'rgba(255,255,255,0.7)',
-                            '&:hover': {
-                              backgroundColor: 'rgba(255,255,255,0.1)',
-                              color: isBookmarked ? GT_COLORS.buzzGold : 'white',
-                            },
-                          },
-                        }}
+                      <IconCopy size={18} />
+                    </ActionIcon>
+                  </Tooltip>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Label>Copy to Clipboard</Menu.Label>
+                  <CopyButton value={window?.location?.href || ''}>
+                    {({ copied, copy }) => (
+                      <Menu.Item
+                        leftSection={
+                          copied ? (
+                            <IconCheck size={14} color={GT_COLORS.canopyLime} />
+                          ) : (
+                            <IconLink size={14} />
+                          )
+                        }
+                        onClick={copy}
                       >
-                        {isBookmarked ? <IconBookmarkFilled size={18} /> : <IconBookmark size={18} />}
-                      </ActionIcon>
-                    </Tooltip>
-
-                    {/* Copy Menu */}
-                    <Menu shadow="md" width={200} position="top" withArrow>
-                      <Menu.Target>
-                        <Tooltip label="Copy Course Info" position="top">
-                          <ActionIcon
-                            variant="subtle"
-                            size="lg"
-                            radius="xl"
-                            styles={{
-                              root: {
-                                color: 'rgba(255,255,255,0.7)',
-                                '&:hover': {
-                                  backgroundColor: 'rgba(255,255,255,0.1)',
-                                  color: 'white',
-                                },
-                              },
-                            }}
-                          >
-                            <IconCopy size={18} />
-                          </ActionIcon>
-                        </Tooltip>
-                      </Menu.Target>
-                      <Menu.Dropdown>
-                        <Menu.Label>Copy to Clipboard</Menu.Label>
-                        <CopyButton value={window?.location?.href || ''}>
-                          {({ copied, copy }) => (
-                            <Menu.Item
-                              leftSection={copied ? <IconCheck size={14} color={GT_COLORS.canopyLime} /> : <IconLink size={14} />}
-                              onClick={copy}
-                            >
-                              {copied ? 'Link Copied!' : 'Course Link'}
-                            </Menu.Item>
-                          )}
-                        </CopyButton>
-                        <CopyButton value={getCourseInfoText(courseId, courseName, window.location.href)}>
-                          {({ copied, copy }) => (
-                            <Menu.Item
-                              leftSection={copied ? <IconCheck size={14} color={GT_COLORS.canopyLime} /> : <IconClipboard size={14} />}
-                              onClick={copy}
-                            >
-                              {copied ? 'Copied!' : 'Course Name + Link'}
-                            </Menu.Item>
-                          )}
-                        </CopyButton>
-                        <CopyButton value={getCourseMarkdown(courseId, courseName, window.location.href)}>
-                          {({ copied, copy }) => (
-                            <Menu.Item
-                              leftSection={copied ? <IconCheck size={14} color={GT_COLORS.canopyLime} /> : <IconHash size={14} />}
-                              onClick={copy}
-                            >
-                              {copied ? 'Copied!' : 'Markdown Format'}
-                            </Menu.Item>
-                          )}
-                        </CopyButton>
-                      </Menu.Dropdown>
-                    </Menu>
-
-                    {/* Random Review */}
-                    {reviewCount > 1 && (
-                      <Tooltip label="Random Review" position="top">
-                        <ActionIcon
-                          variant="subtle"
-                          size="lg"
-                          radius="xl"
-                          onClick={handleRandomReview}
-                          styles={{
-                            root: {
-                              color: 'rgba(255,255,255,0.7)',
-                              '&:hover': {
-                                backgroundColor: 'rgba(255,255,255,0.1)',
-                                color: 'white',
-                              },
-                            },
-                          }}
-                        >
-                          <IconArrowsShuffle size={18} />
-                        </ActionIcon>
-                      </Tooltip>
+                        {copied ? 'Link Copied!' : 'Course Link'}
+                      </Menu.Item>
                     )}
-
-                    <Divider orientation="vertical" color="rgba(255,255,255,0.2)" />
-
-                    {/* Scroll to Top */}
-                    <Tooltip label="Back to Top" position="top">
-                      <ActionIcon
-                        variant="subtle"
-                        size="lg"
-                        radius="xl"
-                        onClick={handleScrollToTop}
-                        styles={{
-                          root: {
-                            color: 'rgba(255,255,255,0.7)',
-                            '&:hover': {
-                              backgroundColor: 'rgba(255,255,255,0.1)',
-                              color: 'white',
-                            },
-                          },
-                        }}
-                      >
-                        <IconArrowUp size={18} />
-                      </ActionIcon>
-                    </Tooltip>
-
-                    {/* Add Review Button */}
-                    {isLoggedIn && onAddReview && (
-                      <Button
-                        leftSection={<IconMessagePlus size={16} />}
-                        size="sm"
-                        radius="xl"
-                        onClick={onAddReview}
-                        styles={{
-                          root: {
-                            backgroundColor: GT_COLORS.techGold,
-                            color: GT_COLORS.navy,
-                            '&:hover': {
-                              backgroundColor: GT_COLORS.buzzGold,
-                            },
-                          },
-                        }}
-                      >
-                        Add Review
-                      </Button>
+                  </CopyButton>
+                  <CopyButton
+                    value={getCourseInfoText(
+                      courseId,
+                      courseName,
+                      window.location.href,
                     )}
-                  </Group>
-                </Group>
-              </Paper>
-            </Box>
-          </Box>
-        )}
-      </Transition>
+                  >
+                    {({ copied, copy }) => (
+                      <Menu.Item
+                        leftSection={
+                          copied ? (
+                            <IconCheck size={14} color={GT_COLORS.canopyLime} />
+                          ) : (
+                            <IconClipboard size={14} />
+                          )
+                        }
+                        onClick={copy}
+                      >
+                        {copied ? 'Copied!' : 'Course Name + Link'}
+                      </Menu.Item>
+                    )}
+                  </CopyButton>
+                  <CopyButton
+                    value={getCourseMarkdown(
+                      courseId,
+                      courseName,
+                      window.location.href,
+                    )}
+                  >
+                    {({ copied, copy }) => (
+                      <Menu.Item
+                        leftSection={
+                          copied ? (
+                            <IconCheck size={14} color={GT_COLORS.canopyLime} />
+                          ) : (
+                            <IconHash size={14} />
+                          )
+                        }
+                        onClick={copy}
+                      >
+                        {copied ? 'Copied!' : 'Markdown Format'}
+                      </Menu.Item>
+                    )}
+                  </CopyButton>
+                </Menu.Dropdown>
+              </Menu>
+
+              {/* Random Review */}
+              {reviewCount > 1 && (
+                <Tooltip label='Random Review' position='top'>
+                  <ActionIcon
+                    aria-label='Random Review'
+                    variant='subtle'
+                    size='lg'
+                    radius='xl'
+                    onClick={handleRandomReview}
+                    styles={{
+                      root: {
+                        color: 'rgba(255,255,255,0.7)',
+                        '&:hover': {
+                          backgroundColor: 'rgba(255,255,255,0.1)',
+                          color: 'white',
+                        },
+                      },
+                    }}
+                  >
+                    <IconArrowsShuffle size={18} />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+
+              <Divider
+                visibleFrom='xs'
+                orientation='vertical'
+                color='rgba(255,255,255,0.2)'
+              />
+
+              {/* Scroll to Top */}
+              <Tooltip label='Back to Top' position='top'>
+                <ActionIcon
+                  aria-label='Back to Top'
+                  variant='subtle'
+                  size='lg'
+                  radius='xl'
+                  onClick={handleScrollToTop}
+                  styles={{
+                    root: {
+                      color: 'rgba(255,255,255,0.7)',
+                      '&:hover': {
+                        backgroundColor: 'rgba(255,255,255,0.1)',
+                        color: 'white',
+                      },
+                    },
+                  }}
+                >
+                  <IconArrowUp size={18} />
+                </ActionIcon>
+              </Tooltip>
+
+              {/* Add Review Button */}
+              {isLoggedIn && onAddReview && (
+                <Button
+                  leftSection={<IconMessagePlus size={16} />}
+                  px={{ base: 'xs', xs: 18 }}
+                  size='sm'
+                  radius='xl'
+                  onClick={onAddReview}
+                  styles={{
+                    root: {
+                      backgroundColor: GT_COLORS.techGold,
+                      color: GT_COLORS.navy,
+                      '&:hover': {
+                        backgroundColor: GT_COLORS.buzzGold,
+                      },
+                    },
+                  }}
+                >
+                  Add Review
+                </Button>
+              )}
+            </Group>
+          </Group>
+        </Paper>
+      </Box>
     </>
   );
 }

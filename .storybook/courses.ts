@@ -1,0 +1,78 @@
+import type { CoursesTableProps } from '../app/_components/courseTableRows';
+
+export const courses = [
+  {
+    courseId: 'CS-6035',
+    name: 'Introduction to Information Security',
+    aliases: ['IIS'],
+    avgDifficulty: 2.3,
+    avgWorkload: 10,
+    avgOverall: 4.2,
+    numReviews: 245,
+    url: null,
+  },
+  {
+    courseId: 'CS-6250',
+    name: 'Computer Networks',
+    aliases: ['CN'],
+    avgDifficulty: 2.8,
+    avgWorkload: 12,
+    avgOverall: 3.8,
+    numReviews: 312,
+    url: null,
+  },
+  {
+    courseId: 'CS-6515',
+    name: 'Introduction to Graduate Algorithms',
+    aliases: ['GA'],
+    avgDifficulty: 4.5,
+    avgWorkload: 22,
+    avgOverall: 3.2,
+    numReviews: 180,
+    url: null,
+  },
+  {
+    courseId: 'CS-6750',
+    name: 'Human-Computer Interaction',
+    aliases: ['HCI'],
+    avgDifficulty: 1.8,
+    avgWorkload: 8,
+    avgOverall: 4.5,
+    numReviews: 420,
+    url: null,
+  },
+  {
+    courseId: 'CS-7637',
+    name: 'Knowledge-Based Artificial Intelligence: Cognitive Systems',
+    aliases: ['KBAI'],
+    avgDifficulty: 3,
+    avgWorkload: 15,
+    avgOverall: 4,
+    numReviews: 275,
+    url: null,
+  },
+  {
+    courseId: 'CS-7641',
+    name: 'Machine Learning',
+    aliases: ['ML'],
+    avgDifficulty: 4.2,
+    avgWorkload: 20,
+    avgOverall: 3.5,
+    numReviews: 350,
+    url: null,
+  },
+  {
+    courseId: 'CS-6603',
+    name: 'AI, Ethics, and Society',
+    aliases: ['AIES'],
+    avgDifficulty: null,
+    avgWorkload: null,
+    avgOverall: null,
+    numReviews: 0,
+    url: null,
+  },
+] satisfies (CoursesTableProps['rows'][number] & { aliases: string[] })[];
+
+export const searchCourses = Object.fromEntries(
+  courses.map((course) => [course.courseId, course]),
+);

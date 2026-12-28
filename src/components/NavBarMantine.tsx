@@ -13,6 +13,7 @@ import {
   Stack,
   ActionIcon,
   useMantineColorScheme,
+  useMantineTheme,
   Menu,
   Avatar,
   UnstyledButton,
@@ -20,7 +21,7 @@ import {
   Kbd,
   Divider,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { spotlight } from '@mantine/spotlight';
 import {
   IconSun,
@@ -62,12 +63,22 @@ const themeChoices = [
 
 export function NavBarMantine() {
   const pathname = usePathname();
-  const [drawerOpened, { toggle: toggleDrawer, close: closeDrawer }] = useDisclosure(false);
+  const [drawerOpened, { toggle: toggleDrawer, close: closeDrawer }] =
+    useDisclosure(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const firstLink = useRef<HTMLAnchorElement>(null);
+  const drawerBody = useRef<HTMLDivElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const signInButton = useRef<HTMLButtonElement>(null);
+  const dialogObserver = useRef<ResizeObserver | null>(null);
+  const { breakpoints } = useMantineTheme();
+  const desktop = useMediaQuery(`(min-width: ${breakpoints.lg})`);
   const [mounted, setMounted] = useState(false);
   const { colorScheme, setColorScheme } = useMantineColorScheme();
 
-  const currentTheme = mounted ? themeChoices.find(({ value }) => value === colorScheme) : undefined;
+  const currentTheme = mounted
+    ? themeChoices.find(({ value }) => value === colorScheme)
+    : undefined;
   const ThemeGlyph = currentTheme?.icon ?? IconSun;
 
   // Prevent hydration mismatch by only rendering theme-dependent UI after mount
@@ -82,21 +93,68 @@ export function NavBarMantine() {
   const logout = authContext?.logout;
 
   // Helper to get user display values from Supabase user metadata
-  const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User';
+  const displayName =
+    user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User';
   const photoURL = user?.user_metadata?.avatar_url || null;
 
   const { handleLoginOpen } = useMenu();
 
-  function openFromDrawer(open: () => void) {
-    // The drawer action unmounts, so the next dialog must return to the menu button.
-    menuButton.current?.focus({ preventScroll: true });
+  useEffect(() => {
+    if (!desktop || !drawerOpened) return;
+    const active = document.activeElement;
     closeDrawer();
-    open();
+    if (
+      active === document.body ||
+      active === menuButton.current ||
+      drawerBody.current?.closest('[role="dialog"]')?.contains(active)
+    ) {
+      firstLink.current?.focus({ preventScroll: true });
+    }
+  }, [closeDrawer, desktop, drawerOpened]);
+
+  useEffect(() => () => dialogObserver.current?.disconnect(), []);
+
+  function openDialog(action: 'search' | 'sign-in') {
+    const button =
+      action === 'search' ? searchButton.current : signInButton.current;
+    const menu = menuButton.current;
+    if (button && menu) {
+      const trigger = drawerOpened ? menu : button;
+      const alternate = drawerOpened ? button : menu;
+      trigger.focus({ preventScroll: true });
+
+      // If a resize hides the opener, Mantine cannot return focus on dismissal.
+      trigger.addEventListener(
+        'blur',
+        ({ relatedTarget }) => {
+          if (!(relatedTarget instanceof HTMLElement)) return;
+          const dialog = relatedTarget.closest('[role="dialog"]');
+          if (!dialog) return;
+          dialogObserver.current?.disconnect();
+          const observer = new ResizeObserver(() => {
+            if (dialog.isConnected) return;
+            observer.disconnect();
+            if (
+              document.activeElement === document.body &&
+              !trigger.getClientRects().length
+            ) {
+              alternate.focus({ preventScroll: true });
+            }
+          });
+          dialogObserver.current = observer;
+          observer.observe(dialog);
+        },
+        { once: true },
+      );
+    }
+    closeDrawer();
+    if (action === 'search') spotlight.open();
+    else handleLoginOpen();
   }
 
   return (
     <Box
-      component="header"
+      component='header'
       style={{
         backgroundColor: GT_COLORS.navy,
         borderBottom: `1px solid ${GT_COLORS.techGold}20`,
@@ -105,30 +163,57 @@ export function NavBarMantine() {
         zIndex: 100,
       }}
     >
-      <Container size="xl" className={tools.frame}>
-        <Group h="var(--site-header-height)" justify="space-between" wrap="nowrap">
+      <Container size='xl' className={tools.frame}>
+        <Group
+          h='var(--site-header-height)'
+          justify='space-between'
+          wrap='nowrap'
+        >
           {/* Logo and Nav Links */}
-          <Group gap="lg" wrap="nowrap">
-            <SiteLink href="/" style={{ textDecoration: 'none' }}>
-              <Group gap="xs" wrap="nowrap">
-                <IconBook size={28} color="#d8b975" aria-hidden />
-                <Text size="xl" fw={700} c="white">
-                  <Text component="span" style={{ color: GT_COLORS.techGold }} inherit>OMS</Text>Hub
+          <Group gap='lg' wrap='nowrap'>
+            <SiteLink href='/' style={{ textDecoration: 'none' }}>
+              <Group gap='xs' wrap='nowrap'>
+                <IconBook size={28} color='#d8b975' aria-hidden />
+                <Text size='xl' fw={700} c='white'>
+                  <Text
+                    component='span'
+                    style={{ color: GT_COLORS.techGold }}
+                    inherit
+                  >
+                    OMS
+                  </Text>
+                  Hub
                 </Text>
               </Group>
             </SiteLink>
 
             {/* Desktop Navigation */}
-            <Group gap={4} visibleFrom="lg" component="nav" aria-label="Main" wrap="nowrap" className={tools.mainNav}>
-              {navLinks.map((link) => (
+            <Group
+              gap={4}
+              visibleFrom='lg'
+              component='nav'
+              aria-label='Main'
+              wrap='nowrap'
+              className={tools.mainNav}
+              onBlur={(event) => {
+                if (
+                  !event.relatedTarget &&
+                  !event.currentTarget.getClientRects().length
+                ) {
+                  menuButton.current?.focus({ preventScroll: true });
+                }
+              }}
+            >
+              {navLinks.map((link, index) => (
                 <Button
                   key={link.href}
                   component={SiteLink}
+                  ref={index === 0 ? firstLink : undefined}
                   href={link.href}
                   aria-current={pathname === link.href ? 'page' : undefined}
-                  variant="subtle"
-                  size="sm"
-                  px="xs"
+                  variant='subtle'
+                  size='sm'
+                  px='xs'
                   fw={600}
                   className={tools.navLink}
                 >
@@ -139,29 +224,54 @@ export function NavBarMantine() {
           </Group>
 
           {/* Right Side Actions */}
-          <Group gap="sm" visibleFrom="sm" wrap="nowrap" className={tools.headerActions}>
+          <Group
+            gap='sm'
+            visibleFrom='sm'
+            wrap='nowrap'
+            className={tools.headerActions}
+          >
             {/* Search Button */}
             <Button
+              ref={searchButton}
               className={tools.search}
-              variant="default"
+              aria-keyshortcuts='Control+K Meta+K /'
+              variant='default'
               leftSection={<IconSearch size={16} aria-hidden />}
               rightSection={
-                <Group gap={4} className={tools.searchShortcut}>
-                  <Kbd size="xs" style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: 'white', border: 'none' }}>⌘</Kbd>
-                  <Kbd size="xs" style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: 'white', border: 'none' }}>K</Kbd>
+                <Group gap={4} className={tools.searchShortcut} aria-hidden>
+                  <Kbd
+                    size='xs'
+                    style={{
+                      backgroundColor: 'rgba(255,255,255,0.15)',
+                      color: 'white',
+                      border: 'none',
+                    }}
+                  >
+                    ⌘
+                  </Kbd>
+                  <Kbd
+                    size='xs'
+                    style={{
+                      backgroundColor: 'rgba(255,255,255,0.15)',
+                      color: 'white',
+                      border: 'none',
+                    }}
+                  >
+                    K
+                  </Kbd>
                 </Group>
               }
-              onClick={() => spotlight.open()}
+              onClick={() => openDialog('search')}
             >
               Search courses
             </Button>
 
-            <Menu shadow="md" width={160} position="bottom-end" radius="md">
+            <Menu shadow='md' width={160} position='bottom-end' radius='md'>
               <Menu.Target>
                 <ActionIcon
-                  variant="subtle"
-                  title="Change theme"
-                  aria-label="Change theme"
+                  variant='subtle'
+                  title='Change theme'
+                  aria-label='Change theme'
                   className={tools.theme}
                   styles={{ root: { color: 'white' } }}
                 >
@@ -176,7 +286,9 @@ export function NavBarMantine() {
                     <Menu.Item
                       key={value}
                       leftSection={<Icon size={16} aria-hidden />}
-                      rightSection={selected ? <IconCheck size={14} aria-hidden /> : null}
+                      rightSection={
+                        selected ? <IconCheck size={14} aria-hidden /> : null
+                      }
                       aria-label={selected ? `${label}, current theme` : label}
                       onClick={() => setColorScheme(value)}
                     >
@@ -191,9 +303,10 @@ export function NavBarMantine() {
               <>
                 {!user ? (
                   <Button
-                    variant="filled"
-                    size="sm"
-                    onClick={handleLoginOpen}
+                    variant='filled'
+                    size='sm'
+                    ref={signInButton}
+                    onClick={() => openDialog('sign-in')}
                     leftSection={<IconUser size={16} />}
                     styles={{
                       root: {
@@ -208,28 +321,38 @@ export function NavBarMantine() {
                     Sign In
                   </Button>
                 ) : (
-                  <Menu shadow="lg" width={220} position="bottom-end" radius="md">
+                  <Menu
+                    shadow='lg'
+                    width={220}
+                    position='bottom-end'
+                    radius='md'
+                  >
                     <Menu.Target>
-                      <UnstyledButton aria-label="Account menu">
-                        <Group gap="xs">
+                      <UnstyledButton aria-label='Account menu'>
+                        <Group gap='xs'>
                           <Avatar
                             src={photoURL}
                             alt={displayName}
-                            radius="xl"
+                            radius='xl'
                             size={36}
-                            style={{ border: `2px solid ${GT_COLORS.techGold}` }}
+                            style={{
+                              border: `2px solid ${GT_COLORS.techGold}`,
+                            }}
                             imageProps={{ referrerPolicy: 'no-referrer' }}
                           />
-                          <IconChevronDown size={14} color="rgba(255,255,255,0.7)" />
+                          <IconChevronDown
+                            size={14}
+                            color='rgba(255,255,255,0.7)'
+                          />
                         </Group>
                       </UnstyledButton>
                     </Menu.Target>
                     <Menu.Dropdown>
                       <Menu.Label>
-                        <Text size="sm" fw={600} truncate>
+                        <Text size='sm' fw={600} truncate>
                           {displayName}
                         </Text>
-                        <Text size="xs" c="dimmed" truncate>
+                        <Text size='xs' c='dimmed' truncate>
                           {user?.email}
                         </Text>
                       </Menu.Label>
@@ -246,13 +369,13 @@ export function NavBarMantine() {
                       <Menu.Item
                         leftSection={<IconFileText size={16} />}
                         component={SiteLink}
-                        href="/user/reviews"
+                        href='/user/reviews'
                       >
                         My Reviews
                       </Menu.Item>
                       <Menu.Divider />
                       <Menu.Item
-                        color="red"
+                        color='red'
                         leftSection={<IconLogout size={16} />}
                         onClick={() => logout?.()}
                       >
@@ -270,11 +393,13 @@ export function NavBarMantine() {
             ref={menuButton}
             opened={drawerOpened}
             onClick={toggleDrawer}
-            hiddenFrom="lg"
-            color="white"
-            size="sm"
+            hiddenFrom='lg'
+            color='white'
+            size='sm'
             aria-expanded={drawerOpened}
-            aria-label={drawerOpened ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-label={
+              drawerOpened ? 'Close navigation menu' : 'Open navigation menu'
+            }
           />
         </Group>
       </Container>
@@ -284,29 +409,30 @@ export function NavBarMantine() {
         opened={drawerOpened}
         onClose={closeDrawer}
         size={384}
-        padding="lg"
+        padding='lg'
         closeButtonProps={{ 'aria-label': 'Close menu' }}
+        attributes={{ header: { role: 'presentation' } }}
         classNames={{
           content: tools.drawer,
           header: tools.drawerHeader,
           title: tools.drawerTitle,
           close: tools.close,
         }}
-        title="Navigation"
-        hiddenFrom="lg"
+        title='Navigation'
+        hiddenFrom='lg'
         zIndex={1000}
       >
-        <Stack gap="xs">
+        <Stack ref={drawerBody} gap='xs'>
           {/* Search */}
           <Button
-            variant="subtle"
-            color="gray"
+            variant='subtle'
+            color='gray'
             className={tools.drawerLink}
             leftSection={<IconSearch size={18} aria-hidden />}
-            onClick={() => openFromDrawer(spotlight.open)}
+            onClick={() => openDialog('search')}
             fullWidth
-            size="md"
-            justify="flex-start"
+            size='md'
+            justify='flex-start'
           >
             Search courses
           </Button>
@@ -320,11 +446,11 @@ export function NavBarMantine() {
               component={SiteLink}
               href={link.href}
               aria-current={pathname === link.href ? 'page' : undefined}
-              variant="subtle"
-              color="gray"
+              variant='subtle'
+              color='gray'
               fullWidth
-              justify="flex-start"
-              size="md"
+              justify='flex-start'
+              size='md'
               className={tools.drawerLink}
               leftSection={<link.icon size={18} aria-hidden />}
               onClick={closeDrawer}
@@ -336,9 +462,11 @@ export function NavBarMantine() {
           <Divider />
 
           {/* Actions */}
-          <Stack gap="xs">
-            <Text size="sm" fw={600} c="var(--st-ink)">Theme</Text>
-            <Group gap="xs" role="group" aria-label="Theme">
+          <Stack gap='xs'>
+            <Text size='sm' fw={600} c='var(--st-ink)'>
+              Theme
+            </Text>
+            <Group gap='xs' role='group' aria-label='Theme'>
               {themeChoices.map(({ value, label, icon: Icon }) => {
                 const selected = currentTheme?.value === value;
                 return (
@@ -347,7 +475,7 @@ export function NavBarMantine() {
                     variant={selected ? 'filled' : 'light'}
                     color={selected ? 'blue' : 'gray'}
                     onClick={() => setColorScheme(value)}
-                    size="lg"
+                    size='lg'
                     title={`${label} theme`}
                     aria-label={`${label} theme`}
                     aria-pressed={selected}
@@ -364,9 +492,9 @@ export function NavBarMantine() {
           {/* Auth */}
           {!loading && !user && (
             <Button
-              variant="filled"
-              size="md"
-              onClick={() => openFromDrawer(handleLoginOpen)}
+              variant='filled'
+              size='md'
+              onClick={() => openDialog('sign-in')}
               leftSection={<IconUser size={18} />}
               style={{
                 backgroundColor: GT_COLORS.techGold,
@@ -378,20 +506,27 @@ export function NavBarMantine() {
           )}
 
           {!loading && user && (
-            <Stack gap="xs">
-              <Group gap="sm" p="xs" style={{ backgroundColor: 'var(--mantine-color-default)', borderRadius: 8 }}>
+            <Stack gap='xs'>
+              <Group
+                gap='sm'
+                p='xs'
+                style={{
+                  backgroundColor: 'var(--mantine-color-default)',
+                  borderRadius: 8,
+                }}
+              >
                 <Avatar
                   src={photoURL}
                   alt={displayName}
-                  radius="xl"
-                  size="md"
+                  radius='xl'
+                  size='md'
                   imageProps={{ referrerPolicy: 'no-referrer' }}
                 />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <Text size="sm" fw={600} truncate>
+                  <Text size='sm' fw={600} truncate>
                     {displayName}
                   </Text>
-                  <Text size="xs" c="dimmed" truncate>
+                  <Text size='xs' c='dimmed' truncate>
                     {user?.email}
                   </Text>
                 </div>
@@ -413,22 +548,25 @@ export function NavBarMantine() {
               )}
               <Button
                 component={SiteLink}
-                href="/user/reviews"
-                variant="light"
+                href='/user/reviews'
+                variant='light'
                 leftSection={<IconFileText size={18} />}
                 fullWidth
-                justify="flex-start"
+                justify='flex-start'
                 onClick={closeDrawer}
               >
                 My Reviews
               </Button>
               <Button
-                variant="light"
-                color="red"
+                variant='light'
+                color='red'
                 leftSection={<IconLogout size={18} />}
                 fullWidth
-                justify="flex-start"
-                onClick={() => { logout?.(); closeDrawer(); }}
+                justify='flex-start'
+                onClick={() => {
+                  logout?.();
+                  closeDrawer();
+                }}
               >
                 Sign Out
               </Button>
@@ -436,7 +574,6 @@ export function NavBarMantine() {
           )}
         </Stack>
       </Drawer>
-
     </Box>
   );
 }

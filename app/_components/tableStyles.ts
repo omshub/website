@@ -4,6 +4,7 @@ import { GT_COLORS } from '@/lib/theme';
 export const sharedTableHeaderBackground = GT_COLORS.navy;
 export const sharedTableHeaderBorderColor = GT_COLORS.techGold;
 export const sharedTableBorderColor = 'var(--mantine-color-default-border)';
+export const courseLinkColor = `light-dark(${GT_COLORS.boldBlue}, #96abd5)`;
 export const sharedTableHeaderHeight = 72;
 
 export function getSharedTablePaperProps() {
@@ -18,7 +19,7 @@ export function getSharedTablePaperProps() {
 
 export function getSharedTableHeaderCellStyle(
   textAlign?: React.CSSProperties['textAlign'],
-  overrides: React.CSSProperties = {}
+  overrides: React.CSSProperties = {},
 ): React.CSSProperties {
   return {
     backgroundColor: sharedTableHeaderBackground,

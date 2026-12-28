@@ -13,13 +13,20 @@ jest.mock('react', () => {
     },
     useMemo: (fn: any) => fn(),
     useRef: (value: any) => ({ current: value }),
-    useState: (initial: any) => [typeof initial === 'function' ? initial() : initial, jest.fn()],
+    useState: (initial: any) => [
+      typeof initial === 'function' ? initial() : initial,
+      jest.fn(),
+    ],
   };
 });
 
 jest.mock('next/link', () => ({
   __esModule: true,
-  default: ({ children, href, ...props }: any) => <a href={href} {...props}>{children}</a>,
+  default: ({ children, href, ...props }: any) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
 }));
 
 jest.mock('next/script', () => ({
@@ -46,10 +53,16 @@ jest.mock('next/dynamic', () => ({
 jest.mock('@mantine/core', () => {
   const Primitive = ({ children, component, href, type, ...props }: any) => {
     const Tag = component || (href ? 'a' : type || 'div');
-    return <Tag href={href} {...props}>{children}</Tag>;
+    return (
+      <Tag href={href} {...props}>
+        {children}
+      </Tag>
+    );
   };
   const Button = ({ children, onClick, type = 'button', ...props }: any) => (
-    <button type={type} onClick={onClick} {...props}>{children}</button>
+    <button type={type} onClick={onClick} {...props}>
+      {children}
+    </button>
   );
   const ActionIcon = Button;
   return {
@@ -67,7 +80,9 @@ jest.mock('@mantine/core', () => {
       </>
     ),
     createTheme: (theme: any) => theme,
-    v8CssVariablesResolver: jest.requireActual<typeof Mantine>('@mantine/core').v8CssVariablesResolver,
+    v8CssVariablesResolver:
+      jest.requireActual<typeof Mantine>('@mantine/core')
+        .v8CssVariablesResolver,
     ColorSwatch: Button,
     Container: Primitive,
     Divider: Primitive,
@@ -83,29 +98,57 @@ jest.mock('@mantine/core', () => {
       Label: Primitive,
     }),
     Modal: Primitive,
-    NumberInput: ({ onChange, ...props }: any) => <input type="number" onChange={(e) => onChange?.(Number(e.currentTarget.value))} {...props} />,
+    NumberInput: ({ onChange, ...props }: any) => (
+      <input
+        type='number'
+        onChange={(e) => onChange?.(Number(e.currentTarget.value))}
+        {...props}
+      />
+    ),
     Paper: Primitive,
     Popover: Object.assign(Primitive, {
       Target: Primitive,
       Dropdown: Primitive,
     }),
-    PinInput: ({ onChange, onComplete, ...props }: any) => <input onChange={(e) => onChange?.(e.currentTarget.value)} onBlur={() => onComplete?.('12345678')} {...props} />,
-    Rating: ({ onChange, ...props }: any) => <input type="number" onChange={(e) => onChange?.(Number(e.currentTarget.value))} {...props} />,
+    PinInput: ({ onChange, onComplete, ...props }: any) => (
+      <input
+        onChange={(e) => onChange?.(e.currentTarget.value)}
+        onBlur={() => onComplete?.('12345678')}
+        {...props}
+      />
+    ),
+    Rating: ({ onChange, ...props }: any) => (
+      <input
+        type='number'
+        onChange={(e) => onChange?.(Number(e.currentTarget.value))}
+        {...props}
+      />
+    ),
     rem: (value: number) => `${value}px`,
     Select: ({ onChange, data = [], ...props }: any) => (
       <select onChange={(e) => onChange?.(e.currentTarget.value)} {...props}>
-        {data.map((item: any) => <option key={item.value ?? item} value={item.value ?? item}>{item.label ?? item}</option>)}
+        {data.map((item: any) => (
+          <option key={item.value ?? item} value={item.value ?? item}>
+            {item.label ?? item}
+          </option>
+        ))}
       </select>
     ),
     SimpleGrid: Primitive,
     Stack: Primitive,
     Text: Primitive,
-    TextInput: ({ onChange, ...props }: any) => <input onChange={onChange} {...props} />,
+    TextInput: ({ onChange, ...props }: any) => (
+      <input onChange={onChange} {...props} />
+    ),
     ThemeIcon: Primitive,
     Tooltip: ({ children }: any) => <>{children}</>,
     Transition: ({ children }: any) => children({}),
     UnstyledButton: Button,
-    useMantineColorScheme: jest.fn(() => ({ colorScheme: 'light', setColorScheme: jest.fn() })),
+    useMantineTheme: () => ({ breakpoints: { sm: '48em', lg: '75em' } }),
+    useMantineColorScheme: jest.fn(() => ({
+      colorScheme: 'light',
+      setColorScheme: jest.fn(),
+    })),
   };
 });
 
@@ -115,17 +158,24 @@ jest.mock('@mantine/hooks', () => ({
     initial,
     { open: jest.fn(), close: jest.fn(), toggle: jest.fn() },
   ]),
-    useLocalStorage: jest.fn(({ defaultValue }: any) => [defaultValue, jest.fn()]),
+  useLocalStorage: jest.fn(({ defaultValue }: any) => [
+    defaultValue,
+    jest.fn(),
+  ]),
   useMediaQuery: jest.fn(() => false),
   useWindowScroll: jest.fn(() => [{ y: 400 }, jest.fn()]),
 }));
 
 jest.mock('@mantine/spotlight', () => ({
   Spotlight: ({ actions = [], filter }: any) => (
-    <div data-testid="spotlight">
-      {filter ? filter('gios', actions).map((action: any) => (
-        <button key={action.id} onClick={action.onClick}>{action.label}</button>
-      )) : null}
+    <div data-testid='spotlight'>
+      {filter
+        ? filter('gios', actions).map((action: any) => (
+            <button key={action.id} onClick={action.onClick}>
+              {action.label}
+            </button>
+          ))
+        : null}
     </div>
   ),
   spotlight: { open: jest.fn() },
@@ -138,7 +188,11 @@ jest.mock('@mantine/notifications', () => ({
 
 jest.mock('@/context/AuthContext', () => ({
   useAuth: jest.fn(() => ({
-    user: { id: 'user-1', email: 'student@gatech.edu', user_metadata: { full_name: 'Student', avatar_url: 'avatar.png' } },
+    user: {
+      id: 'user-1',
+      email: 'student@gatech.edu',
+      user_metadata: { full_name: 'Student', avatar_url: 'avatar.png' },
+    },
     loading: false,
     logout: jest.fn(),
     signInWithProvider: jest.fn(),
@@ -170,35 +224,55 @@ jest.mock('@/lib/staticData', () => ({
   })),
 }));
 
-jest.mock('html-to-image', () => ({ toBlob: jest.fn(async () => new Blob(['x'], { type: 'image/png' })) }));
-jest.mock('react-markdown', () => ({ __esModule: true, default: ({ children }: any) => <div>{children}</div> }));
+jest.mock('html-to-image', () => ({
+  toBlob: jest.fn(async () => new Blob(['x'], { type: 'image/png' })),
+}));
+jest.mock('react-markdown', () => ({
+  __esModule: true,
+  default: ({ children }: any) => <div>{children}</div>,
+}));
 jest.mock('remark-gfm', () => ({}));
 jest.mock('rehype-raw', () => ({}));
 jest.mock('@tiptap/react', () => ({
-  EditorContent: () => <div data-testid="editor-content" />,
+  EditorContent: () => <div data-testid='editor-content' />,
+  useEditorState: <T,>({
+    editor,
+    selector,
+  }: {
+    editor: T;
+    selector: (state: { editor: T }) => unknown;
+  }) => selector({ editor }),
   useEditor: jest.fn((options: any) => {
     const chain = new Proxy(
       { run: jest.fn(() => true) },
-      { get: (target, prop) => (prop in target ? (target as any)[prop] : () => chain) }
+      {
+        get: (target, prop) =>
+          prop in target ? (target as any)[prop] : () => chain,
+      },
     );
-    const can = new Proxy(
-      {},
-      { get: () => () => true }
-    );
+    const can = new Proxy({}, { get: () => () => true });
     const editor = {
       chain: () => chain,
       can: () => can,
       isActive: jest.fn(() => false),
       getAttributes: jest.fn(() => ({ color: '#000000' })),
       getHTML: jest.fn(() => '<p>body</p>'),
-      commands: { setContent: jest.fn() },
+      commands: {
+        setContent: jest.fn(),
+        setColor: jest.fn(),
+        unsetColor: jest.fn(),
+      },
+      view: { focus: jest.fn() },
       isEmpty: true,
     };
     options?.onUpdate?.({ editor });
     return editor;
   }),
 }));
-jest.mock('@tiptap/starter-kit', () => ({ __esModule: true, default: { configure: jest.fn(() => ({})) } }));
+jest.mock('@tiptap/starter-kit', () => ({
+  __esModule: true,
+  default: { configure: jest.fn(() => ({})) },
+}));
 for (const mod of [
   '@tiptap/extension-link',
   '@tiptap/extension-placeholder',
@@ -213,11 +287,24 @@ for (const mod of [
   '@tiptap/extension-task-item',
   '@tiptap/extension-task-list',
 ]) {
-  jest.mock(mod, () => ({ __esModule: true, default: { configure: jest.fn(() => ({})) }, Color: {}, TextStyle: {} }), { virtual: false });
+  jest.mock(
+    mod,
+    () => ({
+      __esModule: true,
+      default: { configure: jest.fn(() => ({})) },
+      Color: {},
+      TextStyle: {},
+    }),
+    { virtual: false },
+  );
 }
-jest.mock('lowlight', () => ({ common: {}, createLowlight: jest.fn(() => ({})) }));
+jest.mock('lowlight', () => ({
+  common: {},
+  createLowlight: jest.fn(() => ({})),
+}));
 jest.mock('react-hook-form', () => ({
-  Controller: ({ render }: any) => render({ field: { value: '', onChange: jest.fn() }, fieldState: {} }),
+  Controller: ({ render }: any) =>
+    render({ field: { value: '', onChange: jest.fn() }, fieldState: {} }),
   useForm: jest.fn(() => ({
     control: {},
     handleSubmit: (fn: any) => (event?: any) => fn({}, event),
@@ -225,18 +312,32 @@ jest.mock('react-hook-form', () => ({
     trigger: jest.fn(async () => true),
     reset: jest.fn(),
     setValue: jest.fn(),
-    watch: jest.fn((field: string) => ({ workload: 12, difficulty: 4, overall: 5 }[field] ?? null)),
-    formState: { errors: {}, isDirty: true, isValid: true, isSubmitting: false },
+    watch: jest.fn(
+      (field: string) =>
+        ({ workload: 12, difficulty: 4, overall: 5 })[field] ?? null,
+    ),
+    formState: {
+      errors: {},
+      isDirty: true,
+      isValid: true,
+      isSubmitting: false,
+    },
   })),
 }));
 
-function isFunctionComponent(type: React.ReactElement['type']): type is React.FunctionComponent {
-  return typeof type === 'function' && !(type.prototype instanceof React.Component);
+function isFunctionComponent(
+  type: React.ReactElement['type'],
+): type is React.FunctionComponent {
+  return (
+    typeof type === 'function' && !(type.prototype instanceof React.Component)
+  );
 }
 
 function execute(element: any): string {
-  if (element === null || element === undefined || typeof element === 'boolean') return '';
-  if (typeof element === 'string' || typeof element === 'number') return String(element);
+  if (element === null || element === undefined || typeof element === 'boolean')
+    return '';
+  if (typeof element === 'string' || typeof element === 'number')
+    return String(element);
   if (Array.isArray(element)) return element.map(execute).join('');
   if (!React.isValidElement<Record<string, unknown>>(element)) return '';
   if (element.type === React.Fragment) return execute(element.props.children);
@@ -246,18 +347,29 @@ function execute(element: any): string {
   const props = element.props as any;
   if (typeof props.onChange === 'function') {
     props.onChange({
-      currentTarget: { value: props.type === 'number' ? '12' : 'student@gatech.edu' },
+      currentTarget: {
+        value: props.type === 'number' ? '12' : 'student@gatech.edu',
+      },
       target: { value: 'https://omshub.org/course/CS-6200' },
     });
   }
-  if (typeof props.onBlur === 'function') props.onBlur();
+  if (typeof props.onBlur === 'function')
+    props.onBlur({
+      currentTarget: document.createElement('div'),
+      relatedTarget: null,
+    });
   if (typeof props.onKeyDown === 'function') {
-    props.onKeyDown({ key: 'Enter', preventDefault: jest.fn(), stopPropagation: jest.fn() });
+    props.onKeyDown({
+      key: 'Enter',
+      preventDefault: jest.fn(),
+      stopPropagation: jest.fn(),
+    });
   }
   if (element.type === 'form' && typeof props.onSubmit === 'function') {
     props.onSubmit({ preventDefault: jest.fn(), stopPropagation: jest.fn() });
   }
-  if (typeof props.onClick === 'function') props.onClick({ currentTarget: document.createElement('button') });
+  if (typeof props.onClick === 'function')
+    props.onClick({ currentTarget: document.createElement('button') });
   return execute(props.children);
 }
 
@@ -285,25 +397,36 @@ describe('component smoke coverage', () => {
   });
 
   it('renders shared navigation and presentation components', async () => {
-    const { default: AutoBreadcrumbs } = await import('@/components/AutoBreadcrumbs');
+    const { default: AutoBreadcrumbs } =
+      await import('@/components/AutoBreadcrumbs');
     const { default: Breadcrumbs } = await import('@/components/Breadcrumbs');
     const { default: Footer } = await import('@/components/Footer');
     const { Hero } = await import('@/components/Hero');
-    const { default: HighlightedText } = await import('@/components/HighlightedText');
-    const MicrosoftClarity = (await import('@/components/analytics/MicrosoftClarity')).default;
+    const { default: HighlightedText } =
+      await import('@/components/HighlightedText');
+    const MicrosoftClarity = (
+      await import('@/components/analytics/MicrosoftClarity')
+    ).default;
     const { NavBarMantine } = await import('@/components/NavBarMantine');
     const { useAuth } = await import('@/context/AuthContext');
 
     mount(
       <>
         <AutoBreadcrumbs />
-        <Breadcrumbs items={[{ label: 'Courses', href: '/course' }, { label: 'CS-6200' }]} />
+        <Breadcrumbs
+          items={[{ label: 'Courses', href: '/course' }, { label: 'CS-6200' }]}
+        />
         <Footer />
-        <Hero title="OMSHub" subtitle="Courses" showSearch stats={[{ icon: <span>i</span>, value: 1, label: 'Review' }]} />
-        <HighlightedText text="Operating systems" highlight="systems" />
-        <MicrosoftClarity projectId="abc" />
+        <Hero
+          title='OMSHub'
+          subtitle='Courses'
+          showSearch
+          stats={[{ icon: <span>i</span>, value: 1, label: 'Review' }]}
+        />
+        <HighlightedText text='Operating systems' highlight='systems' />
+        <MicrosoftClarity projectId='abc' />
         <NavBarMantine />
-      </>
+      </>,
     );
 
     expect(document.body.textContent).toContain('OMSHub');
@@ -320,20 +443,31 @@ describe('component smoke coverage', () => {
   });
 
   it('renders course actions, structured data, search, editor, forms, and cards', async () => {
-    const CourseActionBar = (await import('@/components/CourseActionBar')).default;
+    const CourseActionBar = (await import('@/components/CourseActionBar'))
+      .default;
     const ReviewCard = (await import('@/components/ReviewCard')).default;
     const ReviewForm = (await import('@/components/ReviewForm')).default;
     const LoginDrawer = (await import('@/components/LoginDrawer')).default;
-    const SpotlightSearch = (await import('@/components/SpotlightSearch')).default;
+    const SpotlightSearch = (await import('@/components/SpotlightSearch'))
+      .default;
     const TipTapEditor = (await import('@/components/TipTapEditor')).default;
-    const MantineProviderModule = await import('@/components/providers/MantineProvider');
+    const MantineProviderModule =
+      await import('@/components/providers/MantineProvider');
     const MantineThemeProvider = MantineProviderModule.default;
     const ProvidersModule = await import('@/components/providers/Providers');
     const Providers = ProvidersModule.default;
     const Structured = await import('@/components/StructuredData');
 
     document.body.innerHTML = '';
-    mount(<CourseActionBar courseId="CS-6200" courseName="Operating Systems" isLoggedIn reviewCount={2} onAddReview={jest.fn()} />);
+    mount(
+      <CourseActionBar
+        courseId='CS-6200'
+        courseName='Operating Systems'
+        isLoggedIn
+        reviewCount={2}
+        onAddReview={jest.fn()}
+      />,
+    );
 
     document.body.innerHTML = '<div data-review-card>review</div>';
     document.querySelector('[data-review-card]')!.scrollIntoView = jest.fn();
@@ -358,25 +492,67 @@ describe('component smoke coverage', () => {
 
     mount(
       <>
-        <CourseActionBar courseId="CS-6200" courseName="Operating Systems" isLoggedIn reviewCount={2} onAddReview={jest.fn()} />
+        <CourseActionBar
+          courseId='CS-6200'
+          courseName='Operating Systems'
+          isLoggedIn
+          reviewCount={2}
+          onAddReview={jest.fn()}
+        />
         <LoginDrawer opened onClose={jest.fn()} />
-        <ReviewCard {...review} searchHighlight="systems" />
-        <ReviewForm courseId="CS-6200" courseName="Graduate Introduction to Operating Systems" reviewInput={review} handleReviewModalClose={jest.fn()} />
-        <SpotlightSearch courses={{ 'CS-6200': { courseId: 'CS-6200', name: 'Operating Systems', aliases: ['GIOS'], numReviews: 10, avgDifficulty: 3, avgWorkload: 12, avgOverall: 4.5 } as any }} />
+        <ReviewCard {...review} searchHighlight='systems' />
+        <ReviewForm
+          courseId='CS-6200'
+          courseName='Graduate Introduction to Operating Systems'
+          reviewInput={review}
+          handleReviewModalClose={jest.fn()}
+        />
+        <SpotlightSearch
+          courses={{
+            'CS-6200': {
+              courseId: 'CS-6200',
+              name: 'Operating Systems',
+              aliases: ['GIOS'],
+              numReviews: 10,
+              avgDifficulty: 3,
+              avgWorkload: 12,
+              avgOverall: 4.5,
+            } as any,
+          }}
+        />
         <SpotlightSearch />
-        <TipTapEditor initialValue="<p>hello</p>" onChange={jest.fn()} />
-        <MantineThemeProvider><div>theme child</div></MantineThemeProvider>
-        <Providers><div>provider child</div></Providers>
-        <Structured.CourseSchema course={{ courseId: 'CS-6200', name: 'Operating Systems', numReviews: 1, avgOverall: 4.5, avgDifficulty: 3, avgWorkload: 12, isFoundational: true, url: 'https://example.com' } as any} reviews={[review]} />
+        <TipTapEditor initialValue='<p>hello</p>' onChange={jest.fn()} />
+        <MantineThemeProvider>
+          <div>theme child</div>
+        </MantineThemeProvider>
+        <Providers>
+          <div>provider child</div>
+        </Providers>
+        <Structured.CourseSchema
+          course={
+            {
+              courseId: 'CS-6200',
+              name: 'Operating Systems',
+              numReviews: 1,
+              avgOverall: 4.5,
+              avgDifficulty: 3,
+              avgWorkload: 12,
+              isFoundational: true,
+              url: 'https://example.com',
+            } as any
+          }
+          reviews={[review]}
+        />
         <Structured.OrganizationSchema />
         <Structured.WebsiteSchema />
         <Structured.BreadcrumbSchema items={[{ name: 'Home', url: '/' }]} />
-      </>
+      </>,
     );
 
     await expect(ProvidersModule.loadSpotlightSearch()).resolves.toBeDefined();
     await expect(ProvidersModule.loadLoginDrawer()).resolves.toBeDefined();
-    const { DEFAULT_THEME } = jest.requireActual<typeof Mantine>('@mantine/core');
+    const { DEFAULT_THEME } =
+      jest.requireActual<typeof Mantine>('@mantine/core');
     const colors = MantineProviderModule.resolver(DEFAULT_THEME);
     expect(colors).toHaveProperty('variables');
     expect(colors.light['--mantine-color-placeholder']).toBe('#767676');

@@ -1,126 +1,173 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { within, userEvent, expect } from 'storybook/test';
-import { NavBarStory } from '../../../.storybook/examples/NavBarStory';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { useFocusReturn } from '@mantine/hooks';
+import { NavBarMantine } from '@/components/NavBarMantine';
+import LoginDrawer from '@/components/LoginDrawer';
+import { MenuContextProvider, useMenu } from '@/context/MenuContext';
+import { useAuth } from '@/context/AuthContext';
+import { withSearch } from '../../../.storybook/search';
+import { student } from '../../../.storybook/student';
 
-const meta: Meta<typeof NavBarStory> = {
+function SignIn() {
+  const { loginOpen, handleLoginClose } = useMenu();
+  const auth = useAuth();
+  useFocusReturn({ opened: loginOpen });
+  return (
+    <LoginDrawer
+      key={auth?.loginEpoch}
+      opened={loginOpen}
+      onClose={handleLoginClose}
+    />
+  );
+}
+
+const meta = {
   title: 'Navigation/NavBar',
-  component: NavBarStory,
-  parameters: {
-    layout: 'fullscreen',
-    docs: {
-      description: {
-        component: 'Main navigation bar with OMSHub logo, navigation links (Recents, Schedule, About), search button, theme toggle, and user authentication.',
-      },
-    },
-  },
-  argTypes: {
-    isLoggedIn: { control: 'boolean' },
-    isDarkMode: { control: 'boolean' },
-    userName: { control: 'text' },
-    userEmail: { control: 'text' },
-    userPhoto: { control: 'text' },
-  },
-};
+  component: NavBarMantine,
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    withSearch,
+    (Story) => (
+      <MenuContextProvider>
+        <Story />
+        <SignIn />
+      </MenuContextProvider>
+    ),
+  ],
+} satisfies Meta<typeof NavBarMantine>;
 
 export default meta;
-type Story = StoryObj<typeof NavBarStory>;
+type Story = StoryObj<typeof meta>;
 
-// Logged out state
-export const LoggedOut: Story = {
-  args: {
-    isLoggedIn: false,
-  },
-};
-
-// Logged in state
-export const LoggedIn: Story = {
-  args: {
-    isLoggedIn: true,
-    userName: 'George Burdell',
-    userEmail: 'gburdell@gatech.edu',
-  },
-};
-
-// Logged in with custom photo
+export const LoggedOut: Story = {};
+export const LoggedIn: Story = { parameters: { student } };
 export const WithCustomPhoto: Story = {
-  args: {
-    isLoggedIn: true,
-    userName: 'Photo User',
-    userEmail: 'photo@gatech.edu',
-    userPhoto: 'https://i.pravatar.cc/150?img=3',
+  parameters: {
+    student: {
+      ...student,
+      user_metadata: { ...student.user_metadata, avatar_url: '/logo.png' },
+    },
   },
 };
-
-// Dark mode
 export const DarkMode: Story = {
-  args: {
-    isLoggedIn: true,
-    isDarkMode: true,
-    userName: 'Night Owl',
-    userEmail: 'owl@gatech.edu',
-  },
+  parameters: { student },
+  globals: { theme: 'dark' },
 };
 
-// Interaction test: Theme toggle
+async function openNavigation(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const page = within(canvasElement.ownerDocument.body);
+  const desktop = canvas.queryByRole('button', { name: 'Change theme' });
+  if (!desktop) {
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Open navigation menu' }),
+    );
+  }
+  return { page, desktop };
+}
+
 export const ThemeToggleInteraction: Story = {
-  args: {
-    isLoggedIn: false,
-    isDarkMode: false,
-  },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    // Find and click the theme toggle button
-    const themeToggle = canvas.getByRole('button', { name: /toggle light\/dark mode/i });
-    await expect(themeToggle).toBeInTheDocument();
-
-    // Click to toggle theme
-    await userEvent.click(themeToggle);
+    const { page, desktop } = await openNavigation(canvasElement);
+    const root = canvasElement.ownerDocument.documentElement;
+    const dark = root.dataset.mantineColorScheme === 'dark';
+    const target = dark ? 'Light' : 'Dark';
+    if (desktop) {
+      await userEvent.click(desktop);
+      await userEvent.click(
+        await page.findByRole('menuitem', { name: target }),
+      );
+    } else {
+      await userEvent.click(
+        await page.findByRole('button', { name: `${target} theme` }),
+      );
+    }
+    await expect(root).toHaveAttribute(
+      'data-mantine-color-scheme',
+      target.toLowerCase(),
+    );
   },
 };
 
-// Interaction test: Sign In button
+async function openDialog(
+  canvasElement: HTMLElement,
+  action: 'Sign In' | 'Search courses',
+) {
+  const menu = within(canvasElement).queryByRole('button', {
+    name: 'Open navigation menu',
+  });
+  const { page, desktop } = await openNavigation(canvasElement);
+  const button = await page.findByRole('button', {
+    name: action === 'Sign In' ? action : /^Search courses/,
+  });
+  await userEvent.click(button);
+  const dialog = await page.findByRole('dialog', {
+    name: action === 'Sign In' ? 'Sign in to OMSHub' : 'Course search',
+  });
+  const input = within(dialog).getByRole('textbox', {
+    name: action === 'Sign In' ? 'Email address' : 'Search courses',
+  });
+  await waitFor(
+    () => {
+      expect(page.queryAllByRole('dialog')).toHaveLength(1);
+      expect(input).toHaveFocus();
+    },
+    { timeout: 6000 },
+  );
+
+  async function dismiss(closeButton?: HTMLElement) {
+    if (closeButton) await userEvent.click(closeButton);
+    else await fireEvent.keyDown(input, { key: 'Escape' });
+    const trigger = desktop ? button : menu;
+    await waitFor(
+      () => {
+        expect(page.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(trigger).toBeVisible();
+        expect(trigger).toHaveFocus();
+      },
+      { timeout: 6000 },
+    );
+  }
+  return { dialog: within(dialog), input, dismiss };
+}
+
 export const SignInInteraction: Story = {
-  args: {
-    isLoggedIn: false,
-  },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    // Find the Sign In button
-    const signInButton = canvas.getByRole('button', { name: /sign in/i });
-    await expect(signInButton).toBeInTheDocument();
-
-    // Click sign in button
-    await userEvent.click(signInButton);
+    const first = await openDialog(canvasElement, 'Sign In');
+    await first.dismiss();
+    const next = await openDialog(canvasElement, 'Sign In');
+    await next.dismiss(
+      next.dialog.getByRole('button', { name: 'Close sign in' }),
+    );
+    const { input } = await openDialog(canvasElement, 'Sign In');
+    await expect(input).toBeEnabled();
   },
 };
 
-// Interaction test: Search button
 export const SearchInteraction: Story = {
-  args: {
-    isLoggedIn: false,
-  },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    // Find the search button (contains "Search courses..." text)
-    const searchButton = canvas.getByText('Search courses...');
-    await expect(searchButton).toBeInTheDocument();
-
-    // Click search
-    await userEvent.click(searchButton);
+    const first = await openDialog(canvasElement, 'Search courses');
+    await first.dismiss();
+    const { dialog: search, input } = await openDialog(
+      canvasElement,
+      'Search courses',
+    );
+    await fireEvent.change(input, {
+      target: { value: 'KBAI' },
+    });
+    await waitFor(
+      () => {
+        expect(
+          search.getByText(/Knowledge-Based Artificial Intelligence/),
+        ).toBeVisible();
+        expect(search.queryByText('Machine Learning')).not.toBeInTheDocument();
+      },
+      { timeout: 6000 },
+    );
   },
 };
 
-// Mobile view
 export const MobileView: Story = {
-  args: {
-    isLoggedIn: true,
-    userName: 'Mobile User',
-    userEmail: 'mobile@gatech.edu',
-  },
-  globals: {
-    viewport: { value: 'mobile1' },
-  },
+  parameters: { student },
+  globals: { viewport: { value: 'mobile1' } },
 };

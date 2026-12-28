@@ -1,3 +1,19 @@
+.dialog {
+  --mantine-color-error: var(--stat-color-red);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.dialog :focus-visible {
+  outline: 3px solid light-dark(#006da8, #ffd676);
+  outline-offset: 2px;
+}
+
+.dialog a,
+.dialog .codeAction:enabled {
+  color: light-dark(#005f91, #8fd5ff);
+}
+
 .dialog .pin {
   width: min(100%, 22rem);
 }

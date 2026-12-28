@@ -25,7 +25,6 @@ import {
   Select,
   TextInput,
   Switch,
-  UnstyledButton,
 } from '@mantine/core';
 import {
   IconSearch,
@@ -40,13 +39,23 @@ import {
   IconBookmark,
   IconCopy,
   IconCheck,
-  IconChevronUp,
-  IconChevronDown,
   IconExternalLink,
-  IconSelector,
 } from '@tabler/icons-react';
-import { TCourseId, TCourseStats, TPayloadCoursesDataStatic } from '@/lib/types';
-import { CSS_STAT_COLORS, GT_COLORS } from '@/lib/theme';
+import {
+  TCourseId,
+  TCourseStats,
+  TPayloadCoursesDataStatic,
+} from '@/lib/types';
+import { GT_COLORS } from '@/lib/theme';
+import {
+  compareMetric,
+  Difficulty,
+  Rating,
+  TableHeader,
+  Workload,
+} from '../../_components/CourseTableCells';
+import PageIntro from '../../_components/PageIntro';
+import PageState from '../../_components/PageState';
 import {
   formatPublishedTimestamp,
   getCourseCatalog,
@@ -76,7 +85,7 @@ import {
   type SemesterOption,
 } from '../_lib/semesters';
 import {
-  getSharedTableHeaderCellStyle,
+  courseLinkColor,
   getSharedTablePaperProps,
   sharedTableBorderColor,
   sharedTableHeaderBackground,
@@ -115,7 +124,8 @@ interface RawCourseEntry {
 }
 
 function isRawCourseSection(value: unknown): value is RawCourseSection {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return false;
   const section = value as Record<string, unknown>;
   return (
     typeof section.crn === 'string' &&
@@ -130,16 +140,19 @@ function isRawCourseSection(value: unknown): value is RawCourseSection {
 }
 
 function isRawCourseEntry(value: unknown): value is RawCourseEntry {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return false;
   const course = value as Record<string, unknown>;
-  if (typeof course.name !== 'undefined' && typeof course.name !== 'string') return false;
+  if (typeof course.name !== 'undefined' && typeof course.name !== 'string')
+    return false;
   if (typeof course.sections === 'undefined') return true;
-  return Array.isArray(course.sections) && course.sections.every(isRawCourseSection);
+  return (
+    Array.isArray(course.sections) && course.sections.every(isRawCourseSection)
+  );
 }
 
 type ScheduleIndexState =
-  | PublishedTermsResult
-  | { status: 'unavailable'; error: string };
+  PublishedTermsResult | { status: 'unavailable'; error: string };
 
 interface ScheduleNotice {
   title: string;
@@ -268,7 +281,9 @@ export function buildScheduleSections(
       combinedSections.push({
         crn: section.crn,
         courseId,
-        name: decodeHtmlEntities(courseInfo.name || rawCourseData.name || courseId),
+        name: decodeHtmlEntities(
+          courseInfo.name || rawCourseData.name || courseId,
+        ),
         aliases: courseInfo.aliases || [],
         instructor: section.instructor || 'TBA',
         sectionNumber: section.sectionNumber,
@@ -291,28 +306,28 @@ export function buildScheduleSections(
 }
 
 const scheduleTableHeaderHeight = sharedTableHeaderHeight;
-const currentScheduleTableColumns = '100px 100px minmax(250px, 2fr) minmax(120px, 1fr) 90px 85px 75px 120px 75px';
-const historicalScheduleTableColumns = '100px minmax(250px, 2fr) minmax(120px, 1fr) 90px 85px 75px 120px 75px';
+const currentScheduleTableColumns =
+  '100px 100px minmax(250px, 2fr) minmax(120px, 1fr) 90px 85px 75px 120px 75px';
+const historicalScheduleTableColumns =
+  '100px minmax(250px, 2fr) minmax(120px, 1fr) 90px 85px 75px 120px 75px';
 
 export function getScheduleTablePaperProps() {
   return getSharedTablePaperProps();
-}
-
-export function getScheduleHeaderCellStyle(textAlign?: React.CSSProperties['textAlign']): React.CSSProperties {
-  return getSharedTableHeaderCellStyle(textAlign, {
-    position: 'relative',
-    zIndex: 2,
-  });
 }
 
 export function getGroupedScheduleSections(
   filteredSections: CourseSection[],
   selectedSpec: Specialization | null,
   coreCourseIds: Set<string>,
-  electiveCourseIds: Set<string>
+  electiveCourseIds: Set<string>,
 ): GroupedScheduleSections {
   if (!selectedSpec) {
-    return { all: filteredSections || [], core: [], electives: [], freeElectives: [] };
+    return {
+      all: filteredSections || [],
+      core: [],
+      electives: [],
+      freeElectives: [],
+    };
   }
 
   const core: CourseSection[] = [];
@@ -329,7 +344,9 @@ export function getGroupedScheduleSections(
   return { all: [], core, electives, freeElectives: [] };
 }
 
-export function getDisplayedScheduleSections(groupedSections: GroupedScheduleSections) {
+export function getDisplayedScheduleSections(
+  groupedSections: GroupedScheduleSections,
+) {
   return [
     ...(groupedSections.all || []),
     ...(groupedSections.core || []),
@@ -341,25 +358,31 @@ export function getDisplayedScheduleSections(groupedSections: GroupedScheduleSec
 function StatCard({ icon, value, label, color }: StatCardProps) {
   return (
     <Paper
-      p="lg"
-      radius="md"
+      p='lg'
+      radius='md'
       style={{
         backgroundColor: 'rgba(255, 255, 255, 0.1)',
         backdropFilter: 'blur(10px)',
         border: '1px solid rgba(255, 255, 255, 0.15)',
-        overflow: 'hidden', /* Prevent overflow */
-        position: 'relative', /* Contain stacking context */
+        overflow: 'hidden' /* Prevent overflow */,
+        position: 'relative' /* Contain stacking context */,
       }}
     >
-      <Group gap="md">
-        <ThemeIcon size={48} radius="md" variant="light" color={color} style={{ backgroundColor: 'rgba(255,255,255,0.15)' }}>
+      <Group gap='md'>
+        <ThemeIcon
+          size={48}
+          radius='md'
+          variant='light'
+          color={color}
+          style={{ backgroundColor: 'rgba(255,255,255,0.15)' }}
+        >
           {icon}
         </ThemeIcon>
         <div>
-          <Text size="xl" fw={700} c="white" lh={1}>
+          <Text size='xl' fw={700} c='white' lh={1}>
             {value}
           </Text>
-          <Text size="sm" c="white" style={{ opacity: 0.8 }} fw={500}>
+          <Text size='sm' c='white' style={{ opacity: 0.8 }} fw={500}>
             {label}
           </Text>
         </div>
@@ -424,28 +447,19 @@ export function compareScheduleSections(
   a: CourseSection,
   b: CourseSection,
   sortBy: SortField | null,
-  reverseSortDirection: boolean
+  reverseSortDirection: boolean,
 ): number {
-  const compareNullableMetric = (left: number | null | undefined, right: number | null | undefined) => {
-    const leftMissing = left === null || left === undefined;
-    const rightMissing = right === null || right === undefined;
-    if (leftMissing && rightMissing) return 0;
-    if (leftMissing) return 1;
-    if (rightMissing) return -1;
-    return reverseSortDirection ? right - left : left - right;
-  };
-
   switch (sortBy) {
     case 'difficulty':
-      return compareNullableMetric(a.avgDifficulty, b.avgDifficulty);
+      return compareMetric(
+        a.avgDifficulty,
+        b.avgDifficulty,
+        reverseSortDirection,
+      );
     case 'workload':
-      return compareNullableMetric(a.avgWorkload, b.avgWorkload);
+      return compareMetric(a.avgWorkload, b.avgWorkload, reverseSortDirection);
     case 'overall':
-      return compareNullableMetric(a.avgOverall, b.avgOverall);
-    case 'courseId': {
-      const comparison = a.courseId.localeCompare(b.courseId);
-      return reverseSortDirection ? -comparison : comparison;
-    }
+      return compareMetric(a.avgOverall, b.avgOverall, reverseSortDirection);
     default: {
       const comparison = a.courseId.localeCompare(b.courseId);
       return reverseSortDirection ? -comparison : comparison;
@@ -463,7 +477,7 @@ export interface ScheduleFilterSortOptions {
 
 export function filterAndSortScheduleSections(
   sections: CourseSection[],
-  options: ScheduleFilterSortOptions
+  options: ScheduleFilterSortOptions,
 ): CourseSection[] {
   if (!Array.isArray(sections)) {
     return [];
@@ -495,35 +509,14 @@ export function filterAndSortScheduleSections(
       if (searchQuery && b.score !== a.score) {
         return b.score - a.score;
       }
-      return compareScheduleSections(a.section, b.section, sortBy, reverseSortDirection);
+      return compareScheduleSections(
+        a.section,
+        b.section,
+        sortBy,
+        reverseSortDirection,
+      );
     })
     .map((item) => item.section);
-}
-
-function SortableHeader({ children, reversed, sorted, onSort, ta = 'left', px = 'sm', py = 'sm' }: any) {
-  const Icon = sorted ? (reversed ? IconChevronUp : IconChevronDown) : IconSelector;
-  return (
-    <Box
-      role="columnheader"
-      aria-sort={sorted ? (reversed ? 'descending' : 'ascending') : undefined}
-      px={px}
-      py={py}
-      style={getScheduleHeaderCellStyle(ta)}
-    >
-      {onSort ? (
-        <UnstyledButton onClick={onSort} style={{ display: 'flex', alignItems: 'center', gap: 4, justifyContent: ta === 'center' ? 'center' : 'flex-start', width: '100%' }}>
-          <Text fw={600} size="sm" c="white" style={{ whiteSpace: 'nowrap' }}>
-            {children}
-          </Text>
-          <Icon size={14} stroke={1.5} color="white" style={{ opacity: 0.7, flexShrink: 0 }} />
-        </UnstyledButton>
-      ) : (
-        <Text fw={600} size="sm" c="white" ta={ta} style={{ whiteSpace: 'nowrap' }}>
-          {children}
-        </Text>
-      )}
-    </Box>
-  );
 }
 
 export default function ScheduleContent({
@@ -555,7 +548,8 @@ export default function ScheduleContent({
   const [latestAvailableSemester, setLatestAvailableSemester] = useState(
     initialPublishedTerms?.terms[0]?.term || initialTerm,
   );
-  const [isDiscoveringSemester, setIsDiscoveringSemester] = useState(!initialSnapshot);
+  const [isDiscoveringSemester, setIsDiscoveringSemester] =
+    useState(!initialSnapshot);
   const [searchQuery, setSearchQuery] = useState('');
   const [showFoundationalOnly, setShowFoundationalOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortField | null>(null);
@@ -563,7 +557,9 @@ export default function ScheduleContent({
   const [dataState, setDataState] = useState<ScheduleDataState>(
     initialSnapshot && initialData?.catalog ? 'ready' : 'idle',
   );
-  const [missingReason, setMissingReason] = useState<'unpublished' | 'unavailable'>('unavailable');
+  const [missingReason, setMissingReason] = useState<
+    'unpublished' | 'unavailable'
+  >('unavailable');
   const [error, setError] = useState<string | null>(null);
   const [sections, setSections] = useState<CourseSection[]>(() =>
     initialSnapshot && initialData?.catalog
@@ -575,7 +571,9 @@ export default function ScheduleContent({
   );
   const [specializations, setSpecializations] = useState<SpecializationMap>({});
   const [programs, setPrograms] = useState<ProgramMap>({});
-  const [selectedSpecialization, setSelectedSpecialization] = useState<string | null>(null);
+  const [selectedSpecialization, setSelectedSpecialization] = useState<
+    string | null
+  >(null);
   const [registrationCalendar, setRegistrationCalendar] = useState<unknown>(
     initialData?.calendar ?? null,
   );
@@ -587,7 +585,9 @@ export default function ScheduleContent({
       ? { status: 'fresh', index: initialPublishedTerms }
       : null,
   );
-  const catalogPromiseRef = useRef<Promise<TPayloadCoursesDataStatic> | null>(null);
+  const catalogPromiseRef = useRef<Promise<TPayloadCoursesDataStatic> | null>(
+    null,
+  );
   const skipInitialTermFetchRef = useRef(
     Boolean(initialSnapshot && initialData?.catalog),
   );
@@ -668,7 +668,7 @@ export default function ScheduleContent({
 
         if (result.status === 'stale') {
           const latestTimestamp = formatPublishedTimestamp(
-            getLatestPublishedTimestamp(result.index)
+            getLatestPublishedTimestamp(result.index),
           );
           notice = {
             title: 'Published term list is stale',
@@ -689,13 +689,19 @@ export default function ScheduleContent({
           active = nextSemesters[0]?.value || initialActiveSemester;
         }
       } else {
-        const errorMessage = indexOutcome.error instanceof Error
-          ? indexOutcome.error.message
-          : 'Unknown error';
-        publishedTermsRef.current = { status: 'unavailable', error: errorMessage };
+        const errorMessage =
+          indexOutcome.error instanceof Error
+            ? indexOutcome.error.message
+            : 'Unknown error';
+        publishedTermsRef.current = {
+          status: 'unavailable',
+          error: errorMessage,
+        };
         const fallbackTerm = getRegistrationFallbackTerm(calendar);
         active = fallbackTerm;
-        const fallbackIsFuture = !pastSemesters.some((semester) => semester.value === fallbackTerm);
+        const fallbackIsFuture = !pastSemesters.some(
+          (semester) => semester.value === fallbackTerm,
+        );
         nextSemesters = fallbackIsFuture
           ? getScheduleSemesterOptions(pastSemesters, [fallbackTerm])
           : pastSemesters;
@@ -737,9 +743,10 @@ export default function ScheduleContent({
     }
 
     const indexState = publishedTermsRef.current;
-    const isListed = indexState?.status === 'fresh' || indexState?.status === 'stale'
-      ? indexState.index.terms.some((term) => term.term === activeSemester)
-      : true;
+    const isListed =
+      indexState?.status === 'fresh' || indexState?.status === 'stale'
+        ? indexState.index.terms.some((term) => term.term === activeSemester)
+        : true;
 
     if (indexState?.status === 'fresh' && !isListed) {
       setSections([]);
@@ -768,7 +775,9 @@ export default function ScheduleContent({
         const [metadata, snapshot, statsByCourse] = await Promise.all([
           catalogPromise,
           getTermSnapshot(activeSemester, { signal: controller.signal }),
-          process.env.browserCourseData === 'true' ? getCourseStats() : courseStats,
+          process.env.browserCourseData === 'true'
+            ? getCourseStats()
+            : courseStats,
         ]);
 
         if (cancelled) return;
@@ -816,7 +825,8 @@ export default function ScheduleContent({
     Object.values(specializations).forEach((spec) => {
       // Only include specializations that have course data
       if (spec.coreCourses?.length || spec.electiveCourseIds?.length) {
-        const programName = programs[spec.programId]?.name || spec.programId.toUpperCase();
+        const programName =
+          programs[spec.programId]?.name || spec.programId.toUpperCase();
         options.push({
           value: spec.specializationId,
           label: `${decodeHtmlEntities(programName)} - ${decodeHtmlEntities(spec.name)}`,
@@ -828,7 +838,9 @@ export default function ScheduleContent({
   }, [specializations, programs]);
 
   // Get selected specialization data
-  const selectedSpec = selectedSpecialization ? specializations[selectedSpecialization] : null;
+  const selectedSpec = selectedSpecialization
+    ? specializations[selectedSpecialization]
+    : null;
 
   // Get all core course IDs for selected specialization
   const coreCourseIds = useMemo(() => {
@@ -855,7 +867,14 @@ export default function ScheduleContent({
         sortBy,
         reverseSortDirection,
       }),
-    [sections, searchQuery, showFoundationalOnly, selectedSpec, sortBy, reverseSortDirection]
+    [
+      sections,
+      searchQuery,
+      showFoundationalOnly,
+      selectedSpec,
+      sortBy,
+      reverseSortDirection,
+    ],
   );
 
   const setSorting = (field: SortField) => {
@@ -877,12 +896,25 @@ export default function ScheduleContent({
 
   // Group sections by core/elective/free when specialization is selected
   const groupedSections = useMemo(() => {
-    return getGroupedScheduleSections(filteredAndSortedSections, selectedSpec, coreCourseIds, electiveCourseIds);
-  }, [filteredAndSortedSections, selectedSpec, coreCourseIds, electiveCourseIds]);
-  const displayedSections = useMemo(() => getDisplayedScheduleSections(groupedSections), [groupedSections]);
+    return getGroupedScheduleSections(
+      filteredAndSortedSections,
+      selectedSpec,
+      coreCourseIds,
+      electiveCourseIds,
+    );
+  }, [
+    filteredAndSortedSections,
+    selectedSpec,
+    coreCourseIds,
+    electiveCourseIds,
+  ]);
+  const displayedSections = useMemo(
+    () => getDisplayedScheduleSections(groupedSections),
+    [groupedSections],
+  );
   const registrationStatus = useMemo(
     () => getRegistrationCalendarStatus(activeSemester, registrationCalendar),
-    [activeSemester, registrationCalendar]
+    [activeSemester, registrationCalendar],
   );
 
   // Calculate stats
@@ -913,265 +945,297 @@ export default function ScheduleContent({
 
     // Waitlist takes priority - if anyone is on waitlist, it's effectively full
     if (waitlist > 0) {
-      return { status: 'Waitlist', color: GT_COLORS.newHorizon, description: `${waitlist} on waitlist` };
+      return {
+        status: 'Waitlist',
+        color: GT_COLORS.newHorizon,
+        description: `${waitlist} on waitlist`,
+      };
     }
 
     // No seats available
     if (seatsAvailable <= 0) {
-      return { status: 'Closed', color: GT_COLORS.grayMatter, description: 'No seats available' };
+      return {
+        status: 'Closed',
+        color: GT_COLORS.grayMatter,
+        description: 'No seats available',
+      };
     }
 
     // Calculate fill percentage
-    const fillPercentage = capacity > 0 ? ((capacity - seatsAvailable) / capacity) * 100 : 0;
+    const fillPercentage =
+      capacity > 0 ? ((capacity - seatsAvailable) / capacity) * 100 : 0;
 
     // Over 80% full = Limited
     if (fillPercentage >= 80) {
-      return { status: 'Limited', color: GT_COLORS.buzzGold, description: `${seatsAvailable} seat${seatsAvailable === 1 ? '' : 's'} left (${Math.round(fillPercentage)}% full)` };
+      return {
+        status: 'Limited',
+        color: GT_COLORS.buzzGold,
+        description: `${seatsAvailable} seat${seatsAvailable === 1 ? '' : 's'} left (${Math.round(fillPercentage)}% full)`,
+      };
     }
 
     // Under 80% full = Open
-    return { status: 'Open', color: GT_COLORS.canopyLime, description: `${seatsAvailable} seats available` };
-  };
-
-  // Get difficulty badge
-  const getDifficultyBadge = (value: number | null | undefined) => {
-    if (value === null || value === undefined) return <Text size="sm" c="grayMatter">-</Text>;
-    let bgColor = '#E8F5E9', textColor = '#256029', label = 'Easy';
-    if (value >= 4) { bgColor = '#FDE8E4'; textColor = '#9E2A20'; label = 'Hard'; }
-    else if (value >= 2.5) { bgColor = '#FEF3E2'; textColor = '#8B5A00'; label = 'Medium'; }
-    return (
-      <Tooltip label={`${value.toFixed(1)} / 5`}>
-        <Badge size="sm" variant="filled" style={{ backgroundColor: bgColor, color: textColor }}>{label}</Badge>
-      </Tooltip>
-    );
-  };
-
-  // Get workload display
-  const getWorkloadDisplay = (value: number | null | undefined) => {
-    if (value === null || value === undefined) return <Text size="sm" c="dimmed">-</Text>;
-    const maxWorkload = 30;
-    const percentage = Math.min((value / maxWorkload) * 100, 100);
-    let textColor: string = CSS_STAT_COLORS.teal, progressColor = 'teal';
-    if (value >= 20) { textColor = CSS_STAT_COLORS.orange; progressColor = 'red'; }
-    else if (value >= 12) { textColor = CSS_STAT_COLORS.gold; progressColor = 'yellow'; }
-    return (
-      <Tooltip label={`${value.toFixed(1)} hours per week`}>
-        <Box w={65}>
-          <Text size="xs" fw={600} ta="center" mb={2} style={{ color: textColor }}>{Math.round(value)}h/wk</Text>
-          <Progress value={percentage} size="xs" color={progressColor} radius="xl" aria-label={`Workload: ${Math.round(value)} hours`} />
-        </Box>
-      </Tooltip>
-    );
-  };
-
-  // Get overall rating display
-  const getOverallDisplay = (value: number | null | undefined, numReviews: number | undefined, courseId: string) => {
-    if (value === null || value === undefined) return <Text size="sm" c="dimmed">-</Text>;
-    let textColor: string = CSS_STAT_COLORS.orange, iconColor: string = CSS_STAT_COLORS.orange;
-    if (value >= 4) { textColor = CSS_STAT_COLORS.lime; iconColor = CSS_STAT_COLORS.lime; }
-    else if (value >= 3) { textColor = CSS_STAT_COLORS.teal; iconColor = CSS_STAT_COLORS.teal; }
-    return (
-      <Tooltip label={numReviews ? `${numReviews} reviews` : 'No reviews'}>
-        <Anchor
-          component={Link}
-          href={`/course/${courseId}`}
-          prefetch={false}
-          onClick={rememberScheduleState}
-          style={{ textDecoration: 'none' }}
-        >
-          <Group gap={4} justify="center" wrap="nowrap">
-            <IconStar size={14} style={{ color: iconColor, fill: iconColor }} />
-            <Text size="sm" fw={600} style={{ color: textColor }}>{value.toFixed(1)}</Text>
-          </Group>
-        </Anchor>
-      </Tooltip>
-    );
+    return {
+      status: 'Open',
+      color: GT_COLORS.canopyLime,
+      description: `${seatsAvailable} seats available`,
+    };
   };
 
   // Show registration status for the newest term with available data. This can
   // be a future registration term, such as Fall 2026 while the calendar is still
   // in Summer 2026.
-  const isLatestAvailableSemester = activeSemester !== '' && activeSemester === latestAvailableSemester;
-  const scheduleTableColumns = isLatestAvailableSemester ? currentScheduleTableColumns : historicalScheduleTableColumns;
+  const isLatestAvailableSemester =
+    activeSemester !== '' && activeSemester === latestAvailableSemester;
+  const scheduleTableColumns = isLatestAvailableSemester
+    ? currentScheduleTableColumns
+    : historicalScheduleTableColumns;
 
   // Reusable table row renderer
-  const renderSectionRow = (section: CourseSection, showCoreElectiveBadge = false) => {
+  const renderSectionRow = (
+    section: CourseSection,
+    showCoreElectiveBadge = false,
+  ) => {
     const regStatus = getRegistrationStatus(section);
-    const enrollmentPercentage = section.capacity > 0
-      ? Math.round((section.enrolled / section.capacity) * 100)
-      : 0;
+    const enrollmentPercentage =
+      section.capacity > 0
+        ? Math.round((section.enrolled / section.capacity) * 100)
+        : 0;
 
     return (
-    <Box
-      key={`${section.crn}-${section.sectionNumber}`}
-      role="row"
-      style={{
-        display: 'grid',
-        gridTemplateColumns: scheduleTableColumns,
-        alignItems: 'center',
-        borderBottom: '1px solid var(--table-border-color, var(--mantine-color-dark-4))',
-        minHeight: 74,
-      }}
-    >
-      <Box role="cell" px="xs" py="sm">
-        <Group gap={4} wrap="nowrap">
-          <Badge variant="filled" size="sm" color="dark">
-            {section.crn}
-          </Badge>
-          <CopyButton value={section.crn} timeout={2000}>
-            {({ copied, copy }) => (
-              <Tooltip label={copied ? 'Copied!' : 'Copy CRN'} withArrow position="right">
-                <ActionIcon
-                  size="xs"
-                  variant="subtle"
-                  color={copied ? 'teal' : 'gray'}
-                  onClick={copy}
-                  aria-label={copied ? 'CRN copied to clipboard' : `Copy CRN ${section.crn} to clipboard`}
-                >
-                  {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
-                </ActionIcon>
-              </Tooltip>
-            )}
-          </CopyButton>
-        </Group>
-      </Box>
-      {isLatestAvailableSemester && (
-        <Box role="cell" px="xs" py="sm" ta="center">
-          <Tooltip label={regStatus.description}>
-            <Badge
-              variant="filled"
-              size="sm"
-              style={{ backgroundColor: regStatus.color, color: (regStatus.status === 'Open' || regStatus.status === 'Limited') ? GT_COLORS.navy : 'white' }}
-            >
-              {regStatus.status}
+      <Box
+        key={`${section.crn}-${section.sectionNumber}`}
+        role='row'
+        style={{
+          display: 'grid',
+          gridTemplateColumns: scheduleTableColumns,
+          alignItems: 'center',
+          borderBottom:
+            '1px solid var(--table-border-color, var(--mantine-color-dark-4))',
+          minHeight: 74,
+        }}
+      >
+        <Box role='cell' px='xs' py='sm'>
+          <Group gap={4} wrap='nowrap'>
+            <Badge variant='filled' size='sm' color='dark'>
+              {section.crn}
             </Badge>
-          </Tooltip>
-        </Box>
-      )}
-      <Box role="cell" px="sm" py="sm">
-        <Stack gap={4}>
-          <Group gap="xs">
-            <Anchor
-              component={Link}
-              href={`/course/${section.courseId}`}
-              prefetch={false}
-              onClick={rememberScheduleState}
-              fw={600}
-              style={{ color: GT_COLORS.boldBlue, whiteSpace: 'nowrap' }}
-              underline="always"
-            >
-              {section.courseId}
-            </Anchor>
-            {section.url && (
-              <Tooltip label="View on Georgia Tech website" withArrow>
-                <ActionIcon
-                  component="a"
-                  href={section.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  size="xs"
-                  variant="subtle"
-                  color="gray"
-                  aria-label={`View ${section.courseId} on Georgia Tech website (opens in new tab)`}
-                  style={{ minWidth: 24, minHeight: 24 }}
+            <CopyButton value={section.crn} timeout={2000}>
+              {({ copied, copy }) => (
+                <Tooltip
+                  label={copied ? 'Copied!' : 'Copy CRN'}
+                  withArrow
+                  position='right'
                 >
-                  <IconExternalLink size={14} aria-hidden="true" />
-                </ActionIcon>
-              </Tooltip>
-            )}
-            {showCoreElectiveBadge && coreCourseIds.has(section.courseId) && (
-              <Tooltip label="Core course for this specialization">
-                <Badge variant="filled" size="xs" color="violet">
-                  Core
-                </Badge>
-              </Tooltip>
-            )}
-            {showCoreElectiveBadge && electiveCourseIds.has(section.courseId) && (
-              <Tooltip label="Elective for this specialization">
-                <Badge variant="filled" size="xs" color="teal">
-                  Elective
-                </Badge>
-              </Tooltip>
-            )}
-              {section.aliases.length > 0 && (
-              <Tooltip label="Common abbreviations for this course">
-                <Badge variant="light" size="xs" style={{ backgroundColor: `${GT_COLORS.olympicTeal}25`, color: '#006670' }}>
-                  {section.aliases.join(' / ')}
-                </Badge>
-              </Tooltip>
-            )}
-            {section.isFoundational && (
-              <Tooltip label="Foundational Course">
-                <Badge variant="light" size="xs" color="blue">
-                  Foundational
-                </Badge>
-              </Tooltip>
-            )}
+                  <ActionIcon
+                    size='xs'
+                    variant='subtle'
+                    color={copied ? 'teal' : 'gray'}
+                    onClick={copy}
+                    aria-label={
+                      copied
+                        ? 'CRN copied to clipboard'
+                        : `Copy CRN ${section.crn} to clipboard`
+                    }
+                  >
+                    {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+                  </ActionIcon>
+                </Tooltip>
+              )}
+            </CopyButton>
           </Group>
-          <Text size="sm" c="dimmed">
-            {section.name}
-          </Text>
-        </Stack>
-      </Box>
-      <Box role="cell" px="sm" py="sm">
-        <Text size="sm">{section.instructor}</Text>
-      </Box>
-      <Box role="cell" px="xs" py="sm" ta="center">
-        {getDifficultyBadge(section.avgDifficulty)}
-      </Box>
-      <Box role="cell" px="xs" py="sm">
-        <Center>
-          {getWorkloadDisplay(section.avgWorkload)}
-        </Center>
-      </Box>
-      <Box role="cell" px="xs" py="sm" ta="center">
-        {getOverallDisplay(section.avgOverall, section.numReviews, section.courseId)}
-      </Box>
-      <Box role="cell" px="xs" py="sm">
-        <Stack gap={4} w={105} mx="auto">
-          <Group justify="space-between">
-            <Text size="xs" c="dimmed">
-              {section.enrolled} / {section.capacity}
-            </Text>
-            <Text size="xs" fw={600} style={{ color: getEnrollmentColor(section.enrolled, section.capacity) }}>
-              {enrollmentPercentage}%
-            </Text>
-          </Group>
-          <Progress.Root size="sm" radius="xl">
-            <Progress.Section
-              value={enrollmentPercentage}
-              color={getEnrollmentBadgeColor(section.enrolled, section.capacity)}
-              aria-label={`Enrollment progress: ${section.enrolled} out of ${section.capacity} seats filled`}
-            />
-          </Progress.Root>
-        </Stack>
-      </Box>
-      <Box role="cell" px="xs" py="sm" ta="center">
-        {section.waitlist > 0 ? (
-          <Badge variant="filled" size="sm" style={{ backgroundColor: '#7a5d00', color: 'white' }}>
-            {section.waitlist}
-          </Badge>
-        ) : (
-          <Text size="sm" c="dimmed">-</Text>
+        </Box>
+        {isLatestAvailableSemester && (
+          <Box role='cell' px='xs' py='sm' ta='center'>
+            <Tooltip label={regStatus.description}>
+              <Badge
+                variant='filled'
+                size='sm'
+                style={{
+                  backgroundColor: regStatus.color,
+                  color:
+                    regStatus.status === 'Open' ||
+                    regStatus.status === 'Limited'
+                      ? GT_COLORS.navy
+                      : 'white',
+                }}
+              >
+                {regStatus.status}
+              </Badge>
+            </Tooltip>
+          </Box>
         )}
+        <Box role='cell' px='sm' py='sm'>
+          <Stack gap={4}>
+            <Group gap='xs'>
+              <Anchor
+                component={Link}
+                href={`/course/${section.courseId}`}
+                prefetch={false}
+                onClick={rememberScheduleState}
+                fw={600}
+                style={{ color: courseLinkColor, whiteSpace: 'nowrap' }}
+                underline='always'
+              >
+                {section.courseId}
+              </Anchor>
+              {section.url && (
+                <Tooltip label='View on Georgia Tech website' withArrow>
+                  <ActionIcon
+                    component='a'
+                    href={section.url}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    size='xs'
+                    variant='subtle'
+                    color='gray'
+                    aria-label={`View ${section.courseId} on Georgia Tech website (opens in new tab)`}
+                    style={{ minWidth: 24, minHeight: 24 }}
+                  >
+                    <IconExternalLink size={14} aria-hidden='true' />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+              {showCoreElectiveBadge && coreCourseIds.has(section.courseId) && (
+                <Tooltip label='Core course for this specialization'>
+                  <Badge variant='filled' size='xs' color='violet'>
+                    Core
+                  </Badge>
+                </Tooltip>
+              )}
+              {showCoreElectiveBadge &&
+                electiveCourseIds.has(section.courseId) && (
+                  <Tooltip label='Elective for this specialization'>
+                    <Badge variant='filled' size='xs' color='teal'>
+                      Elective
+                    </Badge>
+                  </Tooltip>
+                )}
+              {section.aliases.length > 0 && (
+                <Tooltip label='Common abbreviations for this course'>
+                  <Badge
+                    variant='light'
+                    size='xs'
+                    style={{
+                      backgroundColor: `${GT_COLORS.olympicTeal}25`,
+                      color: '#006670',
+                    }}
+                  >
+                    {section.aliases.join(' / ')}
+                  </Badge>
+                </Tooltip>
+              )}
+              {section.isFoundational && (
+                <Tooltip label='Foundational Course'>
+                  <Badge variant='light' size='xs' color='blue'>
+                    Foundational
+                  </Badge>
+                </Tooltip>
+              )}
+            </Group>
+            <Text size='sm' c='dimmed'>
+              {section.name}
+            </Text>
+          </Stack>
+        </Box>
+        <Box role='cell' px='sm' py='sm'>
+          <Text size='sm'>{section.instructor}</Text>
+        </Box>
+        <Box role='cell' px='xs' py='sm' ta='center'>
+          <Difficulty value={section.avgDifficulty} />
+        </Box>
+        <Box role='cell' px='xs' py='sm'>
+          <Center>
+            <Workload value={section.avgWorkload} />
+          </Center>
+        </Box>
+        <Box role='cell' px='xs' py='sm' ta='center'>
+          {section.avgOverall == null ? (
+            <Rating value={section.avgOverall} />
+          ) : (
+            <Tooltip
+              label={
+                section.numReviews
+                  ? `${section.numReviews} reviews`
+                  : 'No reviews'
+              }
+            >
+              <Anchor
+                component={Link}
+                href={`/course/${section.courseId}`}
+                prefetch={false}
+                onClick={rememberScheduleState}
+                style={{ textDecoration: 'none' }}
+              >
+                <Rating value={section.avgOverall} />
+              </Anchor>
+            </Tooltip>
+          )}
+        </Box>
+        <Box role='cell' px='xs' py='sm'>
+          <Stack gap={4} w={105} mx='auto'>
+            <Group justify='space-between'>
+              <Text size='xs' c='dimmed'>
+                {section.enrolled} / {section.capacity}
+              </Text>
+              <Text
+                size='xs'
+                fw={600}
+                style={{
+                  color: getEnrollmentColor(section.enrolled, section.capacity),
+                }}
+              >
+                {enrollmentPercentage}%
+              </Text>
+            </Group>
+            <Progress.Root size='sm' radius='xl'>
+              <Progress.Section
+                value={enrollmentPercentage}
+                color={getEnrollmentBadgeColor(
+                  section.enrolled,
+                  section.capacity,
+                )}
+                aria-label={`Enrollment progress: ${section.enrolled} out of ${section.capacity} seats filled`}
+              />
+            </Progress.Root>
+          </Stack>
+        </Box>
+        <Box role='cell' px='xs' py='sm' ta='center'>
+          {section.waitlist > 0 ? (
+            <Badge
+              variant='filled'
+              size='sm'
+              style={{ backgroundColor: '#7a5d00', color: 'white' }}
+            >
+              {section.waitlist}
+            </Badge>
+          ) : (
+            <Text size='sm' c='dimmed'>
+              -
+            </Text>
+          )}
+        </Box>
       </Box>
-    </Box>
     );
   };
 
   // Reusable table component
-  const renderTable = (sectionsList: CourseSection[], showCoreElectiveBadge = false) => (
+  const renderTable = (
+    sectionsList: CourseSection[],
+    showCoreElectiveBadge = false,
+  ) => (
     <Box style={{ overflowX: 'auto' }}>
       <Box
-        role="table"
+        role='table'
         style={{
           minWidth: isLatestAvailableSemester ? 1015 : 915,
           ['--table-border-color' as string]: sharedTableBorderColor,
-          ['--table-header-border-color' as string]: sharedTableHeaderBorderColor,
+          ['--table-header-border-color' as string]:
+            sharedTableHeaderBorderColor,
         }}
       >
         <Box
-          role="row"
+          role='row'
           style={{
             display: 'grid',
             gridTemplateColumns: scheduleTableColumns,
@@ -1181,18 +1245,59 @@ export default function ScheduleContent({
             backgroundColor: sharedTableHeaderBackground,
           }}
         >
-          <SortableHeader px="xs" py="sm">CRN</SortableHeader>
-          {isLatestAvailableSemester && <SortableHeader px="xs" py="sm" ta="center">Status</SortableHeader>}
-          <SortableHeader px="sm" py="sm" sorted={sortBy === 'courseId'} reversed={reverseSortDirection} onSort={() => setSorting('courseId')}>Course</SortableHeader>
-          <SortableHeader px="sm" py="sm">Instructor</SortableHeader>
-          <SortableHeader px="xs" py="sm" ta="center" sorted={sortBy === 'difficulty'} reversed={reverseSortDirection} onSort={() => setSorting('difficulty')}>Difficulty</SortableHeader>
-          <SortableHeader px="xs" py="sm" ta="center" sorted={sortBy === 'workload'} reversed={reverseSortDirection} onSort={() => setSorting('workload')}>Workload</SortableHeader>
-          <SortableHeader px="xs" py="sm" ta="center" sorted={sortBy === 'overall'} reversed={reverseSortDirection} onSort={() => setSorting('overall')}>Rating</SortableHeader>
-          <SortableHeader px="xs" py="sm" ta="center">Enrollment</SortableHeader>
-          <SortableHeader px="xs" py="sm" ta="center">Waitlist</SortableHeader>
+          <TableHeader grid>CRN</TableHeader>
+          {isLatestAvailableSemester && (
+            <TableHeader grid ta='center'>
+              Status
+            </TableHeader>
+          )}
+          <TableHeader
+            grid
+            sorted={sortBy === 'courseId'}
+            reversed={reverseSortDirection}
+            onSort={() => setSorting('courseId')}
+          >
+            Course
+          </TableHeader>
+          <TableHeader grid>Instructor</TableHeader>
+          <TableHeader
+            grid
+            ta='center'
+            sorted={sortBy === 'difficulty'}
+            reversed={reverseSortDirection}
+            onSort={() => setSorting('difficulty')}
+          >
+            Difficulty
+          </TableHeader>
+          <TableHeader
+            grid
+            ta='center'
+            sorted={sortBy === 'workload'}
+            reversed={reverseSortDirection}
+            onSort={() => setSorting('workload')}
+          >
+            Workload
+          </TableHeader>
+          <TableHeader
+            grid
+            ta='center'
+            sorted={sortBy === 'overall'}
+            reversed={reverseSortDirection}
+            onSort={() => setSorting('overall')}
+          >
+            Rating
+          </TableHeader>
+          <TableHeader grid ta='center'>
+            Enrollment
+          </TableHeader>
+          <TableHeader grid ta='center'>
+            Waitlist
+          </TableHeader>
         </Box>
-        <Box role="rowgroup">
-          {(sectionsList || []).map((section) => renderSectionRow(section, showCoreElectiveBadge))}
+        <Box role='rowgroup'>
+          {(sectionsList || []).map((section) =>
+            renderSectionRow(section, showCoreElectiveBadge),
+          )}
         </Box>
       </Box>
     </Box>
@@ -1200,64 +1305,43 @@ export default function ScheduleContent({
 
   return (
     <>
-      {/* Hero Section */}
-      <Box
-        style={{
-          background: `linear-gradient(135deg, ${GT_COLORS.navy} 0%, #001a30 100%)`,
-          overflow: 'hidden',
-          position: 'relative',
-        }}
+      <PageIntro
+        badge='Live Registration Data'
+        title='Course Schedule'
+        description='View real-time enrollment data for OMS courses. Find available seats, waitlist counts, and plan your semester.'
       >
-        <Container size="xl" py="xl">
-          <Stack gap="md" align="center" mb="xl">
-            <Badge
-              size="lg"
-              variant="gradient"
-              gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
-            >
-              Live Registration Data
-            </Badge>
-            <Title order={1} c="white" ta="center" fw={700}>
-              Course Schedule
-            </Title>
-            <Text c="white" ta="center" size="lg" style={{ opacity: 0.9 }} maw={600}>
-              View real-time enrollment data for OMS courses. Find available seats, waitlist counts, and plan your semester.
-            </Text>
-          </Stack>
+        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing='md' maw={800} mx='auto'>
+          <StatCard
+            icon={<IconSchool size={24} color='white' aria-hidden />}
+            value={hasScheduleData ? uniqueCourses : '—'}
+            label='Courses Offered'
+            color='blue'
+          />
+          <StatCard
+            icon={<IconUsers size={24} color='white' aria-hidden />}
+            value={hasScheduleData ? totalEnrolled.toLocaleString() : '—'}
+            label='Total Enrolled'
+            color='teal'
+          />
+          <StatCard
+            icon={<IconListCheck size={24} color='white' aria-hidden />}
+            value={hasScheduleData ? totalWaitlist.toLocaleString() : '—'}
+            label='On Waitlists'
+            color='orange'
+          />
+        </SimpleGrid>
+      </PageIntro>
 
-          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md" maw={800} mx="auto" style={{ overflow: 'hidden' }}>
-            <StatCard
-              icon={<IconSchool size={24} color="white" />}
-              value={hasScheduleData ? uniqueCourses : '—'}
-              label="Courses Offered"
-              color="blue"
-            />
-            <StatCard
-              icon={<IconUsers size={24} color="white" />}
-              value={hasScheduleData ? totalEnrolled.toLocaleString() : '—'}
-              label="Total Enrolled"
-              color="teal"
-            />
-            <StatCard
-              icon={<IconListCheck size={24} color="white" />}
-              value={hasScheduleData ? totalWaitlist.toLocaleString() : '—'}
-              label="On Waitlists"
-              color="orange"
-            />
-          </SimpleGrid>
-        </Container>
-      </Box>
-
-      <Container size="xl" py="xl">
+      <Container size='xl' py='xl'>
         {/* Published-term index warning */}
         {indexNotice && (
           <Alert
             icon={<IconAlertCircle size={16} />}
             title={indexNotice.title}
-            color="yellow"
-            mb="xl"
-            role="status"
-            aria-live="polite"
+            color='yellow'
+            mb='xl'
+            role='status'
+            aria-live='polite'
           >
             {indexNotice.message}
           </Alert>
@@ -1267,20 +1351,20 @@ export default function ScheduleContent({
         {error && (
           <Alert
             icon={<IconAlertCircle size={16} />}
-            title="Error loading data"
-            color="red"
-            mb="xl"
+            title='Error loading data'
+            color='red'
+            mb='xl'
             withCloseButton
             onClose={() => setError(null)}
           >
-            <Group gap="sm" align="center" wrap="wrap">
-              <Text size="sm">
+            <Group gap='sm' align='center' wrap='wrap'>
+              <Text size='sm'>
                 {error}. Please try again later or select a different semester.
               </Text>
               <Button
-                size="xs"
-                variant="light"
-                color="red"
+                size='xs'
+                variant='light'
+                color='red'
                 onClick={() => setReloadToken((value) => value + 1)}
               >
                 Retry
@@ -1290,50 +1374,56 @@ export default function ScheduleContent({
         )}
 
         {/* Filters */}
-        <Paper
-          p="md"
-          mb="xl"
-          radius="lg"
-          withBorder
-        >
-          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
+        <Paper p='md' mb='xl' radius='lg' withBorder>
+          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing='md'>
             <Stack gap={4}>
               <Select
-              label="Semester"
-              data={semesters}
-              value={activeSemester}
-              placeholder={isDiscoveringSemester ? 'Finding latest semester…' : undefined}
-              disabled={isDiscoveringSemester}
-              onChange={(value) => {
-                userSelectedSemesterRef.current = true;
-                setActiveSemester(value || semesters[0]?.value || '');
-              }}
-              leftSection={<IconCalendar size={16} />}
-              allowDeselect={false}
+                label='Semester'
+                data={semesters}
+                value={activeSemester}
+                placeholder={
+                  isDiscoveringSemester ? 'Finding latest semester…' : undefined
+                }
+                disabled={isDiscoveringSemester}
+                onChange={(value) => {
+                  userSelectedSemesterRef.current = true;
+                  setActiveSemester(value || semesters[0]?.value || '');
+                }}
+                leftSection={<IconCalendar size={16} />}
+                allowDeselect={false}
                 comboboxProps={{ withinPortal: true }}
               />
               {registrationStatus && (
-                <Text size="sm" c="dimmed" role="status" aria-live="polite" aria-label={registrationStatus.accessibleLabel}>
+                <Text
+                  size='sm'
+                  c='dimmed'
+                  role='status'
+                  aria-live='polite'
+                  aria-label={registrationStatus.accessibleLabel}
+                >
                   {registrationStatus.label}
                 </Text>
               )}
             </Stack>
 
             <Select
-              label="Specialization"
-              data={[{ value: '', label: 'All Courses' }, ...specializationOptions]}
+              label='Specialization'
+              data={[
+                { value: '', label: 'All Courses' },
+                ...specializationOptions,
+              ]}
               value={selectedSpecialization || ''}
               onChange={(value) => setSelectedSpecialization(value || null)}
               leftSection={<IconBriefcase size={16} />}
               searchable
               clearable
-              placeholder="All Courses"
+              placeholder='All Courses'
               comboboxProps={{ withinPortal: true }}
             />
 
             <TextInput
-              label="Search"
-              placeholder="Search by CRN, course ID, name, or alias..."
+              label='Search'
+              placeholder='Search by CRN, course ID, name, or alias...'
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               leftSection={<IconSearch size={16} />}
@@ -1341,11 +1431,13 @@ export default function ScheduleContent({
           </SimpleGrid>
 
           {!selectedSpec && (
-            <Group justify="flex-end" mt="md">
+            <Group justify='flex-end' mt='md'>
               <Switch
-                label="Foundational courses only"
+                label='Foundational courses only'
                 checked={showFoundationalOnly}
-                onChange={(e) => setShowFoundationalOnly(e.currentTarget.checked)}
+                onChange={(e) =>
+                  setShowFoundationalOnly(e.currentTarget.checked)
+                }
                 color={GT_COLORS.navy}
               />
             </Group>
@@ -1353,14 +1445,14 @@ export default function ScheduleContent({
 
           {/* Selected Specialization Info */}
           {selectedSpec && (
-            <Group gap="xs" mt="md">
-              <Badge variant="light" color="blue" size="sm">
+            <Group gap='xs' mt='md'>
+              <Badge variant='light' color='blue' size='sm'>
                 {coreCourseIds.size} Core Courses
               </Badge>
-              <Badge variant="light" color="teal" size="sm">
+              <Badge variant='light' color='teal' size='sm'>
                 {electiveCourseIds.size} Electives
               </Badge>
-              <Text size="xs" c="dimmed">
+              <Text size='xs' c='dimmed'>
                 in {decodeHtmlEntities(selectedSpec.name)}
               </Text>
             </Group>
@@ -1368,13 +1460,15 @@ export default function ScheduleContent({
         </Paper>
 
         {/* Results Header */}
-        <Group justify="space-between" mb="lg">
+        <Group justify='space-between' mb='lg'>
           <div>
-            <Title order={2} size="h3">
-              {activeSemester ? `${getTermLabel(activeSemester)} Courses` : 'Course Schedule'}
+            <Title order={2} size='h3'>
+              {activeSemester
+                ? `${getTermLabel(activeSemester)} Courses`
+                : 'Course Schedule'}
             </Title>
-            <Group gap="xs">
-              <Text size="sm" c="dimmed">
+            <Group gap='xs'>
+              <Text size='sm' c='dimmed'>
                 {dataState === 'ready'
                   ? lastUpdated
                     ? `Last updated ${formatPublishedTimestamp(lastUpdated) ?? lastUpdated}`
@@ -1401,50 +1495,52 @@ export default function ScheduleContent({
               `}</style>
             </Group>
           </div>
-          <Badge variant="filled" color="dark" size="lg">
+          <Badge variant='filled' color='dark' size='lg'>
             {displayedSections.length} sections
           </Badge>
         </Group>
 
         {/* Table(s) */}
         {loading ? (
-          <Paper radius="lg" withBorder style={{ overflow: 'hidden' }}>
+          <Paper radius='lg' withBorder style={{ overflow: 'hidden' }}>
             <Center h={300}>
-              <Stack align="center" gap="md">
+              <Stack align='center' gap='md'>
                 <Loader color={GT_COLORS.techGold} />
-                <Text c="dimmed" size="sm">
-                  {isDiscoveringSemester ? 'Finding latest semester…' : 'Loading course data...'}
+                <Text c='dimmed' size='sm'>
+                  {isDiscoveringSemester
+                    ? 'Finding latest semester…'
+                    : 'Loading course data...'}
                 </Text>
               </Stack>
             </Center>
           </Paper>
         ) : dataState === 'error' ? (
-          <Paper radius="lg" withBorder style={{ overflow: 'hidden' }}>
+          <Paper radius='lg' withBorder style={{ overflow: 'hidden' }}>
             <Center h={300}>
-              <Stack align="center" gap="md">
-                <ThemeIcon size={60} radius="xl" variant="light" color="red">
+              <Stack align='center' gap='md'>
+                <ThemeIcon size={60} radius='xl' variant='light' color='red'>
                   <IconAlertCircle size={30} />
                 </ThemeIcon>
-                <Title order={3} c="dimmed">
+                <Title order={3} c='dimmed'>
                   Unable to load course data
                 </Title>
-                <Text c="dimmed" size="sm" ta="center" maw={400}>
+                <Text c='dimmed' size='sm' ta='center' maw={400}>
                   Try again or select a different semester.
                 </Text>
               </Stack>
             </Center>
           </Paper>
         ) : dataState === 'missing' || sections.length === 0 ? (
-          <Paper radius="lg" withBorder style={{ overflow: 'hidden' }}>
+          <Paper radius='lg' withBorder style={{ overflow: 'hidden' }}>
             <Center h={300}>
-              <Stack align="center" gap="md">
-                <ThemeIcon size={60} radius="xl" variant="light" color="gray">
+              <Stack align='center' gap='md'>
+                <ThemeIcon size={60} radius='xl' variant='light' color='gray'>
                   <IconCalendar size={30} />
                 </ThemeIcon>
-                <Title order={3} c="dimmed">
+                <Title order={3} c='dimmed'>
                   No data available
                 </Title>
-                <Text c="dimmed" size="sm" ta="center" maw={400}>
+                <Text c='dimmed' size='sm' ta='center' maw={400}>
                   {missingReason === 'unpublished'
                     ? `${getTermLabel(activeSemester)} is not in the published term list. Try selecting a different semester.`
                     : dataState === 'missing'
@@ -1456,19 +1552,25 @@ export default function ScheduleContent({
           </Paper>
         ) : selectedSpec ? (
           // Grouped view for specialization
-          <Stack gap="xl">
+          <Stack gap='xl'>
             {/* Core Courses Section */}
             {groupedSections.core && groupedSections.core.length > 0 && (
               <div>
-                <Group gap="sm" mb="md">
-                  <ThemeIcon size={28} radius="md" variant="light" color="violet">
+                <Group gap='sm' mb='md'>
+                  <ThemeIcon
+                    size={28}
+                    radius='md'
+                    variant='light'
+                    color='violet'
+                  >
                     <IconStar size={16} />
                   </ThemeIcon>
-                  <Title order={3} size="h4">
+                  <Title order={3} size='h4'>
                     Core Courses
                   </Title>
-                  <Badge variant="light" color="violet" size="sm">
-                    {new Set(groupedSections.core.map((s) => s.courseId)).size} courses
+                  <Badge variant='light' color='violet' size='sm'>
+                    {new Set(groupedSections.core.map((s) => s.courseId)).size}{' '}
+                    courses
                   </Badge>
                 </Group>
                 <Paper {...getScheduleTablePaperProps()}>
@@ -1478,45 +1580,53 @@ export default function ScheduleContent({
             )}
 
             {/* Elective Courses Section */}
-            {groupedSections.electives && groupedSections.electives.length > 0 && (
-              <div>
-                <Group gap="sm" mb="md">
-                  <ThemeIcon size={28} radius="md" variant="light" color="teal">
-                    <IconBookmark size={16} />
-                  </ThemeIcon>
-                  <Title order={3} size="h4">
-                    Elective Courses
-                  </Title>
-                  <Badge variant="light" color="teal" size="sm">
-                    {new Set(groupedSections.electives.map((s) => s.courseId)).size} courses
-                  </Badge>
-                </Group>
-                <Paper {...getScheduleTablePaperProps()}>
-                  {renderTable(groupedSections.electives)}
-                </Paper>
-              </div>
-            )}
+            {groupedSections.electives &&
+              groupedSections.electives.length > 0 && (
+                <div>
+                  <Group gap='sm' mb='md'>
+                    <ThemeIcon
+                      size={28}
+                      radius='md'
+                      variant='light'
+                      color='teal'
+                    >
+                      <IconBookmark size={16} />
+                    </ThemeIcon>
+                    <Title order={3} size='h4'>
+                      Elective Courses
+                    </Title>
+                    <Badge variant='light' color='teal' size='sm'>
+                      {
+                        new Set(
+                          groupedSections.electives.map((s) => s.courseId),
+                        ).size
+                      }{' '}
+                      courses
+                    </Badge>
+                  </Group>
+                  <Paper {...getScheduleTablePaperProps()}>
+                    {renderTable(groupedSections.electives)}
+                  </Paper>
+                </div>
+              )}
 
             {/* No courses found for this specialization */}
             {(!groupedSections.core || groupedSections.core.length === 0) &&
-             (!groupedSections.electives || groupedSections.electives.length === 0) &&
-             (!groupedSections.freeElectives || groupedSections.freeElectives.length === 0) && (
-              <Paper radius="lg" withBorder p="xl" ta="center">
-                <Stack align="center" gap="md">
-                  <ThemeIcon size={60} radius="xl" variant="light" color="gray">
-                    <IconCalendar size={30} />
-                  </ThemeIcon>
-                  <Title order={3} c="dimmed">
-                    No courses available
-                  </Title>
-                  <Text c="dimmed" size="sm">
-                    {searchQuery
+              (!groupedSections.electives ||
+                groupedSections.electives.length === 0) &&
+              (!groupedSections.freeElectives ||
+                groupedSections.freeElectives.length === 0) && (
+                <PageState
+                  icon={<IconCalendar size={30} />}
+                  order={3}
+                  title='No courses available'
+                  description={
+                    searchQuery
                       ? `No ${decodeHtmlEntities(selectedSpec.name)} courses match "${searchQuery}" in ${getTermLabel(activeSemester)}.`
-                      : `No courses for ${decodeHtmlEntities(selectedSpec.name)} are offered in ${getTermLabel(activeSemester)}.`}
-                  </Text>
-                </Stack>
-              </Paper>
-            )}
+                      : `No courses for ${decodeHtmlEntities(selectedSpec.name)} are offered in ${getTermLabel(activeSemester)}.`
+                  }
+                />
+              )}
           </Stack>
         ) : (
           // Default ungrouped view
@@ -1526,25 +1636,24 @@ export default function ScheduleContent({
         )}
 
         {/* Empty Search State */}
-        {!loading && !selectedSpec && sections.length > 0 && displayedSections.length === 0 && (
-          <Paper p="xl" radius="lg" withBorder ta="center" mt="xl">
-            <Stack align="center" gap="md">
-              <ThemeIcon size={60} radius="xl" variant="light" color="gray">
-                <IconSearch size={30} />
-              </ThemeIcon>
-              <Title order={3} c="dimmed">
-                No courses found
-              </Title>
-              <Text c="dimmed" size="sm">
-                Try adjusting your search query or selecting a different semester
-              </Text>
-            </Stack>
-          </Paper>
-        )}
+        {!loading &&
+          !selectedSpec &&
+          sections.length > 0 &&
+          displayedSections.length === 0 && (
+            <Box mt='xl'>
+              <PageState
+                icon={<IconSearch size={30} />}
+                order={3}
+                title='No courses found'
+                description='Try adjusting your search query or selecting a different semester.'
+              />
+            </Box>
+          )}
 
         {/* Data Source Attribution */}
-        <Text size="xs" c="dimmed" ta="center" mt="xl">
-          Course availability data is maintained by OMSHub from Georgia Tech OSCAR.
+        <Text size='xs' c='dimmed' ta='center' mt='xl'>
+          Course availability data is maintained by OMSHub from Georgia Tech
+          OSCAR.
         </Text>
       </Container>
     </>

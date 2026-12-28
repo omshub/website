@@ -9,6 +9,19 @@
   border-bottom: 1px solid var(--mantine-color-default-border);
 }
 
+.heading button[data-variant='subtle']:enabled {
+  --mantine-color-gray-light-color: light-dark(
+    var(--mantine-color-gray-7),
+    var(--mantine-color-gray-4)
+  );
+  --mantine-color-blue-light-color: light-dark(
+    var(--mantine-color-blue-9),
+    var(--mantine-color-blue-3)
+  );
+  --mantine-color-red-light-color: var(--stat-color-red);
+  outline-color: currentColor;
+}
+
 @media screen and (min-width: 48em) and (min-height: 36em) {
   .heading {
     position: sticky;

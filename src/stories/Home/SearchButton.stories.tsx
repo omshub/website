@@ -1,188 +1,54 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { Box } from '@mantine/core';
-import { IconSearch } from '@tabler/icons-react';
-import { SearchButtonStory } from '../../../.storybook/examples/SearchButtonStory';
+import { expect, waitFor, within } from 'storybook/test';
+import SearchButton from '../../../app/_components/SearchButton';
+import { withSearch } from '../../../.storybook/search';
 
-const meta: Meta<typeof SearchButtonStory> = {
+const meta = {
   title: 'Home/SearchButton',
-  component: SearchButtonStory,
-  parameters: {
-    docs: {
-      description: {
-        component:
-          'A prominent search button that opens the Mantine Spotlight search modal. Displays keyboard shortcut hint.',
-      },
-    },
-    backgrounds: {
-      options: {
-        dark: { name: 'dark', value: '#003057' },
-        light: { name: 'light', value: '#ffffff' },
-      },
-    },
-  },
-  globals: {
-    backgrounds: { value: 'dark' },
-  },
+  component: SearchButton,
   decorators: [
+    withSearch,
     (Story) => (
-      <Box
-        p="xl"
-        style={{
-          background: 'linear-gradient(135deg, #003057 0%, #001a30 100%)',
-          minHeight: 200,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
+      <Box bg='navy.5' py='xl'>
         <Story />
       </Box>
     ),
   ],
-};
+} satisfies Meta<typeof SearchButton>;
 
 export default meta;
-type Story = StoryObj<typeof SearchButtonStory>;
+type Story = StoryObj<typeof meta>;
 
-// Default state
 export const Default: Story = {};
+async function focusedSearch() {
+  const page = within(document.body);
+  const dialog = await page.findByRole('dialog', { name: 'Course search' });
+  const input = within(dialog).getByRole('textbox', { name: 'Search courses' });
+  await waitFor(() => expect(input).toHaveFocus());
+  return input;
+}
 
-// Hover state simulation
 export const HoverState: Story = {
-  render: () => (
-    <Box ta="center">
-      <button
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '12px 24px',
-          fontSize: '16px',
-          fontWeight: 600,
-          backgroundColor: '#C4B57A', // Lighter gold on hover
-          color: '#003057',
-          border: 'none',
-          borderRadius: '8px',
-          cursor: 'pointer',
-          transform: 'scale(1.02)',
-          boxShadow: '0 4px 12px rgba(179, 163, 105, 0.3)',
-        }}
-      >
-        <IconSearch size={18} />
-        Search Courses
-      </button>
-      <p
-        style={{
-          fontSize: '12px',
-          color: 'white',
-          marginTop: '8px',
-          opacity: 0.7,
-        }}
-      >
-        Press{' '}
-        <kbd
-          style={{
-            background: 'rgba(255,255,255,0.2)',
-            padding: '2px 6px',
-            borderRadius: 4,
-          }}
-        >
-          Ctrl+K
-        </kbd>{' '}
-        to search
-      </p>
-    </Box>
-  ),
+  name: 'Keyboard focus and search with Enter',
+  play: async ({ canvas, userEvent }) => {
+    const button = canvas.getByRole('button', { name: 'Search Courses' });
+    await userEvent.hover(button);
+    await userEvent.tab();
+    await expect(button).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const input = await focusedSearch();
+    await userEvent.type(input, 'KBAI');
+    await expect(input).toHaveValue('KBAI');
+  },
 };
-
-// Mac keyboard shortcut
 export const MacKeyboardShortcut: Story = {
-  render: () => (
-    <Box ta="center">
-      <button
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '12px 24px',
-          fontSize: '16px',
-          fontWeight: 600,
-          backgroundColor: '#B3A369',
-          color: '#003057',
-          border: 'none',
-          borderRadius: '8px',
-          cursor: 'pointer',
-        }}
-      >
-        <IconSearch size={18} />
-        Search Courses
-      </button>
-      <p
-        style={{
-          fontSize: '12px',
-          color: 'white',
-          marginTop: '8px',
-          opacity: 0.7,
-        }}
-      >
-        Press{' '}
-        <kbd
-          style={{
-            background: 'rgba(255,255,255,0.2)',
-            padding: '2px 6px',
-            borderRadius: 4,
-          }}
-        >
-          Cmd+K
-        </kbd>{' '}
-        to search
-      </p>
-    </Box>
-  ),
-  parameters: {
-    docs: {
-      description: {
-        story: 'On macOS, the keyboard shortcut displays Cmd+K instead of Ctrl+K.',
-      },
-    },
+  name: 'Search opened with /',
+  play: async ({ userEvent }) => {
+    await userEvent.keyboard('/');
+    await focusedSearch();
   },
 };
-
-// Mobile view (no keyboard shortcut shown)
 export const MobileView: Story = {
-  render: () => (
-    <Box ta="center">
-      <button
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '14px 28px',
-          fontSize: '16px',
-          fontWeight: 600,
-          backgroundColor: '#B3A369',
-          color: '#003057',
-          border: 'none',
-          borderRadius: '8px',
-          cursor: 'pointer',
-          width: '100%',
-          maxWidth: '280px',
-          justifyContent: 'center',
-        }}
-      >
-        <IconSearch size={18} />
-        Search Courses
-      </button>
-    </Box>
-  ),
-  globals: {
-    viewport: { value: 'mobile1' },
-  },
-  parameters: {
-    docs: {
-      description: {
-        story: 'On mobile devices, the keyboard shortcut hint may be hidden as it is not applicable to touch interfaces.',
-      },
-    },
-  },
+  globals: { viewport: { value: 'mobile1' } },
 };

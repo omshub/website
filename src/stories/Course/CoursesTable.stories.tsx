@@ -1,71 +1,37 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { CoursesTableStory, mockCourses } from '../../../.storybook/examples/CoursesTableStory';
+import CoursesTable from '../../../app/_components/CoursesTable';
+import { courses } from '../../../.storybook/courses';
 
-const meta: Meta<typeof CoursesTableStory> = {
+const meta = {
   title: 'Course/CoursesTable',
-  component: CoursesTableStory,
-  parameters: {
-    layout: 'fullscreen',
-    docs: {
-      description: {
-        component: 'Sortable table displaying all OMS courses with difficulty, workload, rating, and review count. Features sortable columns and visual indicators for metrics.',
-      },
-    },
-  },
-};
+  component: CoursesTable,
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta<typeof CoursesTable>;
 
 export default meta;
-type Story = StoryObj<typeof CoursesTableStory>;
+type Story = StoryObj<typeof meta>;
 
-// Default with all courses
-export const Default: Story = {
-  args: {
-    courses: mockCourses,
-  },
-};
-
-// Empty state
-export const Empty: Story = {
-  args: {
-    courses: [],
-  },
-};
-
-// Single course
-export const SingleCourse: Story = {
-  args: {
-    courses: [mockCourses[0]],
-  },
-};
-
-// Courses with missing data
+export const Default: Story = { args: { rows: courses } };
+export const Empty: Story = { args: { rows: [] } };
+export const SingleCourse: Story = { args: { rows: [courses[0]] } };
 export const WithMissingData: Story = {
   args: {
-    courses: [
-      ...mockCourses.slice(0, 3),
-      {
-        courseId: 'CS-8803-NEW',
-        name: 'New Special Topics Course',
-        avgDifficulty: null,
-        avgWorkload: null,
-        avgOverall: null,
-        numReviews: 0,
-        url: null,
-      },
-    ],
+    rows: courses.filter(
+      (course) => !course.numReviews || course.courseId === 'CS-7641',
+    ),
   },
 };
-
-// High workload courses
 export const HighWorkloadCourses: Story = {
   args: {
-    courses: mockCourses.filter(c => (c.avgWorkload || 0) >= 15),
+    rows: courses.filter(
+      ({ avgWorkload }) => avgWorkload !== null && avgWorkload >= 15,
+    ),
   },
 };
-
-// Easy courses
 export const EasyCourses: Story = {
   args: {
-    courses: mockCourses.filter(c => (c.avgDifficulty || 5) < 2.5),
+    rows: courses.filter(
+      ({ avgDifficulty }) => avgDifficulty !== null && avgDifficulty < 2.5,
+    ),
   },
 };
