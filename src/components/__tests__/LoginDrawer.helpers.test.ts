@@ -40,10 +40,15 @@ describe('LoginDrawer helpers', () => {
     expect(isCompleteOtpCode('12345678')).toBe(true);
     expect(isCompleteOtpCode('')).toBe(false);
     expect(isCompleteOtpCode('1234')).toBe(false);
+    expect(isCompleteOtpCode('1234567x')).toBe(false);
+    expect(isCompleteOtpCode('123456789')).toBe(false);
   });
 
   it('exposes configured providers and delegates otp verification to Supabase', async () => {
-    expect(loginProviders.map((provider) => provider.name)).toEqual(['google', 'github']);
+    expect(loginProviders.map((provider) => provider.name)).toEqual([
+      'google',
+      'github',
+    ]);
     expect(loginProviders[0]).toMatchObject({
       displayName: 'Google',
       color: '#4285F4',
@@ -57,7 +62,9 @@ describe('LoginDrawer helpers', () => {
       textColor: '#ffffff',
     });
 
-    await expect(verifyEmailOtp('student@gatech.edu', '12345678')).resolves.toEqual({ error: null });
+    await expect(
+      verifyEmailOtp('student@gatech.edu', '12345678'),
+    ).resolves.toEqual({ error: null });
     expect(verifyOtp).toHaveBeenCalledWith({
       email: 'student@gatech.edu',
       token: '12345678',

@@ -132,6 +132,20 @@ it.each([
   },
 );
 
+it('links only to navigable parents from My Reviews', () => {
+  usePathname.mockReturnValue('/user/reviews');
+  render(
+    <MantineProvider>
+      <AutoBreadcrumbs />
+    </MantineProvider>,
+  );
+  const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+  expect(
+    trail.getAllByRole('link').map((link) => link.getAttribute('href')),
+  ).toEqual(['/']);
+  expect(trail.getByText('My Reviews')).toHaveAttribute('aria-current', 'page');
+});
+
 it('keeps the same navigation controls when leaving and returning to student tools', async () => {
   function navigation(path, theme) {
     usePathname.mockReturnValue(path);
@@ -152,16 +166,25 @@ it('keeps the same navigation controls when leaving and returning to student too
     rerender(navigation(path, desktop));
     const banner = within(screen.getByRole('banner'));
     expect(
-      banner.getByRole('button', { name: /^Search courses\s*⌘\s*K$/ }),
+      banner.getByRole('button', { name: 'Search courses' }),
     ).toBeEnabled();
+    expect(banner.getByRole('link', { name: 'Compare' })).toHaveAttribute(
+      'href',
+      '/compare',
+    );
     expect(banner.queryByRole('button', { name: /GitHub/ })).toBeNull();
     expect(banner.getByRole('link', { current: 'page' })).toHaveAttribute(
       'href',
       path,
     );
-    const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    const trail = within(
+      screen.getByRole('navigation', { name: 'Breadcrumb' }),
+    );
     expect(trail.getByText(label)).toHaveAttribute('aria-current', 'page');
-    expect(trail.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(trail.getByRole('link', { name: 'Home' })).toHaveAttribute(
+      'href',
+      '/',
+    );
   }
 
   rerender(navigation('/about'));
@@ -170,6 +193,10 @@ it('keeps the same navigation controls when leaving and returning to student too
     await screen.findByRole('dialog', { name: 'Navigation' }),
   );
   expect(drawer.getByRole('button', { name: 'Search courses' })).toBeEnabled();
+  expect(drawer.getByRole('link', { name: 'Compare' })).toHaveAttribute(
+    'href',
+    '/compare',
+  );
   expect(drawer.getByRole('link', { current: 'page' })).toHaveAttribute(
     'href',
     '/about',

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Drawer,
   Stack,
@@ -24,9 +24,8 @@ import {
 } from '@tabler/icons-react';
 import { useAuth } from '@/context/AuthContext';
 import { getClient } from '@/lib/supabase/client';
-import { notifyError } from '@/utils/notifications';
-import { GT_COLORS } from '@/lib/theme';
 import styles from './LoginDrawer.module.css';
+import { GT_COLORS } from '@/lib/theme';
 
 interface LoginDrawerProps {
   opened: boolean;
@@ -38,7 +37,7 @@ export const validateLoginEmail = (email: string): boolean => {
   return emailRegex.test(email);
 };
 
-export const isCompleteOtpCode = (otpCode: string) => Boolean(otpCode && otpCode.length === 8);
+export const isCompleteOtpCode = (otpCode: string) => /^\d{8}$/.test(otpCode);
 
 export const loginProviders: Array<{
   name: 'google' | 'github';
@@ -48,8 +47,22 @@ export const loginProviders: Array<{
   bg: string;
   textColor: string;
 }> = [
-  { name: 'google', displayName: 'Google', icon: IconBrandGoogle, color: '#4285F4', bg: '#ffffff', textColor: '#1f1f1f' },
-  { name: 'github', displayName: 'GitHub', icon: IconBrandGithub, color: '#ffffff', bg: '#24292e', textColor: '#ffffff' },
+  {
+    name: 'google',
+    displayName: 'Google',
+    icon: IconBrandGoogle,
+    color: '#4285F4',
+    bg: '#ffffff',
+    textColor: '#1f1f1f',
+  },
+  {
+    name: 'github',
+    displayName: 'GitHub',
+    icon: IconBrandGithub,
+    color: '#ffffff',
+    bg: '#24292e',
+    textColor: '#ffffff',
+  },
 ];
 
 export const verifyEmailOtp = async (email: string, otpCode: string) => {
@@ -61,148 +74,151 @@ export const verifyEmailOtp = async (email: string, otpCode: string) => {
   });
 };
 
+type Challenge = { email: string; code: string };
+type Action = 'google' | 'github' | 'send' | 'verify';
+
 export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
-  const authContext = useAuth();
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
+
+  return opened ? (
+    <LoginDialog
+      challenge={challenge}
+      setChallenge={setChallenge}
+      onClose={onClose}
+    />
+  ) : null;
+}
+
+function LoginDialog({
+  challenge,
+  setChallenge,
+  onClose,
+}: {
+  challenge: Challenge | null;
+  setChallenge: (challenge: Challenge | null) => void;
+  onClose: () => void;
+}) {
+  const auth = useAuth();
   const [email, setEmail] = useState('');
-  const [emailError, setEmailError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [resent, setResent] = useState(false);
+  const [pending, setPending] = useState<Action | null>(null);
+  const busy = useRef(false);
+  const emailInput = useRef<HTMLInputElement>(null);
+  const firstDigit = useRef<HTMLInputElement>(null);
+  const isLoading = pending !== null;
+  const enteringCode = Boolean(challenge);
+  const previousStep = useRef(enteringCode);
 
-  // OTP flow state
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [otpEmail, setOtpEmail] = useState('');
+  // Only the confirmed challenge survives dismissal. SDK requests cannot be cancelled.
+  useEffect(
+    () => () => {
+      busy.current = false;
+    },
+    [],
+  );
 
-  const handleMagicLink = async () => {
-    if (!email) {
-      setEmailError('Please enter your email address');
-      return;
+  useEffect(() => {
+    if (
+      !isLoading &&
+      (error || resent || previousStep.current !== enteringCode)
+    ) {
+      (enteringCode ? firstDigit : emailInput).current?.focus();
     }
-    if (!validateLoginEmail(email)) {
-      setEmailError('Please enter a valid email address');
-      return;
-    }
-    if (!authContext) {
-      notifyError({
-        title: 'Error',
-        message: 'Authentication not available. Please refresh the page.',
-      });
-      return;
-    }
+    previousStep.current = enteringCode;
+  }, [isLoading, error, resent, enteringCode]);
 
-    setEmailError('');
-    setIsLoading(true);
-    setLoadingProvider('magic');
-
-    try {
-      const success = await authContext.signInWithEmailOtp(email);
-      if (success) {
-        // Show OTP input only if email was sent successfully
-        setOtpEmail(email);
-        setOtpSent(true);
-      }
-      // If not successful, error notification is shown by signInWithEmailOtp
-    } catch {
-      notifyError({
-        title: 'Error',
-        message: 'Something went wrong. Please try again.',
-      });
-    } finally {
-      setIsLoading(false);
-      setLoadingProvider(null);
-    }
-  };
-
-  const handleVerifyOtp = async (code = otpCode) => {
-    if (isLoading) return;
-    if (!isCompleteOtpCode(code)) {
-      notifyError({
-        title: 'Invalid Code',
-        message: 'Please enter the 8-digit code from your email',
-      });
-      return;
-    }
-
-    setIsLoading(true);
-    setLoadingProvider('otp');
-
-    try {
-      const { error } = await verifyEmailOtp(otpEmail, code);
-
-      if (error) {
-        notifyError({
-          title: 'Invalid Code',
-          message: error.message,
-        });
-        setOtpCode('');
-      } else {
-        // Success - close drawer (welcome notification handled by AuthContext)
-        handleClose();
-      }
-    } catch {
-      notifyError({
-        title: 'Verification Failed',
-        message: 'Something went wrong. Please try again.',
-      });
-    } finally {
-      setIsLoading(false);
-      setLoadingProvider(null);
-    }
-  };
-
-  const handleBackToEmail = () => {
-    setOtpSent(false);
-    setOtpCode('');
-    setOtpEmail('');
-    // Also reset loading state to ensure button is enabled
-    setIsLoading(false);
-    setLoadingProvider(null);
-  };
-
-  const handleClose = () => {
-    setEmailError('');
+  const dismiss = () => {
+    busy.current = false;
     onClose();
   };
 
-  const handleProviderLogin = async (provider: 'google' | 'github') => {
-    if (!authContext) {
+  const signIn = async (action: Action, code = challenge?.code ?? '') => {
+    if (busy.current) return;
+    const address = challenge?.email ?? email.trim();
+    if (action === 'send' && !challenge && !validateLoginEmail(address)) {
+      setError(
+        address
+          ? 'Please enter a valid email address'
+          : 'Please enter your email address',
+      );
+      emailInput.current?.focus();
+      return;
+    }
+    if (action === 'verify' && !isCompleteOtpCode(code)) {
+      setError('Enter the 8-digit code from your email.');
+      return;
+    }
+    if (!auth) {
+      setError('Sign in is unavailable. Refresh the page and try again.');
       return;
     }
 
-    setIsLoading(true);
-    setLoadingProvider(provider);
-
+    busy.current = true;
+    setPending(action);
+    setError('');
+    setResent(false);
     try {
-      await authContext.signInWithProvider(provider);
-      // On success, signInWithOAuth navigates the browser away immediately,
-      // so handleClose() is only reached on error paths.
-      handleClose();
+      if (action === 'send') {
+        const failure = await auth.signInWithEmailOtp(address);
+        if (!busy.current) return;
+        if (failure) {
+          setError(failure);
+        } else {
+          setChallenge({ email: address, code: '' });
+          setResent(Boolean(challenge));
+          setEmail('');
+        }
+      } else if (action === 'verify') {
+        const { error } = await verifyEmailOtp(address, code);
+        if (!busy.current) return;
+        if (error) {
+          if (
+            error.code === 'otp_expired' ||
+            error.status === 400 ||
+            error.status === 403
+          ) {
+            setChallenge({ email: address, code: '' });
+          }
+          setError(error.message);
+        } else {
+          setChallenge(null);
+          dismiss();
+        }
+      } else {
+        const failure = await auth.signInWithProvider(action);
+        if (busy.current && failure) setError(failure);
+      }
+    } catch {
+      if (busy.current) setError('Something went wrong. Please try again.');
     } finally {
-      // Reset after a delay to allow popup to open
-      setTimeout(() => {
-        setIsLoading(false);
-        setLoadingProvider(null);
-      }, 1000);
+      if (busy.current) {
+        busy.current = false;
+        setPending(null);
+      }
     }
   };
 
   return (
     <Drawer
-      opened={opened}
-      onClose={handleClose}
-      position="right"
+      opened
+      onClose={dismiss}
+      position='right'
       size={420}
-      padding="xl"
+      padding='xl'
       withCloseButton
-      attributes={{ content: { 'aria-label': otpSent ? 'Enter Code' : 'Sign in to OMSHub' } }}
+      attributes={{
+        header: { role: 'presentation' },
+        content: {
+          'aria-label': challenge ? 'Enter Code' : 'Sign in to OMSHub',
+        },
+      }}
       closeButtonProps={{ 'aria-label': 'Close sign in' }}
       classNames={{ content: styles.dialog }}
       withinPortal
       zIndex={1000}
       lockScroll
       closeOnClickOutside={false}
-      closeOnEscape={false}
-      keepMounted
       styles={{
         body: {
           height: '100%',
@@ -215,56 +231,71 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
         },
       }}
     >
-      <Stack gap="lg" style={{ flex: 1 }}>
+      <Stack gap='lg' style={{ flex: 1 }}>
         {/* Header with Logo */}
-        <Box ta="center" pt="md">
-          <Group justify="center" gap="xs" mb="md">
+        <Box ta='center' pt='md'>
+          <Group justify='center' gap='xs' mb='md'>
             <ThemeIcon
               size={44}
-              radius="md"
-              variant="gradient"
+              radius='md'
+              variant='gradient'
               gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
             >
               <IconBook size={24} color={GT_COLORS.navy} />
             </ThemeIcon>
           </Group>
-          <Text size="xl" fw={700}>
-            {otpSent ? 'Enter Code' : 'Sign in to OMSHub'}
+          <Text size='xl' fw={700}>
+            {challenge ? 'Enter Code' : 'Sign in to OMSHub'}
           </Text>
-          <Text size="sm" c="dimmed" mt={4}>
-            {otpSent
-              ? `We sent a code to ${otpEmail}`
+          <Text size='sm' c='dimmed' mt={4}>
+            {challenge
+              ? `We sent a code to ${challenge.email}`
               : 'Access course reviews, submit your own, and track your progress'}
           </Text>
         </Box>
 
-        {otpSent ? (
+        {challenge ? (
           /* OTP Verification View */
           <form
             onSubmit={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              handleVerifyOtp();
+              void signIn('verify');
             }}
           >
-            <Stack gap="xl">
+            <Stack gap='xl'>
               {/* Code Input Section */}
-              <Stack gap="lg" align="center">
+              <Stack gap='lg' align='center'>
                 <PinInput
+                  ref={firstDigit}
+                  id='sign-in-code'
                   length={8}
-                  ariaLabel="Verification code"
+                  ariaLabel='Verification code'
                   oneTimeCode
-                  value={otpCode}
+                  value={challenge.code}
                   onChange={(code) => {
-                    setOtpCode(code);
-                    if (isCompleteOtpCode(code)) void handleVerifyOtp(code);
+                    if (busy.current) return;
+                    setError('');
+                    setResent(false);
+                    setChallenge({ ...challenge, code });
+                    if (isCompleteOtpCode(code)) void signIn('verify', code);
                   }}
-                  size="md"
-                  type="number"
-                  placeholder=""
+                  size='md'
+                  type='number'
+                  placeholder=''
                   disabled={isLoading}
-                  autoFocus
                   gap={4}
+                  getInputProps={(index) => ({
+                    'data-autofocus':
+                      index === Math.min(challenge.code.length, 7) || undefined,
+                    attributes: {
+                      input: {
+                        'aria-describedby': error
+                          ? 'sign-in-code-error'
+                          : undefined,
+                      },
+                    },
+                  })}
                   classNames={{
                     root: styles.pin,
                     pinInput: styles.digit,
@@ -272,18 +303,45 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
                   }}
                 />
 
-                <Text size="sm" c="dimmed" ta="center">
-                  Enter the code from your email
-                </Text>
+                {error ? (
+                  <Text
+                    id='sign-in-code-error'
+                    role='alert'
+                    size='sm'
+                    c='var(--mantine-color-error)'
+                    ta='center'
+                  >
+                    {error}
+                  </Text>
+                ) : (
+                  <Text role='status' size='sm' c='dimmed' ta='center'>
+                    {resent ? 'New code sent. ' : ''}Enter the 8-digit code from
+                    your email.
+                    {/@(gatech\.edu|outlook\.com)$/i.test(challenge.email) && (
+                      <>
+                        {' '}
+                        Check{' '}
+                        <a
+                          href='https://security.microsoft.com/quarantine'
+                          target='_blank'
+                          rel='noopener noreferrer'
+                        >
+                          Microsoft Quarantine
+                        </a>{' '}
+                        if it hasn’t arrived.
+                      </>
+                    )}
+                  </Text>
+                )}
               </Stack>
 
               {/* Verify Button */}
               <Button
-                type="submit"
+                type='submit'
                 fullWidth
-                size="lg"
-                loading={loadingProvider === 'otp'}
-                disabled={isLoading || otpCode.length !== 8}
+                size='lg'
+                loading={pending === 'verify'}
+                disabled={isLoading || !isCompleteOtpCode(challenge.code)}
                 leftSection={<IconCheck size={20} />}
                 styles={{
                   root: {
@@ -304,16 +362,19 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
               </Button>
 
               {/* Secondary Actions */}
-              <Stack gap="xs">
-                <Group justify="center" gap="xs">
-                  <Text size="sm" c="dimmed">Didn't receive it?</Text>
+              <Stack gap='xs'>
+                <Group justify='center' gap='xs'>
+                  <Text size='sm' c='dimmed'>
+                    Didn't receive it?
+                  </Text>
                   <Button
-                    type="button"
-                    variant="transparent"
-                    size="compact-sm"
-                    color="blue"
-                    onClick={handleMagicLink}
-                    loading={loadingProvider === 'magic'}
+                    type='button'
+                    variant='transparent'
+                    className={styles.codeAction}
+                    size='compact-sm'
+                    color='blue'
+                    onClick={() => void signIn('send')}
+                    loading={pending === 'send'}
                     disabled={isLoading}
                     p={0}
                     styles={{
@@ -330,13 +391,18 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
                 </Group>
 
                 <Button
-                  type="button"
+                  type='button'
                   fullWidth
-                  variant="subtle"
-                  color="gray"
-                  size="sm"
+                  variant='subtle'
+                  color='gray'
+                  className={styles.codeAction}
+                  size='sm'
                   leftSection={<IconArrowLeft size={16} />}
-                  onClick={handleBackToEmail}
+                  onClick={() => {
+                    setChallenge(null);
+                    setError('');
+                    setResent(false);
+                  }}
                   disabled={isLoading}
                 >
                   Use different email
@@ -347,36 +413,40 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
         ) : (
           /* Email Entry View */
           <form
+            noValidate
             onSubmit={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              handleMagicLink();
+              void signIn('send');
             }}
           >
-            <Stack gap="xs">
+            <Stack gap='xs'>
               <TextInput
-                aria-label="Email address"
-                name="email"
-                autoComplete="email"
-                inputMode="email"
+                ref={emailInput}
+                data-autofocus
+                label='Email address'
+                type='email'
+                name='email'
+                autoComplete='email'
+                inputMode='email'
                 spellCheck={false}
-                placeholder="Enter your email address"
+                placeholder='Enter your email address'
                 leftSection={<IconMail size={18} />}
                 value={email}
                 onChange={(e) => {
                   setEmail(e.currentTarget.value);
-                  setEmailError('');
+                  setError('');
                 }}
-                error={emailError}
+                error={error && <span role='alert'>{error}</span>}
                 disabled={isLoading}
-                size="md"
+                size='md'
               />
               <Button
-                type="submit"
+                type='submit'
                 fullWidth
-                size="md"
+                size='md'
                 disabled={isLoading}
-                loading={loadingProvider === 'magic'}
+                loading={pending === 'send'}
                 styles={{
                   root: {
                     backgroundColor: GT_COLORS.techGold,
@@ -393,25 +463,25 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
               >
                 Email me a code
               </Button>
-              <Text size="xs" c="dimmed" ta="center">
+              <Text size='xs' c='dimmed' ta='center'>
                 We'll email you a one-time code to sign in.
               </Text>
             </Stack>
 
-            <Divider label="or continue with" labelPosition="center" />
+            <Divider label='or continue with' labelPosition='center' />
 
             {/* Provider Buttons */}
-            <Stack gap="sm">
+            <Stack gap='sm'>
               {loginProviders.map((provider) => (
                 <Button
                   key={provider.name}
-                  type="button"
+                  type='button'
                   fullWidth
-                  size="md"
-                  onClick={() => handleProviderLogin(provider.name)}
+                  size='md'
+                  onClick={() => void signIn(provider.name)}
                   disabled={isLoading}
                   leftSection={
-                    loadingProvider === provider.name ? (
+                    pending === provider.name ? (
                       <Loader size={18} color={provider.textColor} />
                     ) : (
                       <provider.icon size={20} />
@@ -421,7 +491,10 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
                     root: {
                       backgroundColor: provider.bg,
                       color: provider.textColor,
-                      border: provider.name === 'google' ? '1px solid #dadce0' : 'none',
+                      border:
+                        provider.name === 'google'
+                          ? '1px solid #dadce0'
+                          : 'none',
                       '&:hover': {
                         backgroundColor: provider.bg,
                         opacity: 0.9,
@@ -441,8 +514,8 @@ export default function LoginDrawer({ opened, onClose }: LoginDrawerProps) {
         )}
 
         {/* Footer */}
-        <Box mt="auto" pt="xl">
-          <Text size="xs" c="dimmed" ta="center">
+        <Box mt='auto' pt='xl'>
+          <Text size='xs' c='dimmed' ta='center'>
             By signing in, you agree to our Terms of Service and Privacy Policy
           </Text>
         </Box>

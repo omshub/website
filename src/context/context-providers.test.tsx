@@ -1,7 +1,6 @@
 const push = jest.fn();
 const unsubscribe = jest.fn();
 const notifySuccess = jest.fn();
-const notifyError = jest.fn();
 const signInWithOAuth = jest.fn();
 const signInWithOtp = jest.fn();
 const signOut = jest.fn();
@@ -28,7 +27,6 @@ jest.mock('next/navigation', () => ({
 
 jest.mock('@/utils/notifications', () => ({
   notifySuccess: (...args: unknown[]) => notifySuccess(...args),
-  notifyError: (...args: unknown[]) => notifyError(...args),
 }));
 
 jest.mock('@/lib/supabase/client', () => ({
@@ -49,7 +47,10 @@ jest.mock('react', () => {
     useState: (initial: unknown) => {
       const setter = jest.fn();
       setters.push(setter);
-      return [typeof initial === 'function' ? (initial as () => unknown)() : initial, setter];
+      return [
+        typeof initial === 'function' ? (initial as () => unknown)() : initial,
+        setter,
+      ];
     },
   };
 });
@@ -62,7 +63,9 @@ describe('context providers', () => {
     window.sessionStorage.clear();
     window.history.pushState({}, '', '/course/CS-6200');
     getSession.mockResolvedValue({
-      data: { session: { user: { id: 'user-1', email: 'student@gatech.edu' } } },
+      data: {
+        session: { user: { id: 'user-1', email: 'student@gatech.edu' } },
+      },
       error: null,
     });
     signInWithOAuth.mockResolvedValue({ error: null });
@@ -85,25 +88,38 @@ describe('context providers', () => {
   });
 
   it('stores return urls and exposes alert and menu handlers', async () => {
-    const { getAndClearReturnUrl, storeReturnUrl } = await import('@/context/AuthContext');
-    const { AlertContextProvider, useAlert } = await import('@/context/AlertContext');
-    const { MenuContextProvider, useMenu } = await import('@/context/MenuContext');
+    const { getAndClearReturnUrl, storeReturnUrl } =
+      await import('@/context/AuthContext');
+    const { AlertContextProvider, useAlert } =
+      await import('@/context/AlertContext');
+    const { MenuContextProvider, useMenu } =
+      await import('@/context/MenuContext');
 
     storeReturnUrl();
-    expect(window.sessionStorage.getItem('authReturnTo')).toBe('/course/CS-6200');
+    expect(window.sessionStorage.getItem('authReturnTo')).toBe(
+      '/course/CS-6200',
+    );
     window.sessionStorage.setItem('authReturnTo', '//evil.test');
     expect(getAndClearReturnUrl()).toBe('/');
 
-    const alertElement = AlertContextProvider({ children: 'alert child' } as any) as any;
+    const alertElement = AlertContextProvider({
+      children: 'alert child',
+    } as any) as any;
     expect(alertElement.props.value).toHaveProperty('setAlert');
     expect(useAlert()).toHaveProperty('context');
 
-    const menuElement = MenuContextProvider({ children: 'menu child' } as any) as any;
+    const menuElement = MenuContextProvider({
+      children: 'menu child',
+    } as any) as any;
     menuElement.props.value.handleLoginOpen();
     menuElement.props.value.handleLoginClose();
-    menuElement.props.value.handleProfileMenuOpen({ currentTarget: document.body });
+    menuElement.props.value.handleProfileMenuOpen({
+      currentTarget: document.body,
+    });
     menuElement.props.value.handleProfileMenuClose();
-    menuElement.props.value.handleMobileNavMenuOpen({ currentTarget: document.body });
+    menuElement.props.value.handleMobileNavMenuOpen({
+      currentTarget: document.body,
+    });
     menuElement.props.value.handleMobileNavMenuClose();
     expect(useMenu()).toHaveProperty('context');
   });
@@ -119,17 +135,21 @@ describe('context providers', () => {
       options: { redirectTo: `${window.location.origin}/auth/callback` },
     });
 
-    await expect(value.signInWithEmailOtp('student@gatech.edu')).resolves.toBe(true);
-    expect(notifySuccess).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Code Sent!' })
-    );
+    await expect(
+      value.signInWithEmailOtp('student@gatech.edu'),
+    ).resolves.toBeNull();
+    expect(signInWithOtp).toHaveBeenCalledWith({ email: 'student@gatech.edu' });
 
     window.sessionStorage.setItem('authReturnTo', '/course/CS-6200');
     authCallback?.('SIGNED_IN', {
-      user: { id: 'user-2', email: 'person@example.com', user_metadata: { full_name: 'Person' } },
+      user: {
+        id: 'user-2',
+        email: 'person@example.com',
+        user_metadata: { full_name: 'Person' },
+      },
     });
     expect(notifySuccess).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Welcome back!' })
+      expect.objectContaining({ title: 'Welcome back!' }),
     );
     expect(push).toHaveBeenCalledWith('/course/CS-6200');
 
@@ -143,19 +163,26 @@ describe('context providers', () => {
   });
 
   it('reports auth errors and clears stale sessions', async () => {
-    getSession.mockResolvedValueOnce({ data: { session: null }, error: new Error('stale') });
+    getSession.mockResolvedValueOnce({
+      data: { session: null },
+      error: new Error('stale'),
+    });
     signInWithOAuth.mockResolvedValueOnce({ error: new Error('oauth failed') });
     signInWithOtp.mockResolvedValueOnce({ error: new Error('otp failed') });
 
     const { AuthProvider } = await import('@/context/AuthContext');
     const element = AuthProvider({ children: null } as any) as any;
 
-    await element.props.value.signInWithProvider('github');
-    await expect(element.props.value.signInWithEmailOtp('student@example.com')).resolves.toBe(false);
+    await expect(
+      element.props.value.signInWithProvider('github'),
+    ).resolves.toBe('oauth failed');
+    await expect(
+      element.props.value.signInWithEmailOtp('student@example.com'),
+    ).resolves.toBe('otp failed');
 
-    expect(global.fetch).toHaveBeenCalledWith('/auth/logout', { method: 'POST' });
-    expect(notifyError).toHaveBeenCalledWith(expect.objectContaining({ title: 'Sign in failed' }));
-    expect(notifyError).toHaveBeenCalledWith(expect.objectContaining({ title: 'Failed to send code' }));
+    expect(global.fetch).toHaveBeenCalledWith('/auth/logout', {
+      method: 'POST',
+    });
   });
 
   it('handles rejected initial sessions and cleanup unsubscribe', async () => {
@@ -166,7 +193,9 @@ describe('context providers', () => {
 
     await Promise.resolve();
     await Promise.resolve();
-    expect(global.fetch).toHaveBeenCalledWith('/auth/logout', { method: 'POST' });
+    expect(global.fetch).toHaveBeenCalledWith('/auth/logout', {
+      method: 'POST',
+    });
     expect(unsubscribe).toHaveBeenCalled();
   });
 
@@ -178,17 +207,25 @@ describe('context providers', () => {
 
     expect(element.props.value.user).toBeNull();
     expect(element.props.value.session).toBeNull();
-    expect(setters.some((setter) => setter.mock.calls.some(([value]) => value === false))).toBe(true);
+    expect(
+      setters.some((setter) =>
+        setter.mock.calls.some(([value]) => value === false),
+      ),
+    ).toBe(true);
 
-    await expect(element.props.value.signInWithEmailOtp('student@example.com')).resolves.toBe(false);
-    await element.props.value.signInWithProvider('github');
+    await expect(
+      element.props.value.signInWithEmailOtp('student@example.com'),
+    ).resolves.toMatch(/unavailable/);
+    await expect(
+      element.props.value.signInWithProvider('github'),
+    ).resolves.toMatch(/unavailable/);
     await element.props.value.logout();
-
-    expect(notifyError).toHaveBeenCalledWith(expect.objectContaining({ title: 'Sign in unavailable' }));
     expect(getClient).not.toHaveBeenCalled();
     expect(signInWithOtp).not.toHaveBeenCalled();
     expect(signInWithOAuth).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
-    expect(global.fetch).toHaveBeenCalledWith('/auth/logout', { method: 'POST' });
+    expect(global.fetch).toHaveBeenCalledWith('/auth/logout', {
+      method: 'POST',
+    });
   });
 });

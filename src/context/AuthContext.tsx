@@ -8,7 +8,7 @@ import {
 } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { isPlannerPath } from '@/lib/plannerPath';
-import { notifySuccess, notifyError } from '@/utils/notifications';
+import { notifySuccess } from '@/utils/notifications';
 import type { User, Session } from '@supabase/supabase-js';
 import type { TContextProviderProps } from '@/context/types';
 import type { TNullable } from '@/lib/types';
@@ -17,8 +17,9 @@ type TAuthContext = {
   user: TNullable<User>;
   session: TNullable<Session>;
   loading: boolean;
-  signInWithProvider: (provider: 'google' | 'github') => Promise<void>;
-  signInWithEmailOtp: (email: string) => Promise<boolean>;
+  loginEpoch: number;
+  signInWithProvider: (provider: 'google' | 'github') => Promise<string | null>;
+  signInWithEmailOtp: (email: string) => Promise<string | null>;
   logout: () => Promise<void>;
 };
 
@@ -48,6 +49,8 @@ export const getAndClearReturnUrl = (): string => {
   return '/';
 };
 
+const unavailable = 'Sign in is unavailable. Please try again later.';
+
 const AuthContext = createContext<TNullable<TAuthContext>>(null);
 
 export const useAuth = () => useContext(AuthContext);
@@ -56,6 +59,7 @@ export const AuthProvider = ({ children }: TContextProviderProps) => {
   const [user, setUser] = useState<TNullable<User>>(null);
   const [session, setSession] = useState<TNullable<Session>>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loginEpoch, setLoginEpoch] = useState(0);
   const router = useRouter();
 
   // Use refs to track state for the subscription callback without causing re-subscriptions
@@ -87,6 +91,7 @@ export const AuthProvider = ({ children }: TContextProviderProps) => {
 
     const handleSupabaseRestriction = () => {
       supabase.auth.stopAutoRefresh();
+      setLoginEpoch((epoch) => epoch + 1);
       setSession(null);
       setUser(null);
       previousUserRef.current = null;
@@ -95,7 +100,7 @@ export const AuthProvider = ({ children }: TContextProviderProps) => {
 
     window.addEventListener(
       SUPABASE_RESTRICTED_EVENT,
-      handleSupabaseRestriction
+      handleSupabaseRestriction,
     );
 
     // Get initial session. If local auth state is corrupt/stale, fail closed
@@ -155,7 +160,8 @@ export const AuthProvider = ({ children }: TContextProviderProps) => {
         // Smart redirect
         const returnTo = getAndClearReturnUrl();
         if (isPlannerPath(returnTo)) {
-          if (!isPlannerPath(window.location.pathname)) window.location.assign('/planner');
+          if (!isPlannerPath(window.location.pathname))
+            window.location.assign('/planner');
         } else if (returnTo !== '/') {
           routerRef.current.push(returnTo);
         }
@@ -163,6 +169,7 @@ export const AuthProvider = ({ children }: TContextProviderProps) => {
 
       // Clear welcome flag on sign out so it shows again on next sign-in
       if (event === 'SIGNED_OUT') {
+        setLoginEpoch((epoch) => epoch + 1);
         sessionStorage.removeItem(WELCOME_SHOWN_KEY);
       }
     });
@@ -170,95 +177,31 @@ export const AuthProvider = ({ children }: TContextProviderProps) => {
     return () => {
       window.removeEventListener(
         SUPABASE_RESTRICTED_EVENT,
-        handleSupabaseRestriction
+        handleSupabaseRestriction,
       );
       subscription.unsubscribe();
     };
   }, []); // Empty dependency array - subscription should only be created once
 
-  const signInWithProvider = async (
-    provider: 'google' | 'github'
-  ) => {
-    if (!hasSupabaseBrowserConfig()) {
-      notifyError({
-        title: 'Sign in unavailable',
-        message: 'Authentication is not configured for this deployment.',
-      });
-      return;
-    }
-
-    let supabase: ReturnType<typeof getClient>;
-    try {
-      supabase = getClient();
-    } catch {
-      notifyError({
-        title: 'Sign in unavailable',
-        message: 'Authentication is not configured for this deployment.',
-      });
-      return;
-    }
-
-    const { error } = await supabase.auth.signInWithOAuth({
+  const signInWithProvider = async (provider: 'google' | 'github') => {
+    if (!hasSupabaseBrowserConfig()) return unavailable;
+    const { error } = await getClient().auth.signInWithOAuth({
       provider,
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
       },
     });
-
-    if (error) {
-      notifyError({
-        title: 'Sign in failed',
-        message: error.message,
-      });
-    }
+    return error?.message ?? null;
   };
 
-  const signInWithEmailOtp = async (email: string): Promise<boolean> => {
-    if (!hasSupabaseBrowserConfig()) {
-      notifyError({
-        title: 'Sign in unavailable',
-        message: 'Authentication is not configured for this deployment.',
-      });
-      return false;
-    }
-
-    let supabase: ReturnType<typeof getClient>;
-    try {
-      supabase = getClient();
-    } catch {
-      notifyError({
-        title: 'Sign in unavailable',
-        message: 'Authentication is not configured for this deployment.',
-      });
-      return false;
-    }
-
-    const { error } = await supabase.auth.signInWithOtp({ email });
-
-    if (error) {
-      notifyError({
-        title: 'Failed to send code',
-        message: error.message,
-      });
-      return false;
-    }
-
-    const isGTEmail = email.endsWith('@gatech.edu');
-    const isOutlookEmail = email.endsWith('@outlook.com');
-    const additionalInstructions =
-      isGTEmail || isOutlookEmail
-        ? ' NOTE: gatech.edu or outlook.com may require release from Quarantine. See https://security.microsoft.com/quarantine'
-        : '';
-
-    notifySuccess({
-      title: 'Code Sent!',
-      message: `Check your inbox at ${email}.${additionalInstructions}`,
-      autoClose: 8000,
-    });
-    return true;
+  const signInWithEmailOtp = async (email: string) => {
+    if (!hasSupabaseBrowserConfig()) return unavailable;
+    const { error } = await getClient().auth.signInWithOtp({ email });
+    return error?.message ?? null;
   };
 
   const logout = async () => {
+    setLoginEpoch((epoch) => epoch + 1);
     let supabase: ReturnType<typeof getClient> | null = null;
     if (hasSupabaseBrowserConfig()) {
       try {
@@ -284,6 +227,7 @@ export const AuthProvider = ({ children }: TContextProviderProps) => {
         user,
         session,
         loading,
+        loginEpoch,
         signInWithProvider,
         signInWithEmailOtp,
         logout,

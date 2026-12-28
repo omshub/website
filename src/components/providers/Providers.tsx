@@ -1,10 +1,10 @@
 'use client';
 
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useFocusReturn } from '@mantine/hooks';
 import { AlertContextProvider } from '@/context/AlertContext';
-import { AuthProvider } from '@/context/AuthContext';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { MenuContextProvider } from '@/context/MenuContext';
 import { NavBarMantine } from '@/components/NavBarMantine';
 import Footer from '@/components/Footer';
@@ -26,12 +26,24 @@ const LoginDrawer = dynamic(loadLoginDrawer, {
 
 function LoginDrawerWrapper() {
   const { loginOpen, handleLoginClose } = useMenu();
+  const auth = useAuth();
+  const [requested, setRequested] = useState(false);
   useFocusReturn({ opened: loginOpen });
-  if (!loginOpen) return null;
+
+  useEffect(() => {
+    if (loginOpen && auth?.user) handleLoginClose();
+  }, [loginOpen, auth?.user, handleLoginClose]);
+
+  if (auth?.user || (!requested && !loginOpen)) return null;
+  if (!requested) setRequested(true);
 
   return (
     <Suspense fallback={null}>
-      <LoginDrawer opened={loginOpen} onClose={handleLoginClose} />
+      <LoginDrawer
+        key={auth?.loginEpoch}
+        opened={loginOpen}
+        onClose={handleLoginClose}
+      />
     </Suspense>
   );
 }
