@@ -1,8 +1,9 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { verifierStorageKey } from '@/lib/supabase/authCookies';
 
 function isSupabaseAuthCookie(name: string) {
-  return /^sb-.+-(?:auth-token(?:\.\d+)?|auth-token-code-verifier)$/.test(name);
+  return /^sb-.+-auth-token(?:\.\d+)?$/.test(name) || verifierStorageKey(name) !== undefined;
 }
 
 function getProductionCookieDomain(request: Request) {

@@ -137,9 +137,7 @@ export const MobileView: Story = {
       { icon: <IconMessage size={20} />, value: '5K+', label: 'Reviews' },
     ],
   },
-  parameters: {
-    viewport: {
-      defaultViewport: 'mobile',
-    },
+  globals: {
+    viewport: { value: 'mobile1' },
   },
 };

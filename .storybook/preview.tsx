@@ -1,12 +1,8 @@
-import type { Preview } from '@storybook/react';
-import React from 'react';
-import {
-  AppRouterContext,
-  type AppRouterInstance,
-} from 'next/dist/shared/lib/app-router-context.shared-runtime';
-import { MantineProvider, createTheme } from '@mantine/core';
+import type { Preview } from '@storybook/nextjs-vite';
+import { MantineProvider, createTheme, v8CssVariablesResolver } from '@mantine/core';
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
+import '@mantine/spotlight/styles.css';
 
 const theme = createTheme({
   primaryColor: 'yellow',
@@ -43,16 +39,6 @@ const theme = createTheme({
   defaultRadius: 'md',
 });
 
-const mockRouter: AppRouterInstance = {
-  bfcacheId: 'storybook',
-  push: () => Promise.resolve(true),
-  replace: () => Promise.resolve(true),
-  prefetch: () => Promise.resolve(),
-  back: () => {},
-  forward: () => {},
-  refresh: () => {},
-};
-
 const preview: Preview = {
   parameters: {
     nextjs: {
@@ -67,10 +53,8 @@ const preview: Preview = {
   },
   decorators: [
     (Story) => (
-      <MantineProvider theme={theme}>
-        <AppRouterContext.Provider value={mockRouter}>
-          <Story />
-        </AppRouterContext.Provider>
+      <MantineProvider theme={theme} cssVariablesResolver={v8CssVariablesResolver}>
+        <Story />
       </MantineProvider>
     ),
   ],

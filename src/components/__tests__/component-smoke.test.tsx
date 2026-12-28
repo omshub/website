@@ -1,4 +1,5 @@
 import React from 'react';
+import type * as Mantine from '@mantine/core';
 
 jest.mock('react', () => {
   const actual = jest.requireActual('react');
@@ -66,6 +67,7 @@ jest.mock('@mantine/core', () => {
       </>
     ),
     createTheme: (theme: any) => theme,
+    v8CssVariablesResolver: jest.requireActual<typeof Mantine>('@mantine/core').v8CssVariablesResolver,
     ColorSwatch: Button,
     Container: Primitive,
     Divider: Primitive,
@@ -108,6 +110,7 @@ jest.mock('@mantine/core', () => {
 });
 
 jest.mock('@mantine/hooks', () => ({
+  useFocusReturn: jest.fn(),
   useDisclosure: jest.fn((initial = false) => [
     initial,
     { open: jest.fn(), close: jest.fn(), toggle: jest.fn() },
@@ -169,10 +172,7 @@ jest.mock('@/lib/staticData', () => ({
 
 jest.mock('html-to-image', () => ({ toBlob: jest.fn(async () => new Blob(['x'], { type: 'image/png' })) }));
 jest.mock('react-markdown', () => ({ __esModule: true, default: ({ children }: any) => <div>{children}</div> }));
-jest.mock('string-width', () => ({ __esModule: true, default: (value: string) => value.length }));
 jest.mock('remark-gfm', () => ({}));
-jest.mock('remark-math', () => ({}));
-jest.mock('rehype-katex', () => ({}));
 jest.mock('rehype-raw', () => ({}));
 jest.mock('@tiptap/react', () => ({
   EditorContent: () => <div data-testid="editor-content" />,
@@ -376,7 +376,11 @@ describe('component smoke coverage', () => {
 
     await expect(ProvidersModule.loadSpotlightSearch()).resolves.toBeDefined();
     await expect(ProvidersModule.loadLoginDrawer()).resolves.toBeDefined();
-    expect(MantineProviderModule.resolver({} as any)).toHaveProperty('variables');
+    const { DEFAULT_THEME } = jest.requireActual<typeof Mantine>('@mantine/core');
+    const colors = MantineProviderModule.resolver(DEFAULT_THEME);
+    expect(colors).toHaveProperty('variables');
+    expect(colors.light['--mantine-color-placeholder']).toBe('#767676');
+    expect(colors.dark['--mantine-color-placeholder']).toBe('#a6a7ab');
 
     expect(document.body.textContent).toContain('Operating Systems');
   });

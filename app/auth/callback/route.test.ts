@@ -23,7 +23,7 @@ jest.mock('@supabase/ssr', () => ({
           value: 'token',
           options: { path: '/' },
         },
-      ]);
+      ], { 'Cache-Control': 'private, no-store', Pragma: 'no-cache' });
       return { data: { session: { access_token: 'token' }, user: { id: 'user' } }, error: null };
     });
 
@@ -363,6 +363,9 @@ describe('/auth/callback', () => {
   it('clears verifier cookies after successful exchange', async () => {
     mockCookieGetAll.mockReturnValue([
       { name: 'sb-abc123-auth-token-code-verifier', value: 'verifier' },
+      { name: 'sb-abc123-auth-token-flow-abcdefgh-code-verifier', value: 'verifier' },
+      { name: 'sb-abc123-auth-token-flows-code-verifier', value: 'index' },
+      { name: 'sb-other-auth-token.0', value: 'keep' },
     ]);
 
     const response = await GET(
@@ -375,6 +378,11 @@ describe('/auth/callback', () => {
     const setCookie = response.headers.get('set-cookie') ?? '';
     expect(setCookie).toContain('sb-abc123-auth-token=token');
     expect(setCookie).toContain('sb-abc123-auth-token-code-verifier=');
+    expect(setCookie).toContain('sb-abc123-auth-token-flow-abcdefgh-code-verifier=');
+    expect(setCookie).toContain('sb-abc123-auth-token-flows-code-verifier=');
+    expect(setCookie).not.toContain('sb-other-auth-token.0=');
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(response.headers.get('pragma')).toBe('no-cache');
     expect(setCookie).toContain('Domain=omshub.org');
   });
 

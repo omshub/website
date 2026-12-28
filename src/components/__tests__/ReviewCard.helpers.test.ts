@@ -19,10 +19,7 @@ jest.mock('@/utils/notifications', () => ({
 }));
 jest.mock('html-to-image', () => ({ toBlob: jest.fn() }));
 jest.mock('react-markdown', () => ({ __esModule: true, default: () => null }));
-jest.mock('string-width', () => ({ __esModule: true, default: (value: string) => value.length }));
 jest.mock('remark-gfm', () => ({}));
-jest.mock('remark-math', () => ({}));
-jest.mock('rehype-katex', () => ({}));
 jest.mock('rehype-raw', () => ({}));
 jest.mock('@/components/ReviewForm', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/HighlightedText', () => ({ __esModule: true, default: () => null }));

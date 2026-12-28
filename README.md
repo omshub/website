@@ -8,10 +8,12 @@ A website for Online Master's of Science (OMS) course reviews at Georgia Tech.
 
 ## Development
 
-Use the Node.js release in [`.nvmrc`](.nvmrc) and the pnpm version in
-[`packageManager`](package.json). With nvm and Corepack, run `nvm install`
-and `corepack enable pnpm` from the repository root. For a container or Nix,
-see [alternative environments](docs/development.md#alternative-environments).
+Use Node.js 26.15.1 ([`.nvmrc`](.nvmrc)) and pnpm 12.31.0
+([`packageManager`](package.json)). With nvm, run `nvm install` from the
+repository root. Node.js 26 no longer includes Corepack. To use pnpm without
+a global install, run `npm exec --package=pnpm@12.31.0 -- sh` and continue in
+that shell. For a container or Nix, see
+[alternative environments](docs/development.md#alternative-environments).
 
 Install the app and check the public course API:
 
@@ -23,6 +25,9 @@ pnpm test:ci --runInBand --runTestsByPath app/api/course-data/route.test.js
 Expect `PASS app/api/course-data/route.test.js`. After installation, this check
 needs no network, credentials, database, or server. [Find the code and test for
 your change](CONTRIBUTING.md#choose-a-change).
+
+Run `pnpm install --frozen-lockfile` again after dependency changes.
+Scripts and commit hooks reject stale installs.
 
 ### Run the site locally
 

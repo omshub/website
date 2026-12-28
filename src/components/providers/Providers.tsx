@@ -2,6 +2,7 @@
 
 import React, { Suspense } from 'react';
 import dynamic from 'next/dynamic';
+import { useFocusReturn } from '@mantine/hooks';
 import { AlertContextProvider } from '@/context/AlertContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { MenuContextProvider } from '@/context/MenuContext';
@@ -25,6 +26,7 @@ const LoginDrawer = dynamic(loadLoginDrawer, {
 
 function LoginDrawerWrapper() {
   const { loginOpen, handleLoginClose } = useMenu();
+  useFocusReturn({ opened: loginOpen });
   if (!loginOpen) return null;
 
   return (

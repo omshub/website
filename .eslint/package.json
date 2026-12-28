@@ -1,0 +1,13 @@
+{
+  "name": "@omshub/eslint-config",
+  "private": true,
+  "exports": "./index.mjs",
+  "dependencies": {
+    "eslint-plugin-react-x": "^5.30.10",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0"
+  },
+  "peerDependencies": {
+    "eslint": "^10.17.0"
+  }
+}

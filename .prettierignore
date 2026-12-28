@@ -5,6 +5,8 @@
 .playwright-mcp
 dist
 node_modules
+pnpm-lock.yaml
 storybook-static
+.storybook/storybook.lock
 out
 *.md

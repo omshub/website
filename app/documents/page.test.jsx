@@ -49,9 +49,11 @@ const guides = [
 async function open(params = {}) {
   const page = await DocumentsPage({ searchParams: Promise.resolve(params) });
   document.body.innerHTML = renderToStaticMarkup(page);
+  // Resolve the initial fragment against the server markup, not the empty body.
+  if (location.hash) location.replace(location.href);
 }
 
-// JSDOM does not evaluate viewport or print media queries.
+// Select the mobile or print rules independently of jsdom's fixed viewport.
 function applyStyles(media) {
   const css = postcss.parse(
     fs.readFileSync('app/documents/documents.module.css', 'utf8'),

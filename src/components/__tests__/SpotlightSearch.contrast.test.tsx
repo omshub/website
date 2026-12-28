@@ -162,6 +162,8 @@ it('preserves keyboard selection and course navigation', async () => {
   );
   act(() => spotlight.open());
   const input = await screen.findByPlaceholderText('Search courses...');
+  expect(screen.getByRole('dialog', { name: 'Course search' })).toContainElement(input);
+  expect(input).toHaveAccessibleName('Search courses');
   fireEvent.change(input, { target: { value: 'cs-' } });
   await act(async () => {});
   const first = (await screen.findByText('Deep Learning')).closest('button')!;

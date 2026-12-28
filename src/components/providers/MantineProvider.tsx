@@ -1,26 +1,22 @@
 'use client';
 
-import { MantineProvider, createTheme, MantineColorsTuple, rem, CSSVariablesResolver } from '@mantine/core';
+import {
+  MantineProvider,
+  createTheme,
+  rem,
+  v8CssVariablesResolver,
+} from '@mantine/core';
+import type { CSSVariablesResolver, MantineColorsTuple } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
-import '@mantine/notifications/styles.css';
 
-// CSS Variables resolver for WCAG-compliant colors
-export const resolver: CSSVariablesResolver = (_theme) => ({
-  variables: {
-    // Override dimmed color for 4.5:1 contrast on white backgrounds
-    '--mantine-color-dimmed': '#636c76',
-    // Override placeholder color for WCAG compliance (4.5:1 contrast)
-    '--mantine-color-placeholder': '#767676',
-  },
-  light: {
-    '--mantine-color-dimmed': '#636c76',
-    '--mantine-color-placeholder': '#767676',
-  },
-  dark: {
-    '--mantine-color-dimmed': '#a6a7ab',
-    '--mantine-color-placeholder': '#a6a7ab',
-  },
-});
+export const resolver: CSSVariablesResolver = (theme) => {
+  const colors = v8CssVariablesResolver(theme);
+  colors.light['--mantine-color-dimmed'] = '#636c76';
+  colors.light['--mantine-color-placeholder'] = '#767676';
+  colors.dark['--mantine-color-dimmed'] = '#a6a7ab';
+  colors.dark['--mantine-color-placeholder'] = '#a6a7ab';
+  return colors;
+};
 
 /**
  * Georgia Tech Official Brand Colors
@@ -228,6 +224,15 @@ const theme = createTheme({
   },
   autoContrast: true,
   components: {
+    Notification: {
+      defaultProps: { closeButtonProps: { 'aria-label': 'Dismiss notification' } },
+    },
+    Switch: {
+      defaultProps: { withThumbIndicator: false },
+    },
+    Popover: {
+      defaultProps: { hideDetached: false },
+    },
     Button: {
       defaultProps: {
         radius: 'md',
@@ -272,6 +277,7 @@ export default function MantineThemeProvider({ children }: MantineThemeProviderP
       <Notifications
         position="top-left"
         autoClose={4000}
+        pauseResetOnHover="notification"
         containerWidth={380}
         notificationMaxHeight={200}
         limit={5}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import SiteLink from './SiteLink';
 import {
@@ -59,6 +59,7 @@ const themeChoices = [
 export function NavBarMantine() {
   const pathname = usePathname();
   const [drawerOpened, { toggle: toggleDrawer, close: closeDrawer }] = useDisclosure(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const [mounted, setMounted] = useState(false);
   const { colorScheme, setColorScheme } = useMantineColorScheme();
 
@@ -80,6 +81,13 @@ export function NavBarMantine() {
   const photoURL = user?.user_metadata?.avatar_url || null;
 
   const { handleLoginOpen } = useMenu();
+
+  function openFromDrawer(open: () => void) {
+    // The drawer action unmounts, so the next dialog must return to the menu button.
+    menuButton.current?.focus({ preventScroll: true });
+    closeDrawer();
+    open();
+  }
 
   return (
     <Box
@@ -244,6 +252,7 @@ export function NavBarMantine() {
 
           {/* Mobile Menu Button */}
           <Burger
+            ref={menuButton}
             opened={drawerOpened}
             onClick={toggleDrawer}
             hiddenFrom="lg"
@@ -279,7 +288,7 @@ export function NavBarMantine() {
             color="gray"
             className={tools.drawerLink}
             leftSection={<IconSearch size={18} aria-hidden />}
-            onClick={() => { spotlight.open(); closeDrawer(); }}
+            onClick={() => openFromDrawer(spotlight.open)}
             fullWidth
             size="md"
             justify="flex-start"
@@ -342,7 +351,7 @@ export function NavBarMantine() {
             <Button
               variant="filled"
               size="md"
-              onClick={() => { handleLoginOpen(); closeDrawer(); }}
+              onClick={() => openFromDrawer(handleLoginOpen)}
               leftSection={<IconUser size={18} />}
               style={{
                 backgroundColor: GT_COLORS.techGold,

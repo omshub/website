@@ -11,21 +11,20 @@ Run commands from the repository root. For the app and a first test, use the
   [local database setup](../local/README.md) on the host instead.
 - For a [Nix](https://nixos.org/) shell, [install Nix](https://nixos.org/download/),
   enable `nix-command` and `flakes`, then run `nix develop`. The first run
-  fetches the inputs in [flake.lock](../flake.lock) and builds pnpm. Run the
-  standard setup inside the shell, skipping nvm and Corepack. When changing
+  fetches the inputs in [flake.lock](../flake.lock) and downloads the pnpm
+  version in `package.json`. Start with `pnpm install --frozen-lockfile`
+  inside the shell. When changing
   tool versions, update [flake.nix](../flake.nix), run `nix flake update` and
   check `node --version` and `pnpm --version` inside the shell.
 
 ## Storybook
 
 After the app install, add the [Storybook workspace](../.storybook/package.json)
-only if you need [component stories](../src/stories). On a fresh checkout,
-`next typegen` creates the `next-env.d.ts` declarations needed for CSS imports
-without starting the site or running a build.
+only if you need [component stories](../src/stories). The story type check
+runs `next typegen` to create `next-env.d.ts` without starting the site.
 
 ```sh
 pnpm --filter ./.storybook install --frozen-lockfile
-pnpm exec next typegen
 pnpm typecheck:stories
 ```
 
@@ -34,6 +33,9 @@ Run `pnpm storybook` to preview stories at <http://localhost:6006> or
 
 ## App commands
 
+- Run `pnpm typecheck` to check the app with TypeScript 7. The story type check
+  uses the same compiler. ESLint and Storybook plugins use TypeScript 6 for
+  its compiler API.
 - Use `pnpm dev:debug` instead of `pnpm dev` for the Node.js inspector.
 - For a production preview, run `pnpm build` and then `pnpm start`.
 - `pnpm prettier` rewrites files. `pnpm fmt` formats and then lints the project.
