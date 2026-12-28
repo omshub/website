@@ -36,6 +36,7 @@ import {
   IconInfoCircle,
   IconUser,
   IconCheck,
+  IconTable,
 } from '@tabler/icons-react';
 import { useAuth } from '@/context/AuthContext';
 import { useMenu } from '@/context/MenuContext';
@@ -46,6 +47,7 @@ import tools from './StudentTools.module.css';
 const navLinks = [
   { label: 'Recents', href: '/recents', icon: IconClock },
   { label: 'Schedule', href: '/schedule', icon: IconCalendar },
+  { label: 'Compare', href: '/compare', icon: IconTable },
   ...studentResourceLinks,
   { label: 'About', href: '/about', icon: IconInfoCircle },
 ];
@@ -114,7 +116,7 @@ export function NavBarMantine() {
             </SiteLink>
 
             {/* Desktop Navigation */}
-            <Group gap={4} visibleFrom="lg" component="nav" aria-label="Main" wrap="nowrap">
+            <Group gap={4} visibleFrom="lg" component="nav" aria-label="Main" wrap="nowrap" className={tools.mainNav}>
               {navLinks.map((link) => (
                 <Button
                   key={link.href}
@@ -125,6 +127,7 @@ export function NavBarMantine() {
                   size="sm"
                   px="xs"
                   fw={600}
+                  className={tools.navLink}
                 >
                   {link.label}
                 </Button>
@@ -133,14 +136,14 @@ export function NavBarMantine() {
           </Group>
 
           {/* Right Side Actions */}
-          <Group gap="sm" visibleFrom="sm" wrap="nowrap">
+          <Group gap="sm" visibleFrom="sm" wrap="nowrap" className={tools.headerActions}>
             {/* Search Button */}
             <Button
               className={tools.search}
               variant="default"
               leftSection={<IconSearch size={16} aria-hidden />}
               rightSection={
-                <Group gap={4}>
+                <Group gap={4} className={tools.searchShortcut}>
                   <Kbd size="xs" style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: 'white', border: 'none' }}>⌘</Kbd>
                   <Kbd size="xs" style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: 'white', border: 'none' }}>K</Kbd>
                 </Group>

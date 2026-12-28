@@ -142,6 +142,29 @@ header .frame nav a:focus-visible {
   background: #16496d;
 }
 
+@media (min-width: 75em) and (max-width: 87.99em) {
+  .frame .mainNav {
+    gap: 2px;
+  }
+
+  .frame .navLink {
+    padding-inline: 0.35rem;
+    font-size: 0.8125rem;
+  }
+
+  .frame .headerActions {
+    gap: 0.5rem;
+  }
+
+  .frame .search {
+    padding-inline: 0.35rem;
+  }
+
+  .frame .searchShortcut {
+    display: none;
+  }
+}
+
 .trail .frame a {
   text-underline-offset: 0.2em;
 }

@@ -20,6 +20,7 @@ const EXCLUDED_PATHS = [
   '/user/*',
   '/auth/*',
   '/availability',
+  '/compare',
   '/login*',
   '/signin*',
   '/mock*',
@@ -60,6 +61,7 @@ module.exports = {
   },
   transform: async (config, path) => {
     if (/^\/planner[/?#]/.test(path)) return null;
+    if (/^\/compare(?:[/?#]|$)/.test(path)) return null;
     // Higher priority for individual course pages
     if (path.startsWith('/course/') && path !== '/course') {
       return {

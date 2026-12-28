@@ -1,5 +1,6 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
+import type { CompareReviewRow } from '../courseCompare';
 
 type ReviewRow = Database['public']['Tables']['reviews']['Row'];
 
@@ -40,6 +41,35 @@ export const PUBLIC_REVIEW_COLUMNS = [
   'modified_at',
 ].join(',');
 
+const COMPARE_TERM_COLUMNS = [
+  'course_id',
+  'year',
+  'semester',
+] as const satisfies readonly (keyof ReviewRow)[];
+
+const COMPARE_LOGISTICS_COLUMNS = [
+  'has_group_projects',
+  'has_writing_assignments',
+  'has_exams_quizzes',
+  'has_mandatory_readings',
+  'has_programming_assignments',
+  'has_provided_dev_env',
+  'has_relevant_work_experience',
+] as const satisfies readonly (keyof ReviewRow)[];
+
+export const PUBLIC_REVIEW_COMPARE_TERM_COLUMNS: string =
+  COMPARE_TERM_COLUMNS.join(',');
+
+export const PUBLIC_REVIEW_COMPARE_COLUMNS: string = [
+  ...COMPARE_TERM_COLUMNS,
+  ...COMPARE_LOGISTICS_COLUMNS,
+].join(',');
+
+export const MAX_PUBLIC_COMPARE_COURSES = 3;
+export const PUBLIC_REVIEW_COMPARE_PAGE_SIZE = 200;
+export const MAX_PUBLIC_REVIEW_COMPARE_PAGES = 50;
+export const MAX_PUBLIC_REVIEW_COMPARE_ROWS = 5000;
+
 export const PUBLIC_REVIEW_REVALIDATE_SECONDS = 21600;
 export const RECENT_REVIEWS_CACHE_TAG = 'reviews:recent';
 export const MAX_PUBLIC_REVIEW_LIMIT = 50;
@@ -78,7 +108,7 @@ export const EMPTY_PUBLIC_REVIEW_PAGE: PublicReviewPage = {
 
 export function toPublicReviewPage(
   rows: PublicReviewRow[],
-  limit: number
+  limit: number,
 ): PublicReviewPage {
   return {
     reviews: rows.slice(0, limit),
@@ -86,7 +116,7 @@ export function toPublicReviewPage(
   };
 }
 
-function createPublicReadClient(tags: string[]) {
+function createPublicReadClient(tags: string[]): SupabaseClient<Database> {
   const cachedFetch: typeof fetch = async (input, init) => {
     if (Date.now() < restrictedUntil) {
       throw new Error('Supabase public reads are temporarily restricted');
@@ -119,7 +149,7 @@ function createPublicReadClient(tags: string[]) {
         persistSession: false,
       },
       global: { fetch: cachedFetch },
-    }
+    },
   );
 }
 
@@ -152,10 +182,7 @@ export async function getPublicReviewsPage({
   if (normalizedSearch) query = query.ilike('body', `%${normalizedSearch}%`);
 
   // Request one extra row to determine hasMore without an exact COUNT query.
-  const { data, error } = await query.range(
-    safeOffset,
-    safeOffset + safeLimit
-  );
+  const { data, error } = await query.range(safeOffset, safeOffset + safeLimit);
 
   if (error) {
     throw new Error(`Failed to fetch public reviews: ${error.message}`);
@@ -163,6 +190,166 @@ export async function getPublicReviewsPage({
 
   return toPublicReviewPage(
     (data ?? []) as unknown as PublicReviewRow[],
-    safeLimit
+    safeLimit,
   );
+}
+
+/**
+ * Read the compact public review projection for up to three compared courses
+ * in deterministic, bounded batches. Columns are checked against the current
+ * reviews row type and include only term values and current course logistics;
+ * reviewer identity, review bodies, and optional review-detail migrations are
+ * not requested. If the logistics columns are unavailable, fall back to the
+ * published term columns so the comparison stays useful and reports logistics
+ * as unavailable instead of pretending there were no reports.
+ */
+export interface PublicReviewCompareRead {
+  rows: CompareReviewRow[];
+  logisticsAvailable: boolean;
+}
+
+class PublicReviewQueryError extends Error {
+  readonly projectionUnavailable: boolean;
+
+  constructor(message: string, projectionUnavailable: boolean) {
+    super(message);
+    this.name = 'PublicReviewQueryError';
+    this.projectionUnavailable = projectionUnavailable;
+  }
+}
+
+function isUnavailableProjection(error: {
+  code?: string | null;
+  message?: string;
+}): boolean {
+  return (
+    error.code === '42501' ||
+    error.code === '42703' ||
+    error.code === 'PGRST204' ||
+    /permission denied|does not exist|schema cache/i.test(error.message ?? '')
+  );
+}
+
+function queryFailure(error: { code?: string | null; message?: string }) {
+  return new PublicReviewQueryError(
+    `Failed to fetch public review comparison rows: ${error.message}`,
+    isUnavailableProjection(error),
+  );
+}
+
+function incompleteFailure() {
+  return new PublicReviewQueryError(
+    'Failed to fetch public review comparison rows: incomplete page result',
+    false,
+  );
+}
+
+function limitFailure() {
+  return new PublicReviewQueryError(
+    'Failed to fetch public review comparison rows: bounded request limit exceeded',
+    false,
+  );
+}
+
+async function readCompareProjection(
+  supabase: SupabaseClient<Database>,
+  columns: string,
+  courseIds: string[],
+): Promise<CompareReviewRow[]> {
+  const rows: CompareReviewRow[] = [];
+  let expectedTotal: number | null = null;
+  let pages = 0;
+
+  while (true) {
+    if (pages >= MAX_PUBLIC_REVIEW_COMPARE_PAGES) throw limitFailure();
+    if (rows.length >= MAX_PUBLIC_REVIEW_COMPARE_ROWS) throw limitFailure();
+
+    const remainingBudget = MAX_PUBLIC_REVIEW_COMPARE_ROWS - rows.length;
+    const requested = Math.min(
+      PUBLIC_REVIEW_COMPARE_PAGE_SIZE,
+      remainingBudget,
+    );
+    const offset = rows.length;
+    const { data, error, count } = await supabase
+      .from('reviews')
+      .select(columns, pages === 0 ? { count: 'exact' } : undefined)
+      .in('course_id', courseIds)
+      .order('course_id', { ascending: true })
+      .order('year', { ascending: false })
+      .order('semester', { ascending: false })
+      .order('id', { ascending: true })
+      .range(offset, offset + requested - 1);
+    pages += 1;
+
+    if (error) throw queryFailure(error);
+    const pageRows = Array.isArray(data)
+      ? (data as unknown as CompareReviewRow[])
+      : [];
+    if (pages === 1) {
+      expectedTotal =
+        typeof count === 'number' && Number.isInteger(count) && count >= 0
+          ? count
+          : null;
+      if (
+        expectedTotal !== null &&
+        expectedTotal > MAX_PUBLIC_REVIEW_COMPARE_ROWS
+      ) {
+        throw limitFailure();
+      }
+    }
+    if (pageRows.length === 0) {
+      if (expectedTotal === null) return rows;
+      if (rows.length === expectedTotal) return rows;
+      throw incompleteFailure();
+    }
+
+    rows.push(...pageRows);
+    if (expectedTotal !== null) {
+      if (rows.length > expectedTotal) throw incompleteFailure();
+      if (rows.length === expectedTotal) return rows;
+    }
+  }
+}
+
+export async function getPublicReviewCompareRows(
+  courseIds: string[],
+): Promise<PublicReviewCompareRead> {
+  const normalized = Array.from(
+    new Set(
+      courseIds
+        .map((id) => id.trim().toUpperCase())
+        .filter((id) => id.length > 0),
+    ),
+  ).slice(0, MAX_PUBLIC_COMPARE_COURSES);
+  if (normalized.length === 0) return { rows: [], logisticsAvailable: true };
+
+  const supabase = createPublicReadClient(
+    normalized.map((courseId) => courseReviewsCacheTag(courseId)),
+  );
+  try {
+    return {
+      rows: await readCompareProjection(
+        supabase,
+        PUBLIC_REVIEW_COMPARE_COLUMNS,
+        normalized,
+      ),
+      logisticsAvailable: true,
+    };
+  } catch (error) {
+    if (
+      !(error instanceof PublicReviewQueryError) ||
+      !error.projectionUnavailable
+    ) {
+      throw error;
+    }
+  }
+
+  return {
+    rows: await readCompareProjection(
+      supabase,
+      PUBLIC_REVIEW_COMPARE_TERM_COLUMNS,
+      normalized,
+    ),
+    logisticsAvailable: false,
+  };
 }
