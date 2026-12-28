@@ -19,7 +19,6 @@ import {
   Container,
   Kbd,
   Divider,
-  ThemeIcon,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { spotlight } from '@mantine/spotlight';
@@ -27,7 +26,6 @@ import {
   IconSun,
   IconMoon,
   IconDeviceDesktop,
-  IconBrandGithub,
   IconChevronDown,
   IconLogout,
   IconFileText,
@@ -38,16 +36,11 @@ import {
   IconInfoCircle,
   IconUser,
   IconCheck,
-  IconExternalLink,
-  IconBug,
-  IconSparkles,
-  IconTable,
-  IconFlag,
 } from '@tabler/icons-react';
 import { useAuth } from '@/context/AuthContext';
 import { useMenu } from '@/context/MenuContext';
 import { GT_COLORS } from '@/lib/theme';
-import { studentResourceLinks, useStudentResourcePage } from './studentResourceLinks';
+import { studentResourceLinks } from './studentResourceLinks';
 import tools from './StudentTools.module.css';
 
 const navLinks = [
@@ -64,7 +57,6 @@ const themeChoices = [
 ] as const;
 
 export function NavBarMantine() {
-  const localOnly = useStudentResourcePage();
   const pathname = usePathname();
   const [drawerOpened, { toggle: toggleDrawer, close: closeDrawer }] = useDisclosure(false);
   const [mounted, setMounted] = useState(false);
@@ -100,24 +92,13 @@ export function NavBarMantine() {
         zIndex: 100,
       }}
     >
-      <Container size="xl" className={localOnly ? tools.frame : undefined}>
-        <Group h={localOnly ? 60 : 64} justify="space-between" wrap="nowrap">
+      <Container size="xl" className={tools.frame}>
+        <Group h="var(--site-header-height)" justify="space-between" wrap="nowrap">
           {/* Logo and Nav Links */}
           <Group gap="lg" wrap="nowrap">
             <SiteLink href="/" style={{ textDecoration: 'none' }}>
               <Group gap="xs" wrap="nowrap">
-                {localOnly ? (
-                  <IconBook size={28} color="#d8b975" aria-hidden />
-                ) : (
-                  <ThemeIcon
-                    size={36}
-                    radius="md"
-                    variant="gradient"
-                    gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
-                  >
-                    <IconBook size={20} color={GT_COLORS.navy} />
-                  </ThemeIcon>
-                )}
+                <IconBook size={28} color="#d8b975" aria-hidden />
                 <Text size="xl" fw={700} c="white">
                   <Text component="span" style={{ color: GT_COLORS.techGold }} inherit>OMS</Text>Hub
                 </Text>
@@ -134,19 +115,8 @@ export function NavBarMantine() {
                   aria-current={pathname === link.href ? 'page' : undefined}
                   variant="subtle"
                   size="sm"
-                  h={localOnly ? undefined : 44}
                   px="xs"
                   fw={600}
-                  styles={localOnly ? undefined : {
-                    root: {
-                      color: 'rgba(255,255,255,0.85)',
-                      boxShadow: pathname === link.href ? `inset 0 -3px ${GT_COLORS.techGold}` : undefined,
-                      '&:hover': {
-                        backgroundColor: 'rgba(255,255,255,0.1)',
-                        color: 'white',
-                      },
-                    },
-                  }}
                 >
                   {link.label}
                 </Button>
@@ -158,7 +128,7 @@ export function NavBarMantine() {
           <Group gap="sm" visibleFrom="sm" wrap="nowrap">
             {/* Search Button */}
             <Button
-              className={localOnly ? tools.search : undefined}
+              className={tools.search}
               variant="default"
               leftSection={<IconSearch size={16} aria-hidden />}
               rightSection={
@@ -168,92 +138,9 @@ export function NavBarMantine() {
                 </Group>
               }
               onClick={() => spotlight.open()}
-              styles={localOnly ? undefined : {
-                root: {
-                  backgroundColor: 'rgba(255,255,255,0.08)',
-                  borderColor: 'rgba(255,255,255,0.15)',
-                  color: 'rgba(255,255,255,0.7)',
-                  '&:hover': {
-                    backgroundColor: 'rgba(255,255,255,0.12)',
-                    borderColor: 'rgba(255,255,255,0.25)',
-                  },
-                },
-              }}
             >
-              {localOnly ? 'Search courses' : 'Search courses...'}
+              Search courses
             </Button>
-
-            {!localOnly && <Divider orientation="vertical" color="rgba(255,255,255,0.15)" h={24} style={{ alignSelf: 'center' }} />}
-
-            {!localOnly && <Menu shadow="md" width={220} position="bottom-end" radius="md">
-              <Menu.Target>
-                <ActionIcon
-                  variant="subtle"
-                  title="GitHub"
-                  styles={{
-                    root: {
-                      color: 'rgba(255,255,255,0.7)',
-                      '&:hover': {
-                        backgroundColor: 'rgba(255,255,255,0.1)',
-                        color: 'white',
-                      },
-                    },
-                  }}
-                >
-                  <IconBrandGithub size={18} />
-                </ActionIcon>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Label>GitHub</Menu.Label>
-                <Menu.Item
-                  leftSection={<IconExternalLink size={16} />}
-                  component="a"
-                  href="https://github.com/omshub/website/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  View Repository
-                </Menu.Item>
-                <Menu.Divider />
-                <Menu.Label>Open an Issue</Menu.Label>
-                <Menu.Item
-                  leftSection={<IconBug size={16} />}
-                  component="a"
-                  href="https://github.com/omshub/website/issues/new?template=bug_report.yml"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Report a Bug
-                </Menu.Item>
-                <Menu.Item
-                  leftSection={<IconSparkles size={16} />}
-                  component="a"
-                  href="https://github.com/omshub/website/issues/new?template=feature_request.yml"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Request a Feature
-                </Menu.Item>
-                <Menu.Item
-                  leftSection={<IconTable size={16} />}
-                  component="a"
-                  href="https://github.com/omshub/website/issues/new?template=course_data.yml"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Report Course Data Issue
-                </Menu.Item>
-                <Menu.Item
-                  leftSection={<IconFlag size={16} />}
-                  component="a"
-                  href="https://github.com/omshub/website/issues/new?template=flag_review.yml"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Flag Inappropriate Review
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>}
 
             <Menu shadow="md" width={160} position="bottom-end" radius="md">
               <Menu.Target>
@@ -261,16 +148,8 @@ export function NavBarMantine() {
                   variant="subtle"
                   title="Change theme"
                   aria-label="Change theme"
-                  className={localOnly ? tools.theme : undefined}
-                  styles={localOnly ? { root: { color: 'white' } } : {
-                    root: {
-                      color: 'rgba(255,255,255,0.7)',
-                      '&:hover': {
-                        backgroundColor: 'rgba(255,255,255,0.1)',
-                        color: 'white',
-                      },
-                    },
-                  }}
+                  className={tools.theme}
+                  styles={{ root: { color: 'white' } }}
                 >
                   <ThemeGlyph size={18} aria-hidden />
                 </ActionIcon>
@@ -380,51 +259,32 @@ export function NavBarMantine() {
       <Drawer
         opened={drawerOpened}
         onClose={closeDrawer}
-        size={localOnly ? 'min(24rem, 100%)' : '100%'}
+        size={384}
         padding="lg"
         closeButtonProps={{ 'aria-label': 'Close menu' }}
-        classNames={localOnly ? {
+        classNames={{
           content: tools.drawer,
           header: tools.drawerHeader,
           title: tools.drawerTitle,
           close: tools.close,
-        } : undefined}
-        title={localOnly ? 'Navigation' :
-          <Group gap="xs">
-            <ThemeIcon
-              size={32}
-              radius="md"
-              variant="gradient"
-              gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
-            >
-              <IconBook size={18} color={GT_COLORS.navy} />
-            </ThemeIcon>
-            <Text size="xl" fw={700}>
-              <Text component="span" style={{ color: GT_COLORS.techGold }} inherit>OMS</Text>Hub
-            </Text>
-          </Group>
-        }
+        }}
+        title="Navigation"
         hiddenFrom="lg"
         zIndex={1000}
-        styles={localOnly ? undefined : {
-          header: {
-            borderBottom: `1px solid var(--mantine-color-gray-2)`,
-          },
-        }}
       >
         <Stack gap="xs">
           {/* Search */}
           <Button
             variant="subtle"
             color="gray"
-            className={localOnly ? tools.drawerLink : undefined}
+            className={tools.drawerLink}
             leftSection={<IconSearch size={18} aria-hidden />}
             onClick={() => { spotlight.open(); closeDrawer(); }}
             fullWidth
             size="md"
             justify="flex-start"
           >
-            {localOnly ? 'Search courses' : 'Search courses...'}
+            Search courses
           </Button>
 
           <Divider />
@@ -441,7 +301,7 @@ export function NavBarMantine() {
               fullWidth
               justify="flex-start"
               size="md"
-              className={localOnly ? tools.drawerLink : undefined}
+              className={tools.drawerLink}
               leftSection={<link.icon size={18} aria-hidden />}
               onClick={closeDrawer}
             >
@@ -453,7 +313,7 @@ export function NavBarMantine() {
 
           {/* Actions */}
           <Stack gap="xs">
-            <Text size="sm" fw={600} c={localOnly ? 'var(--st-ink)' : 'dimmed'}>Theme</Text>
+            <Text size="sm" fw={600} c="var(--st-ink)">Theme</Text>
             <Group gap="xs" role="group" aria-label="Theme">
               {themeChoices.map(({ value, label, icon: Icon }) => {
                 const selected = currentTheme?.value === value;
@@ -476,81 +336,6 @@ export function NavBarMantine() {
           </Stack>
 
           <Divider />
-
-          {!localOnly && <Stack gap="xs">
-            <Text size="sm" fw={500} c="dimmed">GitHub</Text>
-            <Button
-              variant="subtle"
-              color="gray"
-              component="a"
-              href="https://github.com/omshub/website/"
-              target="_blank"
-              rel="noopener noreferrer"
-              fullWidth
-              justify="flex-start"
-              size="md"
-              leftSection={<IconExternalLink size={18} />}
-            >
-              View Repository
-            </Button>
-            <Button
-              variant="subtle"
-              color="gray"
-              component="a"
-              href="https://github.com/omshub/website/issues/new?template=bug_report.yml"
-              target="_blank"
-              rel="noopener noreferrer"
-              fullWidth
-              justify="flex-start"
-              size="md"
-              leftSection={<IconBug size={18} />}
-            >
-              Report a Bug
-            </Button>
-            <Button
-              variant="subtle"
-              color="gray"
-              component="a"
-              href="https://github.com/omshub/website/issues/new?template=feature_request.yml"
-              target="_blank"
-              rel="noopener noreferrer"
-              fullWidth
-              justify="flex-start"
-              size="md"
-              leftSection={<IconSparkles size={18} />}
-            >
-              Request a Feature
-            </Button>
-            <Button
-              variant="subtle"
-              color="gray"
-              component="a"
-              href="https://github.com/omshub/website/issues/new?template=course_data.yml"
-              target="_blank"
-              rel="noopener noreferrer"
-              fullWidth
-              justify="flex-start"
-              size="md"
-              leftSection={<IconTable size={18} />}
-            >
-              Report Course Data Issue
-            </Button>
-            <Button
-              variant="subtle"
-              color="gray"
-              component="a"
-              href="https://github.com/omshub/website/issues/new?template=flag_review.yml"
-              target="_blank"
-              rel="noopener noreferrer"
-              fullWidth
-              justify="flex-start"
-              size="md"
-              leftSection={<IconFlag size={18} />}
-            >
-              Flag Inappropriate Review
-            </Button>
-            <Divider />
-          </Stack>}
 
           {/* Auth */}
           {!loading && !user && (
