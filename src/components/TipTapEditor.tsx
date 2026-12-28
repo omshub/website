@@ -239,17 +239,15 @@ function EditorToolbar({ editor }: { editor: Editor }) {
   }, [editor]);
 
   const setColor = useCallback(
-    (color: string) => {
-      editor.chain().focus().setColor(color).run();
+    (color: string | null) => {
+      if (color === null) editor.commands.unsetColor();
+      else editor.commands.setColor(color);
+      // A queued focus command can steal focus from the next popover.
+      editor.view.focus();
       setColorPopoverOpened(false);
     },
     [editor],
   );
-
-  const unsetColor = useCallback(() => {
-    editor.chain().focus().unsetColor().run();
-    setColorPopoverOpened(false);
-  }, [editor]);
 
   const active = useEditorState({
     editor,
@@ -372,7 +370,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
                   variant='subtle'
                   color='gray'
                   leftSection={<IconCircleOff size={14} />}
-                  onClick={unsetColor}
+                  onClick={() => setColor(null)}
                 >
                   Reset Color
                 </Button>

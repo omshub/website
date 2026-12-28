@@ -257,7 +257,12 @@ jest.mock('@tiptap/react', () => ({
       isActive: jest.fn(() => false),
       getAttributes: jest.fn(() => ({ color: '#000000' })),
       getHTML: jest.fn(() => '<p>body</p>'),
-      commands: { setContent: jest.fn() },
+      commands: {
+        setContent: jest.fn(),
+        setColor: jest.fn(),
+        unsetColor: jest.fn(),
+      },
+      view: { focus: jest.fn() },
       isEmpty: true,
     };
     options?.onUpdate?.({ editor });

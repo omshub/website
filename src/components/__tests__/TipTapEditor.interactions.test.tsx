@@ -46,9 +46,14 @@ it('exposes the editable review, tracks formatting and returns focus without los
   const link = screen.getByRole('button', { name: /Add Link/ });
   fireEvent.click(link);
   expect(link).toHaveAttribute('aria-expanded', 'true');
-  await waitFor(() =>
-    expect(screen.getByRole('textbox', { name: 'Link URL' })).toHaveFocus(),
-  );
+  const url = await screen.findByRole('textbox', { name: 'Link URL' });
+  await waitFor(() => expect(url).toHaveFocus());
+  await act(async () => {
+    const frame = Promise.withResolvers<number>();
+    requestAnimationFrame(frame.resolve);
+    await frame.promise;
+  });
+  expect(url).toHaveFocus();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(link).toHaveAttribute('aria-expanded', 'false');
   const heading = screen.getByRole('button', { name: 'Heading 2' });
