@@ -9,7 +9,7 @@ import { getProgress, programs, type Plan } from './_lib';
 import { courseHours, type Workloads } from './_lib/workload';
 import { catalog } from './storage';
 import { CreditKey, Requirements } from './Requirements';
-import { Timeline, semesterChoices } from './Timeline';
+import { Timeline, place, semesterChoices } from './Timeline';
 import CoursePicker from './CoursePicker';
 import PlanCost, { pricePlan } from './PlanCost';
 import styles from './planner.module.css';
@@ -84,6 +84,12 @@ function ProgramPlan({
   const search = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const returnTo = useRef<HTMLElement | string | null>(null);
+  const siblings = existing
+    ? plan.items.filter((item) => item.term === existing.term)
+    : [];
+  const position = existing
+    ? siblings.findIndex((item) => item.courseId === existing.courseId)
+    : -1;
 
   useEffect(() => {
     if (courseId) focusAtTop(heading.current);
@@ -94,6 +100,7 @@ function ProgramPlan({
   }, [courseId]);
 
   function change(next: Plan, announcement: string) {
+    if (next === plan) return;
     setPrevious(plan);
     update(next);
     setMessage(announcement);
@@ -133,6 +140,22 @@ function ProgramPlan({
         { ...plan, target: value },
         `Weekly target set to ${value} hours.`,
       );
+  }
+
+  function moveWithin(direction: -1 | 1) {
+    if (!existing || !course) return;
+    const next = place(
+      plan,
+      existing.courseId,
+      existing.term,
+      position + direction,
+    );
+    if (next === plan) return;
+    change(
+      next,
+      `Moved ${course.code} ${direction < 0 ? 'up' : 'down'} in ${getTermLabel(existing.term)}.`,
+    );
+    heading.current?.focus();
   }
 
   return (
@@ -350,21 +373,41 @@ function ProgramPlan({
                   Cancel comparison
                 </button>
                 {existing && (
-                  <button
-                    type='button'
-                    onClick={() => {
-                      change(
-                        {
-                          ...plan,
-                          items: plan.items.filter((item) => item !== existing),
-                        },
-                        `Removed ${course.code}.`,
-                      );
-                      close(heading.current);
-                    }}
-                  >
-                    Remove course
-                  </button>
+                  <>
+                    <button
+                      type='button'
+                      disabled={position <= 0}
+                      aria-label={`Move ${course.code} up in ${getTermLabel(existing.term)}`}
+                      onClick={() => moveWithin(-1)}
+                    >
+                      Move up
+                    </button>
+                    <button
+                      type='button'
+                      disabled={position >= siblings.length - 1}
+                      aria-label={`Move ${course.code} down in ${getTermLabel(existing.term)}`}
+                      onClick={() => moveWithin(1)}
+                    >
+                      Move down
+                    </button>
+                    <button
+                      type='button'
+                      onClick={() => {
+                        change(
+                          {
+                            ...plan,
+                            items: plan.items.filter(
+                              (item) => item !== existing,
+                            ),
+                          },
+                          `Removed ${course.code}.`,
+                        );
+                        close(heading.current);
+                      }}
+                    >
+                      Remove course
+                    </button>
+                  </>
                 )}
               </div>
             </>

@@ -93,6 +93,70 @@ test('shows the exact snapshot and disclosure before copying and never changes t
   expect(window.fetch).not.toHaveBeenCalled();
 });
 
+test('preview, copy and read-only links preserve deliberate within-term order without private fields', async () => {
+  const ordered = {
+    ...plan,
+    items: [
+      { term: '202708', courseId: 'CS-7641', completed: true },
+      { term: '202702', courseId: 'CS-6601', completed: false },
+      { term: '202702', courseId: 'CS-6515', completed: false },
+    ],
+  };
+  const link = shareSnapshot(ordered);
+  expect(link?.hash).toBe(
+    '#plan=v1.cs.ai.3.202702~CS-6601.202702~CS-6515.202708~CS-7641',
+  );
+  expect(link?.hash).not.toMatch(/completed|shortlist|target/);
+  const preview = render(
+    <MantineProvider>
+      <SharePlan plan={ordered} workloads={{}} />
+    </MantineProvider>,
+  );
+  click('Share plan');
+  const dialog = await screen.findByRole('dialog', { name: 'Share plan' });
+  await waitFor(() => expect(dialog).toBeVisible());
+  expect(
+    within(dialog)
+      .getAllByRole('term')
+      .map((dt) => dt.textContent),
+  ).toEqual(['Spring 2027', 'Fall 2027']);
+  const spring = within(dialog).getByText('Spring 2027').parentElement;
+  expect(spring).toHaveTextContent(/CS 6601.*CS 6515/);
+  expect(spring).not.toHaveTextContent(/CS 6515.*CS 6601/);
+  click('Copy link');
+  expect(await within(dialog).findByText('Link copied.')).toBeVisible();
+  expect(writeText).toHaveBeenCalledWith(
+    `http://localhost/planner${link?.hash}`,
+  );
+  preview.unmount();
+
+  const onCopy = jest.fn();
+  window.history.replaceState(null, '', `/planner${link?.hash}`);
+  render(
+    <PlanLinkBoundary onCopy={onCopy} workloads={{}}>
+      Private draft
+    </PlanLinkBoundary>,
+  );
+  const reader = within(document.body);
+  const sharedSpring = reader.getByText('Spring 2027').parentElement;
+  expect(sharedSpring).toHaveTextContent(/CS 6601.*CS 6515/);
+  expect(sharedSpring).not.toHaveTextContent(/CS 6515.*CS 6601/);
+  expect(document.body).not.toHaveTextContent(
+    /Completed|Shortlist|target|tuition/i,
+  );
+  expect(screen.queryByText('CS 6200')).toBeNull();
+  click('Make a copy on this device');
+  expect(onCopy).toHaveBeenCalledWith({
+    program: 'cs',
+    track: 'ai',
+    items: [
+      { term: '202702', courseId: 'CS-6601', completed: false },
+      { term: '202702', courseId: 'CS-6515', completed: false },
+      { term: '202708', courseId: 'CS-7641', completed: false },
+    ],
+  });
+});
+
 test.each(
   Object.values(programs).flatMap(({ id, tracks }) =>
     tracks.map(({ id: track, name }) => [id, track, name]),
