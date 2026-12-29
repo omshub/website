@@ -84,7 +84,7 @@ it.each([
   { id: 'guest', is_anonymous: true },
   { id: 'student', is_anonymous: false },
 ])(
-  'keeps preview plans local across #saved, sign-in, tab recovery and shared imports for %j',
+  'keeps plans local with profile saving off across #saved, sign-in, tab recovery and shared imports for %j',
   (user) => {
     jest.replaceProperty(process, 'env', {
       ...process.env,
@@ -98,7 +98,7 @@ it.each([
     useAuth.mockReturnValue({ user });
     const first = render(page(false));
     expect(
-      screen.getByText(/Profile saving is unavailable in this preview/),
+      screen.getByText('Profile saving is unavailable, even if you sign in.'),
     ).toBeVisible();
     expect(screen.queryByText(/Sign in to save private plans/)).toBeNull();
     expect(screen.queryByText('My plans')).toBeNull();

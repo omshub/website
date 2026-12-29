@@ -77,6 +77,7 @@ beforeEach(() => {
     VERCEL: '1',
     VERCEL_ENV: 'production',
     VERCEL_TARGET_ENV: 'production',
+    PRIVATE_PLANS_ENABLED: 'true',
     NEXT_PUBLIC_SUPABASE_URL: 'https://account.invalid',
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic',
   });
@@ -97,11 +98,17 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
-it.each([true, false])(
-  'rejects every preview operation before session refresh or auth, signed in: %s',
-  async (signedIn) => {
-    process.env.VERCEL_ENV = 'preview';
-    process.env.VERCEL_TARGET_ENV = 'preview';
+it.each([
+  { environment: 'preview', signedIn: true },
+  { environment: 'preview', signedIn: false },
+  { environment: 'production', signedIn: true },
+  { environment: 'production', signedIn: false },
+])(
+  'blocks all private operations before auth in opted-in preview or default production: %j',
+  async ({ environment, signedIn }) => {
+    process.env.VERCEL_ENV = environment;
+    process.env.VERCEL_TARGET_ENV = environment;
+    if (environment === 'production') delete process.env.PRIVATE_PLANS_ENABLED;
     if (!signedIn) mockClaims.mockResolvedValue({ data: null });
     const headers: Record<string, string> = { 'x-vercel-env': 'production' };
     if (signedIn) headers.cookie = 'sb-test-auth-token=synthetic';
@@ -136,6 +143,8 @@ it.each([
   {},
   { VERCEL: '1' },
   { VERCEL_ENV: 'production' },
+  { VERCEL: '1', VERCEL_ENV: 'production', PRIVATE_PLANS_ENABLED: 'false' },
+  { VERCEL: '1', VERCEL_ENV: 'production', PRIVATE_PLANS_ENABLED: '1' },
   { VERCEL: '1', VERCEL_ENV: 'staging' },
   { VERCEL: '1', VERCEL_ENV: 'production', VERCEL_TARGET_ENV: 'preview' },
   { NODE_ENV: 'development', OMSHUB_LOCAL_DATA: '1' },
@@ -151,10 +160,11 @@ it.each([
     VERCEL_ENV: 'preview',
   },
 ] as const)(
-  'fails closed with ambiguous deployment metadata %j',
+  'fails closed without both production metadata and explicit opt-in %j',
   async (env) => {
     jest.replaceProperty(process, 'env', {
       NODE_ENV: 'production',
+      PRIVATE_PLANS_ENABLED: 'true',
       NEXT_PUBLIC_SUPABASE_URL: 'https://account.invalid',
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic',
       ...env,

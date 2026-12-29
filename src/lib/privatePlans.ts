@@ -9,6 +9,7 @@ export function privatePlansEnabled() {
     VERCEL_TARGET_ENV !== undefined
   ) {
     return (
+      process.env.PRIVATE_PLANS_ENABLED === 'true' &&
       VERCEL === '1' &&
       VERCEL_ENV === 'production' &&
       (VERCEL_TARGET_ENV === undefined || VERCEL_TARGET_ENV === 'production')

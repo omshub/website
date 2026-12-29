@@ -299,9 +299,7 @@ export default function PlanShelf({
           </div>
         )}
         {!privatePlans ? (
-          <span>
-            Profile saving is unavailable in this preview, even if you sign in.
-          </span>
+          <span>Profile saving is unavailable, even if you sign in.</span>
         ) : (
           !signedIn &&
           hasSupabaseBrowserConfig() && (
