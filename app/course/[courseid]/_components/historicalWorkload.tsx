@@ -1,8 +1,24 @@
 import 'server-only';
 import { connection } from 'next/server';
+import type { ReactElement } from 'react';
 import { isRecord } from '@/lib/typeGuards';
 import styles from './historicalWorkload.module.css';
 import WorkloadReading from './WorkloadReading';
+
+const seasons = ['Spring', 'Summer', 'Fall'];
+
+export type SurveyTerm = {
+  term: string;
+  slot: number;
+  section: string;
+  hours: number;
+  responses: number;
+};
+
+export type HistoricalWorkload = {
+  timeline: SurveyTerm[] | null;
+  content: ReactElement;
+} | null;
 
 function eligibleCourse(id: unknown): id is string {
   return (
@@ -23,7 +39,7 @@ function coveredTerm(term: unknown): term is string {
   );
 }
 
-function previewSection(input: unknown, courseId: string) {
+function previewTerms(input: unknown, courseId: string) {
   if (
     !isRecord(input) ||
     Object.keys(input).length !== 5 ||
@@ -41,7 +57,8 @@ function previewSection(input: unknown, courseId: string) {
   )
     return null;
 
-  let match = null;
+  const previous = new Map<string, number>();
+  const terms: SurveyTerm[] = [];
   for (const row of input.sections) {
     if (!Array.isArray(row) || row.length !== 5) return null;
     const [id, term, section, hoursPerWeek, responses] = row;
@@ -59,14 +76,20 @@ function previewSection(input: unknown, courseId: string) {
       responses <= 0
     )
       return null;
-    if (id !== courseId) continue;
-    if (match) return null;
-    match = { term, section, hoursPerWeek, responses };
+    const [season, year] = term.split(' ');
+    const slot = Number(year) * 3 + seasons.indexOf(season);
+    if (slot <= (previous.get(id) ?? -1)) return null;
+    previous.set(id, slot);
+    if (id === courseId) {
+      terms.push({ term, slot, section, hours: hoursPerWeek, responses });
+    }
   }
-  return match;
+  return terms;
 }
 
-export async function historicalWorkload(courseId: string) {
+export async function historicalWorkload(
+  courseId: string,
+): Promise<HistoricalWorkload> {
   if (
     process.env.VERCEL !== '1' ||
     process.env.VERCEL_ENV !== 'preview' ||
@@ -85,41 +108,44 @@ export async function historicalWorkload(courseId: string) {
   } catch {
     return null;
   }
-  const row = previewSection(input, courseId);
-  if (!row) return null;
-  const { term, section, responses, hoursPerWeek } = row;
-  return (
-    <section
-      className={styles.survey}
-      aria-label='Historical CIOS workload'
-      data-clarity-mask='true'
-      data-nosnippet=''
-    >
-      <WorkloadReading
-        label={
+  const terms = previewTerms(input, courseId);
+  if (!terms?.length) return null;
+  const timeline = terms.length >= 4 ? terms : null;
+  const latest = terms[terms.length - 1];
+  return {
+    timeline,
+    content: (
+      <>
+        {!timeline && (
           <>
-            CIOS <span>{term}</span>
+            <WorkloadReading
+              label={
+                <>
+                  CIOS <span>{latest.term}</span>
+                </>
+              }
+              hours={latest.hours}
+            >
+              Section {latest.section}, {latest.responses}{' '}
+              {latest.responses === 1 ? 'response' : 'responses'}
+            </WorkloadReading>
+            <div className={styles.scale} aria-hidden='true'>
+              <span>0</span>
+              <span />
+              <span />
+              <span />
+            </div>
           </>
-        }
-        hours={hoursPerWeek}
-      >
-        Section {section}, {responses}{' '}
-        {responses === 1 ? 'response' : 'responses'}
-      </WorkloadReading>
-      <div className={styles.scale} aria-hidden='true'>
-        <span>0</span>
-        <span />
-        <span />
-        <span />
-      </div>
-      <p>
-        Georgia Tech’s Course-Instructor Opinion Survey (CIOS) asks about time
-        in class and on coursework. It’s separate from OMSHub reviews.
-      </p>
-      <p>
-        Source: Georgia Tech CIOS via SGA Course Critique. The source doesn’t
-        say how responses were combined.
-      </p>
-    </section>
-  );
+        )}
+        <p>
+          Georgia Tech’s Course-Instructor Opinion Survey (CIOS) asks about time
+          in class and on coursework. It’s separate from OMSHub reviews.
+        </p>
+        <p>
+          Source: Georgia Tech CIOS via SGA Course Critique. The source doesn’t
+          say how responses were combined.
+        </p>
+      </>
+    ),
+  };
 }

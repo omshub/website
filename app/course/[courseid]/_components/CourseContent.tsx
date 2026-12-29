@@ -45,7 +45,7 @@ import { hasScheduleReturnState } from '@/lib/scheduleReturn';
 import { useDisclosure } from '@mantine/hooks';
 import Link from 'next/link';
 import { mapSemesterTermToEmoji, mapSemesterTermToName } from '@/utilities';
-import { type ReactNode, useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import PageState from '../../../_components/PageState';
 import {
   ReviewPagination,
@@ -56,7 +56,10 @@ import { GT_COLORS } from '@/lib/theme';
 import dynamic from 'next/dynamic';
 import CourseRegistration from './CourseRegistration';
 import WorkloadReading from './WorkloadReading';
+import type { HistoricalWorkload } from './historicalWorkload';
 import styles from './historicalWorkload.module.css';
+
+const WorkloadTimeline = dynamic(() => import('./WorkloadTimeline'));
 
 const ReviewForm = dynamic(() => import('@/components/ReviewForm'), {
   ssr: false,
@@ -76,7 +79,7 @@ const semesterIdToTerm: Record<string, number> = {
 
 interface CourseContentProps {
   courseData: Course;
-  historicalWorkload?: ReactNode;
+  historicalWorkload?: HistoricalWorkload;
   initialReviews: Review[];
   initialHasMore: boolean;
   totalReviewCount: number;
@@ -266,19 +269,31 @@ export default function CourseContent({
   const ratingBorder = historicalWorkload
     ? undefined
     : '1px solid var(--mantine-color-gray-2)';
+  const timeline = historicalWorkload?.timeline;
+  const review =
+    historicalWorkload && hasStats && courseAvgWorkload != null
+      ? { hours: courseAvgWorkload.toFixed(1), count: courseNumReviews }
+      : null;
   const workloadComparison = historicalWorkload && (
     <div className={styles.workload}>
       <h2>Weekly workload</h2>
-      {hasStats && courseAvgWorkload != null && (
-        <WorkloadReading
-          label='OMSHub reviews'
-          hours={courseAvgWorkload.toFixed(1)}
-        >
-          {courseNumReviews}{' '}
-          {courseNumReviews === 1 ? 'student report' : 'student reports'}
+      {!timeline && review && (
+        <WorkloadReading label='OMSHub reviews' hours={review.hours}>
+          {review.count}{' '}
+          {review.count === 1 ? 'student report' : 'student reports'}
         </WorkloadReading>
       )}
-      {historicalWorkload}
+      <section
+        className={timeline ? undefined : styles.survey}
+        aria-label='Historical CIOS workload'
+        data-clarity-mask='true'
+        data-nosnippet=''
+      >
+        {timeline && (
+          <WorkloadTimeline key={courseId} terms={timeline} review={review} />
+        )}
+        {historicalWorkload.content}
+      </section>
     </div>
   );
 
@@ -434,7 +449,13 @@ export default function CourseContent({
               <SimpleGrid
                 cols={{ base: 1, md: 3 }}
                 spacing={0}
-                className={historicalWorkload ? styles.comparison : undefined}
+                className={
+                  timeline
+                    ? styles.withTimeline
+                    : historicalWorkload
+                      ? styles.comparison
+                      : undefined
+                }
               >
                 {workloadComparison || (
                   <Box
@@ -664,7 +685,7 @@ export default function CourseContent({
             </Paper>
           )) ||
           (workloadComparison && (
-            <Box mb='xl' maw='32rem'>
+            <Box mb='xl' maw={timeline ? '48rem' : '32rem'}>
               {workloadComparison}
             </Box>
           ))}

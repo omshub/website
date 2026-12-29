@@ -1,14 +1,21 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { HistoricalWorkload } from './historicalWorkload';
 import { notFound } from 'next/navigation';
 import type { Review, TCourseId } from '@/lib/types';
-import BrowserCourseData, { loadCourses } from '../../../_components/BrowserCourseData';
+import BrowserCourseData, {
+  loadCourses,
+} from '../../../_components/BrowserCourseData';
 import CourseContent from './CourseContent';
 
-export default function BrowserCourse({ courseId, historicalWorkload, initialReviews, initialHasMore }: {
+export default function BrowserCourse({
+  courseId,
+  historicalWorkload,
+  initialReviews,
+  initialHasMore,
+}: {
   courseId: TCourseId;
-  historicalWorkload?: ReactNode;
+  historicalWorkload?: HistoricalWorkload;
   initialReviews: Review[];
   initialHasMore: boolean;
 }) {
