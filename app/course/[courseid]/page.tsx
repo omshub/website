@@ -17,6 +17,7 @@ import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
 import { CourseSchema, BreadcrumbSchema } from '@/components/StructuredData';
 import CourseContent from './_components/CourseContent';
 import BrowserCourse from './_components/BrowserCourse';
+import { historicalWorkload } from './_components/historicalWorkload';
 
 const PAGE_SIZE = 20;
 
@@ -129,7 +130,11 @@ export async function generateMetadata({ params }: CoursePageProps): Promise<Met
   };
 }
 
-export async function generateStaticParams() {
+// Returning [] would still statically generate a preview course on first visit.
+export const generateStaticParams =
+  process.env.VERCEL_ENV === 'preview' ? undefined : staticCourseParams;
+
+async function staticCourseParams() {
   if (process.env.VERCEL_ENV !== 'production') return [];
   const coursesDataStatic = await getCoursesDataStatic();
   return Object.entries(coursesDataStatic)
@@ -152,6 +157,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
     return (
       <BrowserCourse
         courseId={courseId}
+        historicalWorkload={await historicalWorkload(courseId)}
         initialReviews={mapSupabaseReviewsToArray(page.reviews)}
         initialHasMore={page.hasMore}
       />
@@ -196,6 +202,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
 
       <CourseContent
         courseData={currentCourseData}
+        historicalWorkload={await historicalWorkload(courseId)}
         initialReviews={initialReviews}
         initialHasMore={initialHasMore}
         totalReviewCount={totalReviewCount}
