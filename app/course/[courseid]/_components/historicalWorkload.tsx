@@ -112,15 +112,14 @@ export async function historicalWorkload(courseId: string) {
         <span />
         <span />
       </div>
-      <details>
-        <summary>About CIOS</summary>
-        <p>
-          Students reported time spent in class and on coursework. CIOS is
-          separate from OMSHub reviews. The source does not specify how it
-          summarizes these hours.
-        </p>
-        <p>Source: Georgia Tech CIOS via SGA Course Critique.</p>
-      </details>
+      <p>
+        Georgia Tech’s Course-Instructor Opinion Survey (CIOS) asks about time
+        in class and on coursework. It’s separate from OMSHub reviews.
+      </p>
+      <p>
+        Source: Georgia Tech CIOS via SGA Course Critique. The source doesn’t
+        say how responses were combined.
+      </p>
     </section>
   );
 }

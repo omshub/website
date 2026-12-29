@@ -122,14 +122,21 @@ it('shows only the requested section, separate from review statistics and metada
   expect(note).toHaveTextContent('CIOS Spring 2024');
   expect(note).toHaveTextContent('12.375 hours per week');
   expect(note).toHaveTextContent('Section O09, 67 responses');
-  const source = screen.getByText(/Source: Georgia Tech CIOS/);
-  expect(source).not.toBeVisible();
-  screen.getByText('About CIOS').click();
+  const surveyName = 'Georgia Tech’s Course-Instructor Opinion Survey (CIOS)';
+  const caption = screen.getByText(surveyName, { exact: false });
+  expect(caption).toBeVisible();
+  expect(caption).toHaveTextContent('in class and on coursework');
+  expect(caption).toHaveTextContent('separate from OMSHub reviews');
+  const source = screen.getByText(
+    /Source: Georgia Tech CIOS via SGA Course Critique/,
+  );
   expect(source).toBeVisible();
-  expect(note).toHaveTextContent('in class and on coursework');
-  expect(note).toHaveTextContent('Georgia Tech CIOS via SGA Course Critique');
-  expect(note).toHaveTextContent('separate from OMSHub reviews');
-  expect(note).not.toHaveTextContent(
+  expect(source).toHaveTextContent('doesn’t say how responses were combined');
+  expect(screen.queryByText(/About CIOS/i)).toBeNull();
+  expect(
+    note.querySelector('details, summary, button, a, [tabindex]'),
+  ).toBeNull();
+  expect(note.textContent.replace(surveyName, '')).not.toMatch(
     /mean|median|average|instructor|O07|Fall 2014/i,
   );
   expect(screen.getByText('OMSHub reviews')).toBeVisible();
@@ -139,6 +146,8 @@ it('shows only the requested section, separate from review statistics and metada
   const metadata = await generateMetadata(route);
   delete process.env.OMSHUB_CIOS_PREVIEW;
   view.rerender(await show());
+  expect(caption).not.toBeInTheDocument();
+  expect(source).not.toBeInTheDocument();
   expect(
     screen.queryByRole('region', { name: 'Historical CIOS workload' }),
   ).toBeNull();

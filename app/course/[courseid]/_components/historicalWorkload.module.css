@@ -6,9 +6,7 @@
   --measure: #b78019;
   --sea: #006c70;
   --hours: 30;
-  --inset: clamp(1rem, 4.8vw, 1.75rem);
-  position: relative;
-  padding: 1.375rem var(--inset) 1rem;
+  padding: 1.375rem clamp(1rem, 4.8vw, 1.75rem) 1rem;
   color: var(--muted);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
@@ -57,7 +55,7 @@
 .workload h2 {
   font-size: 1rem;
   line-height: 1.5rem;
-  margin: 0 6.5rem 0.375rem 0;
+  margin: 0 0 0.375rem;
   color: var(--ink);
 }
 
@@ -158,48 +156,14 @@
   content: counter(tick);
 }
 
-.survey summary {
-  position: absolute;
-  inset: 0.75rem var(--inset) auto auto;
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--sea);
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-
-.survey summary::-webkit-details-marker {
-  display: none;
-}
-
-.survey summary::after {
-  content: '';
-  width: 0.5rem;
-  height: 0.5rem;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: translateY(-2px) rotate(45deg);
-}
-
-.survey details[open] summary::after {
-  transform: translateY(2px) rotate(225deg);
-}
-
-.survey summary:hover {
-  color: var(--ink);
-}
-
-.survey summary:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-
 .survey p {
   margin: 0.625rem 0 0;
-  line-height: 1.5;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.survey p + p {
+  margin-top: 0.375rem;
 }
 
 .srOnly {
