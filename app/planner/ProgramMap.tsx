@@ -202,6 +202,7 @@ export default function ProgramMap({
           key={start}
           study={study}
           calendar={result}
+          forecast={(candidate) => project(plan, progress, candidate, current)}
           edit={edit}
         />
       )}

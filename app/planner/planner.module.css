@@ -248,6 +248,17 @@
 }
 .patternEntry button {
   flex: none;
+  padding-inline: 0.25rem;
+}
+.patternEntry .primary {
+  padding-inline: 0.75rem;
+}
+.finishTrial {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1.25rem;
+  padding-block: 0.25rem;
+  font-size: 1rem;
 }
 .pattern > :last-child {
   grid-column: 1 / -1;

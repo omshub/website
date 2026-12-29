@@ -1674,6 +1674,79 @@ test('infers the earliest legacy semester without writing, then preserves it whe
   expect(screen.getByLabelText('Starting semester')).toHaveValue('203108');
 });
 
+test('compares combinations on the same plan and applies only the final preview', () => {
+  const view = planner();
+  change('Starting semester', '203202');
+  const before = localStorage.getItem(guestKey);
+  click('Edit course loads');
+  const map = screen.getByRole('region', { name: 'Program timeline' });
+  for (const [pattern, finish] of [
+    ['12', 'Fall 2034'],
+    ['2112', 'Summer 2034'],
+    ['1122', 'Summer 2034'],
+    ['11', 'Spring 2035 (unchanged)'],
+    ['3 1 2 2 1', 'Fall 2033'],
+  ]) {
+    change('Course pattern', pattern);
+    expect(map).toHaveTextContent('Current finish: Spring 2035');
+    expect(map).toHaveTextContent(`With this pattern: ${finish}`);
+    expect(screen.getByLabelText('Course count for Spring 2032')).toHaveValue(
+      '',
+    );
+    expect(localStorage.getItem(guestKey)).toBe(before);
+  }
+  change('Course pattern', '3 1 0');
+  expect(map).not.toHaveTextContent('With this pattern');
+  expect(screen.getByRole('button', { name: 'Apply once' })).toBeDisabled();
+  click('Clear pattern');
+  expect(screen.getByLabelText('Course pattern')).toHaveFocus();
+  expect(screen.getByLabelText('Course pattern')).toHaveValue('');
+  change('Course pattern', '2112');
+  click('Done editing loads');
+  expect(localStorage.getItem(guestKey)).toBe(before);
+  click('Edit course loads');
+  expect(screen.getByLabelText('Course pattern')).toHaveValue('');
+  change('Course pattern', '12');
+  change('Course pattern', '3 1 2 2 1');
+  click('Apply once');
+  expect(map).toHaveTextContent('Estimated finish: Fall 2033');
+  expect(map).not.toHaveTextContent('With this pattern');
+  change('Course pattern', '31221');
+  expect(map).toHaveTextContent('With this pattern: Fall 2033 (unchanged)');
+  expect(screen.getByRole('button', { name: 'Apply once' })).toBeDisabled();
+  change('Course pattern', '12');
+  expect(map).toHaveTextContent('With this pattern: Spring 2034');
+  click('Clear pattern');
+  click('Undo');
+  expect(localStorage.getItem(guestKey)).toBe(before);
+  change('Course pattern', '2112');
+  click('Apply once');
+  view.unmount();
+  planner();
+  expect(
+    screen.getByRole('heading', { name: 'Estimated finish: Summer 2034' }),
+  ).toBeVisible();
+});
+
+test('does not claim equal finishes beyond the horizon and restores an in-range estimate', () => {
+  planner();
+  change('Starting semester', '209802');
+  click('Edit course loads');
+  const map = screen.getByRole('region', { name: 'Program timeline' });
+  change('Course pattern', '12');
+  expect(map).toHaveTextContent('Current finish: Beyond Fall 2099');
+  expect(map).toHaveTextContent('With this pattern: Beyond Fall 2099');
+  expect(map).not.toHaveTextContent('unchanged');
+  change('Course pattern', '3333');
+  expect(map).toHaveTextContent('With this pattern: Spring 2099');
+  click('Apply once');
+  expect(map).toHaveTextContent('Estimated finish: Spring 2099');
+  change('Course pattern', '1111');
+  expect(map).toHaveTextContent('With this pattern: Beyond Fall 2099');
+  click('Apply once');
+  expect(map).toHaveTextContent('Estimated finish: Beyond Fall 2099');
+});
+
 test('previews one dated pattern before saving and supports individual changes, reset, Undo and reload', () => {
   const view = planner();
   change('Starting semester', '203202');
@@ -1752,9 +1825,17 @@ test('course goals preserve actual costs and placements when over capacity and s
   change('Course pattern', '12');
   const map = screen.getByRole('region', { name: 'Program timeline' });
   expect(map).toHaveTextContent(
-    /Fall 2031: skipped \(Completed\).*Spring 2032: 1 course.*Summer 2032: skipped \(Off\).*Fall 2032: 2 courses/,
+    /Fall 2031: skipped \(Completed\).*Spring 2032: 1 course \(2 already scheduled\).*Summer 2032: skipped \(Off\).*Fall 2032: 2 courses/,
   );
+  expect(map).toHaveTextContent('With this pattern: Summer 2034');
+  change('Course pattern', '22');
+  expect(map).not.toHaveTextContent('already scheduled');
+  expect(map).toHaveTextContent('With this pattern: Summer 2034');
+  expect(amounts()).toEqual(prices);
+  expect(progress()).toEqual(credits);
+  change('Course pattern', '12');
   click('Apply once');
+  expect(map).toHaveTextContent('Estimated finish: Summer 2034');
   expect(
     screen.getByLabelText('Course count for Spring 2032'),
   ).toHaveAccessibleDescription(/2 planned.*Over by 1/);
