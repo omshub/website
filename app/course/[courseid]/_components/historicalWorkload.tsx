@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { connection } from 'next/server';
 import type { ReactElement } from 'react';
 import { isRecord } from '@/lib/typeGuards';
+import { productionProjectSha256, sectionsSha256 } from './ciosRelease';
 import styles from './historicalWorkload.module.css';
 import WorkloadReading from './WorkloadReading';
 
@@ -16,8 +17,13 @@ export type SurveyTerm = {
   responses: number;
 };
 
+export type SurveyTimeline = {
+  terms: SurveyTerm[];
+  averageHours: string;
+};
+
 export type HistoricalWorkload = {
-  timeline: SurveyTerm[] | null;
+  timeline: SurveyTimeline | null;
   content: ReactElement;
 } | null;
 
@@ -48,7 +54,11 @@ function parse(raw: string): unknown {
   }
 }
 
-async function deploymentSections() {
+function sha256(value: string) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+async function deploymentTerms(courseId: string) {
   const { VERCEL_ENV, VERCEL_TARGET_ENV, VERCEL_GIT_PROVIDER } = process.env;
   if (
     process.env.VERCEL !== '1' ||
@@ -68,14 +78,12 @@ async function deploymentSections() {
       process.env.VERCEL_GIT_COMMIT_REF !== 'main' ||
       process.env.OMSHUB_CIOS_PREVIEW !== undefined ||
       !project ||
-      createHash('sha256').update(project).digest('hex') !==
-        '0cd55abd18d069b7d9375a66145f367e050a90130c16f772b28fc0d19079bbfd' ||
+      sha256(project) !== productionProjectSha256 ||
       !raw ||
-      createHash('sha256').update(raw).digest('hex') !==
-        '6b12e8187e604c9bf2fcc3783d5ee0584a0f71f1112337a444f685c6b3a4cef3'
+      sha256(raw) !== sectionsSha256
     )
       return null;
-    return parse(raw);
+    return courseTerms(parse(raw), courseId);
   }
 
   if (VERCEL_ENV !== 'preview' || process.env.OMSHUB_CIOS_COURSES !== undefined)
@@ -99,7 +107,10 @@ async function deploymentSections() {
     input.commit !== process.env.VERCEL_GIT_COMMIT_SHA
   )
     return null;
-  return input.sections;
+  const terms = courseTerms(input.sections, courseId);
+  if (!terms || sha256(JSON.stringify(input.sections)) !== sectionsSha256)
+    return null;
+  return terms;
 }
 
 function courseTerms(sections: unknown, courseId: string) {
@@ -134,14 +145,35 @@ function courseTerms(sections: unknown, courseId: string) {
   return terms;
 }
 
+function averageHours(terms: SurveyTerm[]) {
+  // Sum in hundredths, increasing precision only for finer readings.
+  let scale = BigInt(100);
+  let total = BigInt(0);
+  for (const { hours } of terms) {
+    const [decimal, exponent = '0'] = String(hours).split('e');
+    const [whole, fraction = ''] = decimal.split('.');
+    const units = BigInt(10) ** BigInt(fraction.length - Number(exponent));
+    if (units > scale) {
+      total *= units / scale;
+      scale = units;
+    }
+    total += BigInt(whole + fraction) * (scale / units);
+  }
+
+  const divisor = BigInt(terms.length) * (scale / BigInt(100));
+  const hundredths = (total + divisor / BigInt(2)) / divisor;
+  return (Number(hundredths) / 100).toFixed(2);
+}
+
 export async function historicalWorkload(
   courseId: string,
 ): Promise<HistoricalWorkload> {
   if (!eligibleCourse(courseId)) return null;
-  const terms = courseTerms(await deploymentSections(), courseId);
+  const terms = await deploymentTerms(courseId);
   if (!terms?.length) return null;
-  const timeline = terms.length >= 4 ? terms : null;
-  const latest = terms[terms.length - 1];
+  const timeline =
+    terms.length > 1 ? { terms, averageHours: averageHours(terms) } : null;
+  const [single] = terms;
   return {
     timeline,
     content: (
@@ -151,13 +183,13 @@ export async function historicalWorkload(
             <WorkloadReading
               label={
                 <>
-                  CIOS <span>{latest.term}</span>
+                  CIOS <span>{single.term}</span>
                 </>
               }
-              hours={latest.hours}
+              hours={single.hours}
             >
-              Section {latest.section}, {latest.responses}{' '}
-              {latest.responses === 1 ? 'response' : 'responses'}
+              1 semester: Section {single.section}, {single.responses}{' '}
+              {single.responses === 1 ? 'response' : 'responses'}
             </WorkloadReading>
             <div className={styles.scale} aria-hidden='true'>
               <span>0</span>
@@ -167,13 +199,16 @@ export async function historicalWorkload(
             </div>
           </>
         )}
+        {timeline && (
+          <p>Each verified semester counts equally in the CIOS average.</p>
+        )}
         <p>
           Georgia Tech’s Course-Instructor Opinion Survey (CIOS) asks about time
           in class and on coursework. It’s separate from OMSHub reviews.
         </p>
         <p>
           Source: Georgia Tech CIOS via SGA Course Critique. The source doesn’t
-          say how responses were combined.
+          say how it combines responses within a section.
         </p>
       </>
     ),
