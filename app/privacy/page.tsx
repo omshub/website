@@ -111,9 +111,7 @@ export default function PrivacyPage() {
               We do not run analytics or session recording on the planner.
             </Text>
             <Text size="sm" c="dimmed">
-              Signing in does not upload a browser plan. When you save a private copy, we store its name, program,
-              track, course schedule, completion, shortlist and weekly target in your account.
-              Edits to private plans sync across devices. You can rename or delete them in the planner.
+              Signing in does not upload a browser plan.
               We do not save your residency or calculated estimates.
             </Text>
             <Text size="sm" c="dimmed">
