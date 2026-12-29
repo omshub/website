@@ -70,6 +70,7 @@ import {
   type PublishedTermsResult,
   type TermSnapshot,
 } from '@/lib/courseData';
+import { isScheduleOffering } from '../_lib/offering';
 import { watchSchedule } from '../_lib/watchSchedule';
 import {
   saveScheduleReturnState,
@@ -102,54 +103,6 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, '&');
-}
-
-// Types for the public course data payloads
-interface RawCourseSection {
-  crn: string;
-  sectionNumber: string;
-  instructor?: string | null;
-  enrolled: number;
-  capacity: number;
-  seatsAvailable: number;
-  waitCount?: number;
-  waitCapacity?: number;
-}
-
-interface RawCourseEntry {
-  courseId?: string;
-  subject?: string;
-  courseNumber?: string;
-  name?: string;
-  sections?: RawCourseSection[];
-}
-
-function isRawCourseSection(value: unknown): value is RawCourseSection {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    return false;
-  const section = value as Record<string, unknown>;
-  return (
-    typeof section.crn === 'string' &&
-    typeof section.sectionNumber === 'string' &&
-    (section.instructor === undefined ||
-      section.instructor === null ||
-      typeof section.instructor === 'string') &&
-    typeof section.enrolled === 'number' &&
-    typeof section.capacity === 'number' &&
-    typeof section.seatsAvailable === 'number'
-  );
-}
-
-function isRawCourseEntry(value: unknown): value is RawCourseEntry {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    return false;
-  const course = value as Record<string, unknown>;
-  if (typeof course.name !== 'undefined' && typeof course.name !== 'string')
-    return false;
-  if (typeof course.sections === 'undefined') return true;
-  return (
-    Array.isArray(course.sections) && course.sections.every(isRawCourseSection)
-  );
 }
 
 type ScheduleIndexState =
@@ -251,15 +204,20 @@ interface LoadedSchedule {
   statsByCourse: TCourseStats;
 }
 
-const EXCLUDED_COURSE_NUMBERS: Record<string, true> = {
-  '6999': true,
-  '7000': true,
-  '7999': true,
-  '8997': true,
-  '8998': true,
-  '8999': true,
-  '9000': true,
-};
+function hasMissingOffering(
+  snapshot: TermSnapshot,
+  previous: TPayloadCoursesDataStatic,
+  catalog?: CourseMetadataMap,
+) {
+  for (const id in snapshot.courses) {
+    if (
+      !Object.hasOwn(previous, id) &&
+      (!catalog || (catalog[id] && !catalog[id].isDeprecated)) &&
+      isScheduleOffering(id, snapshot.courses[id])
+    ) return true;
+  }
+  return false;
+}
 
 export function buildScheduleSections(
   metadata: TPayloadCoursesDataStatic,
@@ -270,20 +228,13 @@ export function buildScheduleSections(
   const combinedSections: CourseSection[] = [];
 
   for (const [courseId, rawCourseData] of Object.entries(snapshot.courses)) {
-    if (!isRawCourseEntry(rawCourseData)) continue;
-
-    const courseNumber = courseId.split('-')[1];
-    if (courseNumber && EXCLUDED_COURSE_NUMBERS[courseNumber]) {
-      continue;
-    }
+    if (!isScheduleOffering(courseId, rawCourseData)) continue;
 
     const courseInfo = metadataMap[courseId];
     if (!courseInfo || courseInfo.isDeprecated) {
       continue;
     }
-    const courseSections = rawCourseData.sections || [];
-
-    for (const section of courseSections) {
+    for (const section of rawCourseData.sections) {
       const stats = courseStats[courseId as TCourseId];
       combinedSections.push({
         crn: section.crn,
@@ -526,8 +477,10 @@ export function filterAndSortScheduleSections(
     .map((item) => item.section);
 }
 
+const emptyStats: TCourseStats = {};
+
 export default function ScheduleContent({
-  courseStats = {},
+  courseStats = emptyStats,
   initialData,
 }: ScheduleContentProps) {
   const pastSemesters = useMemo(() => getPastSemesters(), []);
@@ -601,6 +554,7 @@ export default function ScheduleContent({
   const [indexNotice, setIndexNotice] = useState<ScheduleNotice | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const userSelectedSemesterRef = useRef(false);
+  const filtersRef = useRef<HTMLDivElement>(null);
   const publishedTermsRef = useRef<ScheduleIndexState | null>(
     initialPublishedTerms
       ? { status: 'fresh', index: initialPublishedTerms }
@@ -830,17 +784,53 @@ export default function ScheduleContent({
   }, [activeSemester, reloadToken, initialSnapshot, initialTerm]);
 
   useEffect(() => {
-    if (isDiscoveringSemester || schedule?.snapshot.term !== activeSemester)
+    if (
+      !activeSemester ||
+      isDiscoveringSemester ||
+      loading ||
+      (schedule && schedule.snapshot.term !== activeSemester)
+    )
       return;
 
     return watchSchedule({
-      snapshot: schedule.snapshot,
+      snapshot: schedule?.snapshot ?? { term: activeSemester },
       currentOrUpcoming: activeSemester >= initialActiveSemester,
+      initialFilters: schedule?.snapshot === initialSnapshot ? filtersRef.current : null,
       onStale: () => setStale(true),
-      onFresh(index, snapshot) {
+      async onFresh(index, snapshot, signal) {
+        const current = snapshot ?? schedule?.snapshot;
+        if (!current) return;
+        const previous = schedule?.metadata;
+        const needsCatalog =
+          !previous ||
+          (activeSemester >= initialActiveSemester &&
+            hasMissingOffering(current, previous));
+        const catalog = needsCatalog
+          ? await getCourseCatalog().catch(() => null)
+          : previous;
+        if (signal.aborted) return;
+        const metadata = catalog ?? previous;
+        if (!metadata) throw new Error('Course catalog unavailable');
+        if (
+          snapshot ||
+          !previous ||
+          (metadata !== previous && hasMissingOffering(current, previous, metadata))
+        ) {
+          if (metadata !== previous) catalogPromiseRef.current = Promise.resolve(metadata);
+          const statsByCourse =
+            schedule?.statsByCourse ??
+            (process.env.browserCourseData === 'true'
+              ? await getCourseStats()
+              : courseStats);
+          if (signal.aborted) return;
+          setSchedule({ metadata, snapshot: current, statsByCourse });
+          setDataState('ready');
+          setError(null);
+        }
+
         publishedTermsRef.current = { status: 'fresh', index };
         setIndexNotice(null);
-        setStale(false);
+        setStale(!catalog);
         setSemesters((previous) => {
           if (
             previous.length === index.terms.length &&
@@ -853,10 +843,17 @@ export default function ScheduleContent({
           }));
         });
         setLatestAvailableSemester(index.terms[0].term);
-        if (snapshot) setSchedule({ ...schedule, snapshot });
       },
     });
-  }, [activeSemester, initialActiveSemester, isDiscoveringSemester, schedule]);
+  }, [
+    activeSemester,
+    initialActiveSemester,
+    initialSnapshot,
+    isDiscoveringSemester,
+    loading,
+    schedule,
+    courseStats,
+  ]);
 
   // Build specialization options for dropdown (flat list with program prefix)
   const specializationOptions = useMemo(() => {
@@ -1419,7 +1416,7 @@ export default function ScheduleContent({
         )}
 
         {/* Filters */}
-        <Paper p='md' mb='xl' radius='lg' withBorder>
+        <Paper ref={filtersRef} p='md' mb='xl' radius='lg' withBorder>
           <SimpleGrid cols={{ base: 1, sm: 3 }} spacing='md'>
             <Stack gap={4}>
               <Select

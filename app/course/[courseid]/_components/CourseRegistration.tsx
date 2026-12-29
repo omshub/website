@@ -12,6 +12,7 @@ import {
 } from '@mantine/core';
 import { IconCheck, IconCopy } from '@tabler/icons-react';
 import { getTermLabel } from '../../../schedule/_lib/semesters';
+import { watchSchedule } from '../../../schedule/_lib/watchSchedule';
 import {
   discoverRegistration,
   getCourseRegistrationSections,
@@ -100,9 +101,10 @@ export default function CourseRegistration({ courseId }: { courseId: string }) {
   const [result, setResult] = useState<{
     courseId: string;
     term: string;
+    lastUpdated?: string;
     sections: RegistrationSection[];
-    notice?: string;
   } | null>(null);
+  const [notice, setNotice] = useState<string>();
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -110,17 +112,17 @@ export default function CourseRegistration({ courseId }: { courseId: string }) {
     let active = true;
     setError(false);
     setResult(null);
+    setNotice(undefined);
     void discoverRegistration(controller.signal)
       .then(({ snapshot, notice }) => {
-        const sections = getCourseRegistrationSections(snapshot, courseId);
-        if (active) {
-          setResult({
-            courseId,
-            term: snapshot.term,
-            sections,
-            notice: notice?.message,
-          });
-        }
+        if (!active) return;
+        setResult({
+          courseId,
+          term: snapshot.term,
+          lastUpdated: snapshot.lastUpdated,
+          sections: getCourseRegistrationSections(snapshot, courseId),
+        });
+        setNotice(notice?.message);
       })
       .catch(() => {
         if (active) setError(true);
@@ -132,6 +134,27 @@ export default function CourseRegistration({ courseId }: { courseId: string }) {
   }, [courseId, retry]);
 
   const visible = result?.courseId === courseId ? result : null;
+  useEffect(() => {
+    if (!visible && !error) return;
+    return watchSchedule({
+      followLatest: true,
+      snapshot: visible,
+      onFresh(_index, next) {
+        if (next) {
+          setResult({
+            courseId,
+            term: next.term,
+            lastUpdated: next.lastUpdated,
+            sections: getCourseRegistrationSections(next, courseId),
+          });
+          setError(false);
+        }
+        setNotice(undefined);
+      },
+      onStale: () => setNotice('Registration data may be out of date.'),
+    });
+  }, [courseId, visible, error]);
+
   const scheduleLink = (
     <Anchor
       component={Link}
@@ -176,13 +199,13 @@ export default function CourseRegistration({ courseId }: { courseId: string }) {
           <Text component='span' size='sm' c='#c5d3df'>
             {getTermLabel(visible.term)}
           </Text>
-          {visible.notice && (
+          {notice && (
             <>
               <Text component='span' c='#849bad' aria-hidden='true'>
                 ·
               </Text>
               <Text component='span' size='xs' c='#e8d99f' role='status'>
-                {visible.notice}
+                {notice}
               </Text>
             </>
           )}

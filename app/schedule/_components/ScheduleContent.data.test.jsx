@@ -6,7 +6,7 @@ import {
   expect,
   it,
 } from '@jest/globals';
-import { StrictMode } from 'react';
+import { Profiler, StrictMode } from 'react';
 import {
   act,
   cleanup,
@@ -296,6 +296,145 @@ describe('ScheduleContent published changes', () => {
     jest.useFakeTimers();
   });
 
+  it('checks only the index for empty, malformed or excluded entries until a real section appears', async () => {
+    const offered = section('22660', 'New Instructor', 10, 10);
+    const courses = {
+      ...updated.courses,
+      'CS-6260': { courseId: 'CS-6260', sections: [] },
+      'CS-6250': { courseId: 'CS-6250', sections: [{ crn: '12345' }] },
+      'CS-6999-O01': { courseId: 'CS-6999-O01', sections: [offered] },
+    };
+    let published = { ...updated, courses };
+    const { fetchMock, counts, urls } = createFetch({
+      [paths.index]: () => response(200, {
+        ...updatedIndex,
+        terms: [{ ...updatedIndex.terms[0], lastUpdated: published.lastUpdated }],
+      }),
+      [paths.term(futureTerm)]: () => response(200, published),
+      [paths.catalog]: () => response(200, {
+        ...metadata,
+        'CS-6260': { ...metadata['CS-6200'], courseId: 'CS-6260', name: 'Applied Cryptography' },
+      }),
+    });
+    mountSchedule(fetchMock, seeded);
+    const search = screen.getByLabelText('Search');
+    search.focus();
+    await advance(0);
+    const visibleRow = screen.getByText('25470').closest('[role="row"]');
+    const start = urls().length;
+    for (let i = 0; i < 3; i++) {
+      await advance(5);
+      expect(screen.getByText('25470').closest('[role="row"]')).toBe(visibleRow);
+      expect(search).toHaveFocus();
+      expect(row().getByText('0 seats left')).toBeVisible();
+      expect(row().getByText('7')).toBeVisible();
+    }
+    expect(urls().slice(start)).toEqual([paths.index, paths.index, paths.index]);
+    expect(counts.has(paths.catalog)).toBe(false);
+
+    published = {
+      ...published,
+      lastUpdated: '2026-12-27T10:17:12.323Z',
+      courses: { ...courses, 'CS-6260': { courseId: 'CS-6260', sections: [offered] } },
+    };
+    await advance(5);
+    expect(screen.getByText('22660')).toBeVisible();
+    expect(counts.get(paths.catalog)).toBe(1);
+    expect(counts.get(paths.term(futureTerm))).toBe(2);
+  });
+
+  it('does not replace the table for identical catalog misses and retains the program across terms', async () => {
+    const offered = {
+      courseId: 'CS-6260',
+      sections: [section('22660', 'New Instructor', 10, 10)],
+    };
+    const { fetchMock, counts } = createFetch({
+      [paths.index]: () => response(200, updatedIndex),
+      [paths.term(futureTerm)]: () => response(200, {
+        ...updated, courses: { ...updated.courses, 'CS-6260': offered },
+      }),
+      [paths.catalog]: (count) => response(200, count <= 5 ? { ...metadata } : {
+        ...metadata,
+        'CS-6260': { ...metadata['CS-6200'], courseId: 'CS-6260', name: 'Applied Cryptography' },
+      }),
+    });
+    const commits = jest.fn();
+    mountSchedule(fetchMock, <Profiler id="schedule" onRender={commits}>{seeded}</Profiler>);
+    await advance(5);
+    await advance(5);
+    expect(counts.get(paths.catalog)).toBe(2);
+    commits.mockClear();
+    for (let i = 0; i < 3; i++) await advance(5);
+    expect(counts.get(paths.catalog)).toBe(5);
+    expect(commits).not.toHaveBeenCalled();
+    expect(screen.queryByText('22660')).toBeNull();
+    await advance(5);
+    expect(screen.getByText('22660')).toBeVisible();
+    expect(counts.get(paths.term(futureTerm))).toBe(1);
+
+    const program = screen.getByPlaceholderText('All Courses');
+    fireEvent.mouseDown(program);
+    fireEvent.click(program);
+    fireEvent.click(await screen.findByRole('option', { name: 'Computer Science - Test Track' }));
+    expect(screen.queryByText('22660')).toBeNull();
+    const term = screen.getAllByLabelText('Semester').find((el) => el.tagName === 'INPUT');
+    fireEvent.mouseDown(term);
+    fireEvent.click(term);
+    fireEvent.click(await screen.findByRole('option', { name: getTermLabel(pastTerm) }));
+    await screen.findByText('20141');
+    expect(program).toHaveValue('Computer Science - Test Track');
+    await advance(15);
+    expect(screen.getByText('20141')).toBeVisible();
+    expect(counts.get(paths.catalog)).toBe(6);
+    expect(counts.get(paths.term(pastTerm))).toBe(1);
+  });
+
+  it('checks hydrated data on filter intent and recovers a lagging catalog without fetching the same term again', async () => {
+    const offering = {
+      courseId: 'CS-6250',
+      sections: [section('22444', 'New Instructor', 10, 10)],
+    };
+    const catalog = {
+      ...metadata,
+      'CS-6250': { ...metadata['CS-6200'], courseId: 'CS-6250', name: 'Networks' },
+    };
+    const { fetchMock, counts } = createFetch({
+      [paths.catalog]: (count) => count === 1 ? response(503) : response(200, catalog),
+      [paths.index]: () => response(200, updatedIndex),
+      [paths.term(futureTerm)]: () => response(200, {
+        ...updated, courses: { ...updated.courses, 'CS-6250': offering },
+      }),
+    });
+    mountSchedule(fetchMock, seeded);
+    expect(row().getByText('90 / 100')).toBeVisible();
+    const search = screen.getByLabelText('Search');
+    search.focus();
+    fireEvent(window, new Event('focus'));
+    await advance(0);
+    expect(counts.get(paths.index)).toBe(1);
+    expect(row().getByText('0 seats left')).toBeVisible();
+    fireEvent.change(search, { target: { value: '22444' } });
+    expect(screen.queryByText('22444')).toBeNull();
+    await advance(5);
+    expect(search).toHaveFocus();
+    expect(screen.getByText('22444')).toBeVisible();
+    expect(counts.get(paths.term(futureTerm))).toBe(1);
+    expect(counts.get(paths.catalog)).toBe(2);
+  });
+
+  it('recovers a missing first snapshot in place without scanning history', async () => {
+    const { fetchMock, counts } = createFetch({
+      [paths.term(futureTerm)]: (count) => count === 1 ? response(404) : response(200, futureData),
+    });
+    mountSchedule(fetchMock);
+    await screen.findByText('No data available');
+    await advance(5);
+    expect(row().getByText('90 / 100')).toBeVisible();
+    expect(counts.get(paths.term(futureTerm))).toBe(2);
+    expect(counts.has(paths.term(pastTerm))).toBe(false);
+    expect(counts.has(paths.term(activeTerm))).toBe(false);
+  });
+
   it('checks only the index until the selected revision advances, keeping filters and focus', async () => {
     const siblingChange = {
       ...publishedTermsIndex,
@@ -312,7 +451,7 @@ describe('ScheduleContent published changes', () => {
     fireEvent.change(search, { target: { value: 'SAT' } });
     fireEvent.click(screen.getByLabelText('Foundational courses only'));
     search.focus();
-    await advance(5);
+    await advance(0);
     expect(counts.get(paths.index)).toBe(1);
     expect(counts.has(paths.term(futureTerm))).toBe(false);
     expect(row().getByText('90 / 100')).toBeVisible();

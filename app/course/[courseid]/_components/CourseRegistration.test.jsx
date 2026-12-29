@@ -14,6 +14,7 @@ import {
   screen,
 } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
+import { resetCourseDataForTests } from '@/lib/courseData';
 import CourseRegistration from './CourseRegistration';
 import * as registration from './registration';
 
@@ -66,6 +67,119 @@ beforeEach(() => {
   writeText.mockReset().mockResolvedValue(undefined);
 });
 afterEach(cleanup);
+
+describe('published registration updates', () => {
+  const originalFetch = global.fetch;
+  const spring = {
+    term: '202702', termName: 'Spring 2027', lastUpdated: '2026-11-01T00:00:00.000Z',
+  };
+  const summer = {
+    term: '202705', termName: 'Summer 2027', lastUpdated: '2026-11-02T00:00:00.000Z',
+  };
+  const updated = { ...spring, lastUpdated: '2026-11-03T00:00:00.000Z' };
+  const data = (entry, crn) => ({
+    ...entry,
+    courses: crn ? {
+      'CS-6200': {
+        courseId: 'CS-6200',
+        sections: [{ ...section, crn, enrolled: section.capacity, seatsAvailable: 0 }],
+      },
+    } : {},
+  });
+  const advance = (minutes) =>
+    act(async () => {
+      jest.advanceTimersByTime(minutes * 60_000);
+    });
+  let entry;
+  let published;
+  let requests;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    resetCourseDataForTests();
+    registration.discoverRegistration.mockImplementation(
+      jest.requireActual('./registration').discoverRegistration,
+    );
+    entry = spring;
+    published = data(spring, '25469');
+    requests = [];
+    global.fetch = async (url) => {
+      const path = url.split('/').at(-1);
+      requests.push(path);
+      const payload = path === 'published-terms.json'
+        ? { schemaVersion: 1, terms: [entry] }
+        : published;
+      if (!payload) return { ok: false, status: 404 };
+      return { ok: true, json: async () => payload };
+    };
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+    resetCourseDataForTests();
+    global.fetch = originalFetch;
+  });
+
+  it('coalesces initial and return checks, including an offering added at zero seats', async () => {
+    published = data(spring);
+    show();
+    show('CS-6250');
+    await advance(0);
+    expect(screen.getAllByText('Not offered this term')).toHaveLength(2);
+    await advance(5);
+    expect(requests).toEqual(['published-terms.json', '202702.json', 'published-terms.json']);
+    const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    fireEvent(document, new Event('visibilitychange'));
+    entry = updated;
+    published = data(updated, '25470');
+    await advance(15);
+    expect(requests).toHaveLength(3);
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event('visibilitychange'));
+    fireEvent(window, new Event('focus'));
+    await advance(0);
+    expect(screen.getByRole('button', { name: /Copy CRN 25470/ })).toBeVisible();
+    expect(screen.getByText('Not offered this term')).toBeVisible();
+    expect(requests.slice(3)).toEqual(['published-terms.json', '202702.json']);
+  });
+
+  it('keeps the last good CRN on a mixed or invalid revision, then follows the newest term only', async () => {
+    show();
+    await advance(0);
+    entry = updated;
+    await advance(5);
+    expect(screen.getByText(/may be out of date/)).toBeVisible();
+    published = data(updated, 'invalid');
+    await advance(5);
+    expect(screen.getByRole('button', { name: /Copy CRN 25469/ })).toBeVisible();
+    published = data(updated, '25471');
+    await advance(10);
+    expect(screen.getByRole('button', { name: /Copy CRN 25471/ })).toBeVisible();
+    expect(screen.queryByText(/may be out of date/)).toBeNull();
+
+    entry = summer;
+    published = data(summer, '35469');
+    await advance(5);
+    expect(screen.getByText('Summer 2027')).toBeVisible();
+    expect(screen.getByRole('button', { name: /Copy CRN 35469/ })).toBeVisible();
+    entry = updated;
+    await advance(5);
+    expect(screen.queryByText('Spring 2027')).toBeNull();
+    expect(requests.slice(-2)).toEqual(['202705.json', 'published-terms.json']);
+  });
+
+  it('recovers an unavailable first term without manual retry', async () => {
+    published = null;
+    show();
+    await advance(0);
+    expect(screen.getByRole('button', { name: /Retry/ })).toBeVisible();
+    published = data(spring, '25469');
+    await advance(5);
+    expect(screen.getByRole('button', { name: /Copy CRN 25469/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+  });
+});
 
 describe('CourseRegistration', () => {
   it('shows only the semester and copyable CRN, not an enrollment dashboard', async () => {

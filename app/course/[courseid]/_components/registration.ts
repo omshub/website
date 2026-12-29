@@ -5,6 +5,7 @@ import {
   getRegistrationWindows,
   getTermSnapshot,
   type PublishedTermsResult,
+  type TermSnapshot,
 } from '@/lib/courseData';
 import {
   getRegistrationFallbackTerm,
@@ -20,60 +21,35 @@ export interface RegistrationSection {
   waitCount?: number;
 }
 
-export interface RegistrationSnapshot {
-  term: string;
-  lastUpdated?: string;
-  courses: Record<
-    string,
-    { courseId: string; sections: RegistrationSection[] }
-  >;
-}
-
 export interface RegistrationNotice {
   kind: 'stale-index' | 'fallback';
   message: string;
 }
 
 export interface RegistrationDiscovery {
-  snapshot: RegistrationSnapshot;
+  snapshot: TermSnapshot;
   terms: { value: string; label: string }[];
   notice?: RegistrationNotice;
 }
 
-export async function fetchRegistrationSnapshot(
-  term: string,
-  signal: AbortSignal,
-): Promise<RegistrationSnapshot | null> {
-  const snapshot = await getTermSnapshot(term, { signal });
-  if (!snapshot) return null;
-  if (
-    snapshot.term !== term ||
-    typeof snapshot.courses !== 'object' ||
-    !snapshot.courses ||
-    Array.isArray(snapshot.courses)
-  ) {
-    throw new Error('Invalid registration data');
-  }
-  return {
-    term: snapshot.term,
-    lastUpdated: snapshot.lastUpdated,
-    // Course entries are validated as they are read in getCourseRegistrationSections.
-    courses: snapshot.courses as unknown as RegistrationSnapshot['courses'],
-  };
-}
-
 export function getCourseRegistrationSections(
-  snapshot: RegistrationSnapshot,
+  snapshot: TermSnapshot,
   courseId: string,
 ): RegistrationSection[] {
   // Special topics have their own complete key, e.g. CS-8803-O08. Never match a prefix or alias.
   const entry = snapshot.courses[courseId];
-  if (!entry) return [];
+  if (entry === undefined) return [];
   if (
+    !entry ||
+    typeof entry !== 'object' ||
+    !('courseId' in entry) ||
     entry.courseId !== courseId ||
+    !('sections' in entry) ||
     !Array.isArray(entry.sections) ||
     entry.sections.some(
       (section) =>
+        !section ||
+        typeof section.crn !== 'string' ||
         !/^\d{5}$/.test(section.crn) ||
         typeof section.sectionNumber !== 'string' ||
         !section.sectionNumber ||
@@ -143,7 +119,7 @@ export async function discoverRegistration(
     };
   }
 
-  const snapshot = await fetchRegistrationSnapshot(term, signal);
+  const snapshot = await getTermSnapshot(term, { signal });
   throwIfAborted(signal);
   if (!snapshot) {
     throw new Error(
