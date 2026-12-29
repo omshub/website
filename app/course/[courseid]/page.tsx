@@ -17,6 +17,7 @@ import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
 import { CourseSchema, BreadcrumbSchema } from '@/components/StructuredData';
 import CourseContent from './_components/CourseContent';
 import BrowserCourse from './_components/BrowserCourse';
+import { historicalWorkload } from './_components/historicalWorkload';
 
 const PAGE_SIZE = 20;
 
@@ -152,6 +153,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
     return (
       <BrowserCourse
         courseId={courseId}
+        historicalWorkload={await historicalWorkload(courseId)}
         initialReviews={mapSupabaseReviewsToArray(page.reviews)}
         initialHasMore={page.hasMore}
       />

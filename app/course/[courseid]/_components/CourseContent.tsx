@@ -45,7 +45,7 @@ import { hasScheduleReturnState } from '@/lib/scheduleReturn';
 import { useDisclosure } from '@mantine/hooks';
 import Link from 'next/link';
 import { mapSemesterTermToEmoji, mapSemesterTermToName } from '@/utilities';
-import { useMemo, useState, useEffect } from 'react';
+import { type ReactNode, useMemo, useState, useEffect } from 'react';
 import PageState from '../../../_components/PageState';
 import {
   ReviewPagination,
@@ -74,6 +74,7 @@ const semesterIdToTerm: Record<string, number> = {
 
 interface CourseContentProps {
   courseData: Course;
+  historicalWorkload?: ReactNode;
   initialReviews: Review[];
   initialHasMore: boolean;
   totalReviewCount: number;
@@ -167,6 +168,7 @@ function getRatingInfo(value: number) {
 
 export default function CourseContent({
   courseData,
+  historicalWorkload,
   initialReviews,
   initialHasMore,
   totalReviewCount,
@@ -628,6 +630,8 @@ export default function CourseContent({
               </SimpleGrid>
             </Paper>
           )}
+
+        {historicalWorkload}
 
         {hasReviews && (
           <ReviewSearch

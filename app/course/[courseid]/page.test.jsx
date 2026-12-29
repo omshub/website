@@ -1,3 +1,4 @@
+/** @jest-environment node */
 import { renderToStaticMarkup } from 'react-dom/server';
 import CoursePage, { generateMetadata, generateStaticParams } from './page';
 

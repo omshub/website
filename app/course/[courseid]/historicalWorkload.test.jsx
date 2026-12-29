@@ -1,0 +1,181 @@
+import { MantineProvider } from '@mantine/core';
+import { render, screen } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { resetCourseDataForTests } from '@/lib/courseData';
+import CoursePage, { generateMetadata } from './page';
+import { historicalWorkload } from './_components/historicalWorkload';
+
+jest.mock('next/server', () => ({ connection: async () => {} }));
+jest.mock('@/context/AuthContext', () => ({ useAuth: () => null }));
+jest.mock('@/components/CourseActionBar', () => () => null);
+jest.mock('@/components/ReviewCard', () => () => null);
+jest.mock('./_components/CourseRegistration', () => () => null);
+jest.mock('@/lib/supabase', () => ({ mapSupabaseReviewsToArray: () => [] }));
+jest.mock('@/lib/supabase/publicReviews', () => ({
+  getPublicReviewsPage: async () => ({ reviews: [], hasMore: false }),
+}));
+
+const first = ['CS-6200', 'Fall 2014', 'O07', 0, 1];
+const last = ['CS-6250', 'Spring 2024', 'O09', 12.375, 67];
+const input = {
+  project: 'prj_example',
+  branch: 'review',
+  commit: 'a'.repeat(40),
+  source: 'course-critique',
+  sections: [first, last],
+};
+const originalFetch = global.fetch;
+const originalMatchMedia = window.matchMedia;
+const originalResizeObserver = global.ResizeObserver;
+
+beforeEach(() => {
+  jest.replaceProperty(process, 'env', {
+    ...process.env,
+    browserCourseData: 'true',
+    VERCEL: '1',
+    VERCEL_ENV: 'preview',
+    VERCEL_GIT_REPO_OWNER: 'omshub',
+    VERCEL_GIT_REPO_SLUG: 'website',
+    VERCEL_GIT_COMMIT_REF: input.branch,
+    VERCEL_GIT_COMMIT_SHA: input.commit,
+    VERCEL_PROJECT_ID: input.project,
+    OMSHUB_CIOS_PREVIEW: JSON.stringify(input),
+  });
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  resetCourseDataForTests();
+  global.fetch = originalFetch;
+  window.matchMedia = originalMatchMedia;
+  global.ResizeObserver = originalResizeObserver;
+});
+
+it('shows only the requested section, separate from review statistics and metadata', async () => {
+  const courseId = 'CS-6250';
+  const route = { params: Promise.resolve({ courseid: courseId }) };
+  const catalog = {
+    [courseId]: {
+      courseId,
+      departmentId: 'CS',
+      courseNumber: '6250',
+      name: 'Computer Networks',
+      aliases: [],
+      url: null,
+      isFoundational: false,
+      isDeprecated: false,
+    },
+  };
+  const stats = {
+    [courseId]: {
+      courseId,
+      numReviews: 3,
+      avgWorkload: 18,
+      avgDifficulty: 4,
+      avgOverall: 4,
+    },
+  };
+  window.matchMedia = () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  });
+  global.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  global.fetch = async (url) => ({
+    ok: true,
+    json: async () => (url.endsWith('/courses.json') ? catalog : stats),
+  });
+  const show = async () => (
+    <MantineProvider>{await CoursePage(route)}</MantineProvider>
+  );
+  const view = render(await show());
+  const note = await screen.findByRole('region', {
+    name: 'Historical CIOS workload',
+  });
+  expect(note).toHaveTextContent(
+    '12.375 hours per week in Spring 2024, section O09 (67 responses)',
+  );
+  expect(note).toHaveTextContent('Georgia Tech CIOS via SGA Course Critique');
+  expect(note).toHaveTextContent('separate from OMSHub reviews');
+  expect(note).not.toHaveTextContent(
+    /mean|median|average|instructor|O07|Fall 2014/i,
+  );
+  expect(
+    screen.getByLabelText('Workload: 18.0 hours per week'),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Based on 3 student reports')).toBeInTheDocument();
+  expect(screen.getByLabelText('Search reviews')).toBeInTheDocument();
+  const metadata = await generateMetadata(route);
+  delete process.env.OMSHUB_CIOS_PREVIEW;
+  view.rerender(await show());
+  expect(screen.queryByText('Historical CIOS workload')).toBeNull();
+  expect(
+    screen.getByLabelText('Workload: 18.0 hours per week'),
+  ).toBeInTheDocument();
+  expect(await generateMetadata(route)).toEqual(metadata);
+});
+
+it('preserves zero and singular counts and never serializes the input or another course', async () => {
+  const html = renderToStaticMarkup(await historicalWorkload(first[0]));
+  expect(html).toContain('0 hours per week');
+  expect(html).toContain('Fall 2014, section O07 (1 response)');
+  expect(html).not.toMatch(
+    /CS-6250|Spring 2024|12\.375|course-critique|prj_example/,
+  );
+  expect(await historicalWorkload('CS-6210')).toBeNull();
+});
+
+it.each([
+  { VERCEL: '' },
+  { VERCEL_ENV: 'production' },
+  { VERCEL_ENV: 'development' },
+  { VERCEL_GIT_REPO_OWNER: 'fork' },
+  { VERCEL_GIT_REPO_SLUG: 'other' },
+  { VERCEL_PROJECT_ID: 'prj_other' },
+  { VERCEL_GIT_COMMIT_REF: 'another' },
+  { VERCEL_GIT_COMMIT_SHA: 'b'.repeat(40) },
+  { VERCEL_GIT_COMMIT_SHA: '' },
+  { OMSHUB_CIOS_PREVIEW: '' },
+  { OMSHUB_CIOS_PREVIEW: '{' },
+])(
+  'omits the note without the approved deployment and input %j',
+  async (change) => {
+    Object.assign(process.env, change);
+    expect(await historicalWorkload(first[0])).toBeNull();
+  },
+);
+
+it.each([
+  { source: 'unknown' },
+  { instructor: 'not allowed' },
+  { sections: null },
+  { sections: [first, first] },
+  { sections: [first, [...first, 'extra']] },
+  { sections: [[first[0], 'Summer 2014', 'O01', 3, 2]] },
+  { sections: [[first[0], 'Summer 2024', 'O01', 3, 2]] },
+  { sections: [[first[0], 'Fall 2022', 'OAN', 3, 2]] },
+  { sections: [[first[0], 'Fall 2022', 'A01', 3, 2]] },
+  { sections: [[first[0], 'Fall 2022', 'O01', null, 2]] },
+  { sections: [[first[0], 'Fall 2022', 'O01', -1, 2]] },
+  { sections: [[first[0], 'Fall 2022', 'O01', 169, 2]] },
+  { sections: [[first[0], 'Fall 2022', 'O01', 3, 0]] },
+  { sections: [[first[0], 'Fall 2022', 'O01', 3, 1.5]] },
+])('omits ambiguous or invalid projections %j', async (change) => {
+  process.env.OMSHUB_CIOS_PREVIEW = JSON.stringify({ ...input, ...change });
+  expect(await historicalWorkload(first[0])).toBeNull();
+});
+
+it.each(['CS-8803', 'CS-8813', 'CS-8823', 'CS-8803-O02', 'CS 6200', 'GIOS'])(
+  'rejects topics and aliases even if the input contains %s',
+  async (id) => {
+    process.env.OMSHUB_CIOS_PREVIEW = JSON.stringify({
+      ...input,
+      sections: [[id, ...first.slice(1)]],
+    });
+    expect(await historicalWorkload(id)).toBeNull();
+  },
+);

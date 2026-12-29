@@ -1,0 +1,20 @@
+.workload {
+  margin-bottom: var(--mantine-spacing-xl);
+  padding-inline-start: var(--mantine-spacing-md);
+  border-inline-start: 3px solid var(--stat-color-yellow);
+}
+
+.workload h2 {
+  margin: 0;
+  font-size: var(--mantine-font-size-md);
+}
+
+.workload p {
+  margin: 0.25rem 0 0;
+  text-wrap: pretty;
+}
+
+.workload p:last-child {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+}
