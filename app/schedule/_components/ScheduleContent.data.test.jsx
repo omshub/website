@@ -6,7 +6,7 @@ import {
   expect,
   it,
 } from '@jest/globals';
-import { StrictMode } from 'react';
+import { Profiler, StrictMode } from 'react';
 import {
   act,
   cleanup,
@@ -294,6 +294,99 @@ describe('ScheduleContent published changes', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+  });
+
+  it('checks only the index for empty, malformed or excluded entries until a real section appears', async () => {
+    const offered = section('22660', 'New Instructor', 10, 10);
+    const courses = {
+      ...updated.courses,
+      'CS-6260': { courseId: 'CS-6260', sections: [] },
+      'CS-6250': { courseId: 'CS-6250', sections: [{ crn: '12345' }] },
+      'CS-6999-O01': { courseId: 'CS-6999-O01', sections: [offered] },
+    };
+    let published = { ...updated, courses };
+    const { fetchMock, counts, urls } = createFetch({
+      [paths.index]: () => response(200, {
+        ...updatedIndex,
+        terms: [{ ...updatedIndex.terms[0], lastUpdated: published.lastUpdated }],
+      }),
+      [paths.term(futureTerm)]: () => response(200, published),
+      [paths.catalog]: () => response(200, {
+        ...metadata,
+        'CS-6260': { ...metadata['CS-6200'], courseId: 'CS-6260', name: 'Applied Cryptography' },
+      }),
+    });
+    mountSchedule(fetchMock, seeded);
+    const search = screen.getByLabelText('Search');
+    search.focus();
+    await advance(0);
+    const visibleRow = screen.getByText('25470').closest('[role="row"]');
+    const start = urls().length;
+    for (let i = 0; i < 3; i++) {
+      await advance(5);
+      expect(screen.getByText('25470').closest('[role="row"]')).toBe(visibleRow);
+      expect(search).toHaveFocus();
+      expect(row().getByText('0 seats left')).toBeVisible();
+      expect(row().getByText('7')).toBeVisible();
+    }
+    expect(urls().slice(start)).toEqual([paths.index, paths.index, paths.index]);
+    expect(counts.has(paths.catalog)).toBe(false);
+
+    published = {
+      ...published,
+      lastUpdated: '2026-12-27T10:17:12.323Z',
+      courses: { ...courses, 'CS-6260': { courseId: 'CS-6260', sections: [offered] } },
+    };
+    await advance(5);
+    expect(screen.getByText('22660')).toBeVisible();
+    expect(counts.get(paths.catalog)).toBe(1);
+    expect(counts.get(paths.term(futureTerm))).toBe(2);
+  });
+
+  it('does not replace the table for identical catalog misses and retains the program across terms', async () => {
+    const offered = {
+      courseId: 'CS-6260',
+      sections: [section('22660', 'New Instructor', 10, 10)],
+    };
+    const { fetchMock, counts } = createFetch({
+      [paths.index]: () => response(200, updatedIndex),
+      [paths.term(futureTerm)]: () => response(200, {
+        ...updated, courses: { ...updated.courses, 'CS-6260': offered },
+      }),
+      [paths.catalog]: (count) => response(200, count <= 5 ? { ...metadata } : {
+        ...metadata,
+        'CS-6260': { ...metadata['CS-6200'], courseId: 'CS-6260', name: 'Applied Cryptography' },
+      }),
+    });
+    const commits = jest.fn();
+    mountSchedule(fetchMock, <Profiler id="schedule" onRender={commits}>{seeded}</Profiler>);
+    await advance(5);
+    await advance(5);
+    expect(counts.get(paths.catalog)).toBe(2);
+    commits.mockClear();
+    for (let i = 0; i < 3; i++) await advance(5);
+    expect(counts.get(paths.catalog)).toBe(5);
+    expect(commits).not.toHaveBeenCalled();
+    expect(screen.queryByText('22660')).toBeNull();
+    await advance(5);
+    expect(screen.getByText('22660')).toBeVisible();
+    expect(counts.get(paths.term(futureTerm))).toBe(1);
+
+    const program = screen.getByPlaceholderText('All Courses');
+    fireEvent.mouseDown(program);
+    fireEvent.click(program);
+    fireEvent.click(await screen.findByRole('option', { name: 'Computer Science - Test Track' }));
+    expect(screen.queryByText('22660')).toBeNull();
+    const term = screen.getAllByLabelText('Semester').find((el) => el.tagName === 'INPUT');
+    fireEvent.mouseDown(term);
+    fireEvent.click(term);
+    fireEvent.click(await screen.findByRole('option', { name: getTermLabel(pastTerm) }));
+    await screen.findByText('20141');
+    expect(program).toHaveValue('Computer Science - Test Track');
+    await advance(15);
+    expect(screen.getByText('20141')).toBeVisible();
+    expect(counts.get(paths.catalog)).toBe(6);
+    expect(counts.get(paths.term(pastTerm))).toBe(1);
   });
 
   it('checks hydrated data on filter intent and recovers a lagging catalog without fetching the same term again', async () => {

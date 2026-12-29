@@ -70,6 +70,7 @@ import {
   type PublishedTermsResult,
   type TermSnapshot,
 } from '@/lib/courseData';
+import { isScheduleOffering } from '../_lib/offering';
 import { watchSchedule } from '../_lib/watchSchedule';
 import {
   saveScheduleReturnState,
@@ -102,54 +103,6 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, '&');
-}
-
-// Types for the public course data payloads
-interface RawCourseSection {
-  crn: string;
-  sectionNumber: string;
-  instructor?: string | null;
-  enrolled: number;
-  capacity: number;
-  seatsAvailable: number;
-  waitCount?: number;
-  waitCapacity?: number;
-}
-
-interface RawCourseEntry {
-  courseId?: string;
-  subject?: string;
-  courseNumber?: string;
-  name?: string;
-  sections?: RawCourseSection[];
-}
-
-function isRawCourseSection(value: unknown): value is RawCourseSection {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    return false;
-  const section = value as Record<string, unknown>;
-  return (
-    typeof section.crn === 'string' &&
-    typeof section.sectionNumber === 'string' &&
-    (section.instructor === undefined ||
-      section.instructor === null ||
-      typeof section.instructor === 'string') &&
-    typeof section.enrolled === 'number' &&
-    typeof section.capacity === 'number' &&
-    typeof section.seatsAvailable === 'number'
-  );
-}
-
-function isRawCourseEntry(value: unknown): value is RawCourseEntry {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    return false;
-  const course = value as Record<string, unknown>;
-  if (typeof course.name !== 'undefined' && typeof course.name !== 'string')
-    return false;
-  if (typeof course.sections === 'undefined') return true;
-  return (
-    Array.isArray(course.sections) && course.sections.every(isRawCourseSection)
-  );
 }
 
 type ScheduleIndexState =
@@ -251,15 +204,20 @@ interface LoadedSchedule {
   statsByCourse: TCourseStats;
 }
 
-const EXCLUDED_COURSE_NUMBERS: Record<string, true> = {
-  '6999': true,
-  '7000': true,
-  '7999': true,
-  '8997': true,
-  '8998': true,
-  '8999': true,
-  '9000': true,
-};
+function hasMissingOffering(
+  snapshot: TermSnapshot,
+  previous: TPayloadCoursesDataStatic,
+  catalog?: CourseMetadataMap,
+) {
+  for (const id in snapshot.courses) {
+    if (
+      !Object.hasOwn(previous, id) &&
+      (!catalog || (catalog[id] && !catalog[id].isDeprecated)) &&
+      isScheduleOffering(id, snapshot.courses[id])
+    ) return true;
+  }
+  return false;
+}
 
 export function buildScheduleSections(
   metadata: TPayloadCoursesDataStatic,
@@ -270,20 +228,13 @@ export function buildScheduleSections(
   const combinedSections: CourseSection[] = [];
 
   for (const [courseId, rawCourseData] of Object.entries(snapshot.courses)) {
-    if (!isRawCourseEntry(rawCourseData)) continue;
-
-    const courseNumber = courseId.split('-')[1];
-    if (courseNumber && EXCLUDED_COURSE_NUMBERS[courseNumber]) {
-      continue;
-    }
+    if (!isScheduleOffering(courseId, rawCourseData)) continue;
 
     const courseInfo = metadataMap[courseId];
     if (!courseInfo || courseInfo.isDeprecated) {
       continue;
     }
-    const courseSections = rawCourseData.sections || [];
-
-    for (const section of courseSections) {
+    for (const section of rawCourseData.sections) {
       const stats = courseStats[courseId as TCourseId];
       combinedSections.push({
         crn: section.crn,
@@ -853,19 +804,19 @@ export default function ScheduleContent({
         const needsCatalog =
           !previous ||
           (activeSemester >= initialActiveSemester &&
-            Object.keys(current.courses).some(
-              (id) =>
-                !Object.hasOwn(previous, id) &&
-                !EXCLUDED_COURSE_NUMBERS[id.split('-')[1]],
-            ));
+            hasMissingOffering(current, previous));
         const catalog = needsCatalog
           ? await getCourseCatalog().catch(() => null)
           : previous;
         if (signal.aborted) return;
         const metadata = catalog ?? previous;
         if (!metadata) throw new Error('Course catalog unavailable');
-        if (metadata !== previous) catalogPromiseRef.current = Promise.resolve(metadata);
-        if (snapshot || metadata !== previous) {
+        if (
+          snapshot ||
+          !previous ||
+          (metadata !== previous && hasMissingOffering(current, previous, metadata))
+        ) {
+          if (metadata !== previous) catalogPromiseRef.current = Promise.resolve(metadata);
           const statsByCourse =
             schedule?.statsByCourse ??
             (process.env.browserCourseData === 'true'

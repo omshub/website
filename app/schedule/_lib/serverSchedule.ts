@@ -5,6 +5,7 @@ import type {
   TermSnapshot,
 } from '@/lib/courseData';
 import { readCourseData } from '@/lib/courseDataSource';
+import { isScheduleOffering } from './offering';
 import type { TPayloadCoursesDataStatic } from '@/lib/types';
 import {
   getInitialActiveSemester,
@@ -68,8 +69,7 @@ export async function getInitialScheduleData(): Promise<
         if (Object.hasOwn(catalog, courseId))
           return Object.hasOwn(activeCatalog, courseId);
         // A published offering can precede its catalog entry in the shared cache.
-        return course && typeof course === 'object' && 'sections' in course &&
-          Array.isArray(course.sections) && course.sections.length > 0;
+        return isScheduleOffering(courseId, course);
       }),
     ),
   };
