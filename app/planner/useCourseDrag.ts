@@ -54,6 +54,12 @@ function targetForPoint(
   ids: ReadonlySet<string>,
 ): DropTarget | null {
   if (!container || !pointInViewport(x, y)) return null;
+  // A scrolled-out overview cell can geometrically overlap a board lane.
+  const cell = document
+    .elementFromPoint?.(x, y)
+    ?.closest<HTMLElement>('[data-open-term]');
+  if (cell?.dataset.openTerm && container.contains(cell))
+    return { term: cell.dataset.openTerm, index: 0 };
   const lanes = Array.from(
     container.querySelectorAll<HTMLElement>('[data-term]'),
   );

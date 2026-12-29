@@ -64,7 +64,7 @@ it.each([0, 1])(
 
 it('rejects unavailable IDs, stale terms, duplicate rows and impossible gaps as one unit', () => {
   const ids = new Set(['CS-6515', 'CS-6601']);
-  for (const term of ['203212', '203302', ''])
+  for (const term of ['203212', '210002', ''])
     expect(place(plan, ids, { term, index: 0 }, '2032')).toBe(plan);
   for (const index of [-1, 0.5, 3, NaN])
     expect(place(plan, ids, { term: summer, index }, '2032')).toBe(plan);

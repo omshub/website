@@ -1,4 +1,5 @@
 import { courses, programs, type Plan, type PlanItem } from './index';
+import { terms } from './study';
 
 export type DropTarget = { term: string; index: number };
 
@@ -13,7 +14,13 @@ export function place(
   const track = programs[plan.program].tracks.find(
     ({ id }) => id === plan.track,
   );
-  if (!track || !ids.size || !/^20\d{2}(02|05|08)$/.test(term)) return plan;
+  if (
+    !track ||
+    !ids.size ||
+    !terms.includes(term) ||
+    plan.study?.breaks.includes(term)
+  )
+    return plan;
   const moving: PlanItem[] = [];
   const remaining: PlanItem[] = [];
   const destination: PlanItem[] = [];
@@ -27,8 +34,6 @@ export function place(
       if (item.term === term) destination.push(item);
     }
   }
-  if (!term.startsWith(year) && !plan.items.some((item) => item.term === term))
-    return plan;
   const gap = index ?? destination.length;
   if (!Number.isInteger(gap) || gap < 0 || gap > destination.length)
     return plan;

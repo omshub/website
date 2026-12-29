@@ -36,6 +36,7 @@ export function usePlacement(
   year: string,
   change: (plan: Plan, message: string) => void,
   compare: (id: string) => void,
+  onPlaced: (year: string) => void,
 ) {
   const [picks, setPicks] = useState<{
     plan: Plan;
@@ -125,6 +126,7 @@ export function usePlacement(
       (item) => item.courseId === id && item.term === target.term,
     );
     clear();
+    onPlaced(target.term.slice(0, 4));
     setFocusCourse(id);
     change(
       next,

@@ -103,6 +103,7 @@ function Workspace({
         <Worksheet
           key={key}
           plan={plan}
+          browserPlan={!active}
           {...data}
           actions={<SharePlan plan={plan} workloads={data.workloads} />}
           update={

@@ -410,6 +410,17 @@ it.each([
   JSON.stringify({
     action: 'create',
     name: 'Two',
+    plan: { ...plan, study: { start: '203108', pace: 1, breaks: ['203205'] } },
+  }),
+  JSON.stringify({
+    action: 'update',
+    id,
+    revision: 1,
+    plan: { ...plan, study: { start: '203108', pace: 1, breaks: [] } },
+  }),
+  JSON.stringify({
+    action: 'create',
+    name: 'Two',
     plan: { ...plan, userId: other },
   }),
   JSON.stringify({

@@ -14,8 +14,9 @@ import { courseHours, studyLoad, type Workloads } from './_lib/workload';
 import { pricePlan, type Estimate } from './PlanCost';
 import { catalog } from './storage';
 import { place } from './_lib/placement';
+import { toggleBreak, type Study } from './_lib/study';
 import type { Placement } from './usePlacement';
-import SelectionBar from './SelectionBar';
+import SelectionBar, { ChooseSpot } from './SelectionBar';
 import styles from './planner.module.css';
 
 export function semesterChoices(now: Date, schedule: TuitionSchedule | null) {
@@ -35,9 +36,7 @@ export function semesterChoices(now: Date, schedule: TuitionSchedule | null) {
   return {
     initial:
       suggested && future.includes(suggested) ? suggested : past[0].value,
-    years: [...past.map(({ value }) => value), ...future].map((term) =>
-      term.slice(0, 4),
-    ),
+    current: past[0].value,
   };
 }
 
@@ -136,7 +135,7 @@ function PlanImpact({
   const difference = total - current.tuition - current.fees;
   return (
     <div className={styles.impact}>
-      <span>{priced && partial ? 'Plan subtotal' : 'Whole plan'}</span>
+      <span>{priced && partial ? 'Plan subtotal' : 'Placed courses'}</span>
       <strong>
         {priced && Number.isSafeInteger(total) ? money(total) : 'Unavailable'}
       </strong>
@@ -289,6 +288,7 @@ function CourseRows({
 }
 
 type Props = Editor & {
+  study?: Study;
   year: string;
   estimate: Estimate;
   schedule: TuitionSchedule | null;
@@ -299,6 +299,7 @@ type Props = Editor & {
 };
 
 export function Timeline({
+  study,
   year,
   estimate,
   schedule,
@@ -311,7 +312,7 @@ export function Timeline({
   const { courseId, preferred, plan, workloads, progress, change, select } =
     editor;
   const { placement } = editor;
-  const { timeline, selection, drag, dragging, notice, setNotice } = placement;
+  const { selection, drag, dragging, notice, setNotice } = placement;
   const moving = plan.items.some((item) => item.courseId === courseId);
 
   function gripKeyDown(
@@ -418,7 +419,6 @@ export function Timeline({
         )
       )}
       <div
-        ref={timeline}
         className={styles.seasons}
         data-dragging={dragging ? 'true' : undefined}
       >
@@ -440,6 +440,52 @@ export function Timeline({
             missing,
           }) => {
             const label = getTermLabel(term);
+            const off = study?.breaks.includes(term);
+            const breakButton =
+              study &&
+              !selection &&
+              !courseId &&
+              (actual?.items.length ? (
+                <span className={styles.caption}>
+                  Move courses first to take this semester off.
+                </span>
+              ) : (
+                <button
+                  type='button'
+                  aria-label={off ? `Reopen ${label}` : `Take ${label} off`}
+                  onClick={() => {
+                    const next = toggleBreak(plan, study, term);
+                    setNotice('');
+                    change(
+                      next,
+                      `${label} ${off ? 'reopened' : 'marked off'}.`,
+                    );
+                  }}
+                >
+                  {off ? 'Reopen semester' : 'Take semester off'}
+                </button>
+              ));
+            if (off)
+              return (
+                <section
+                  key={term}
+                  aria-labelledby={`term-${term}`}
+                  className={`${styles.term} ${theme} ${styles.off}`}
+                >
+                  <div className={`${styles.laneRail} ${styles.seasonTitle}`}>
+                    <h3 id={`term-${term}`} tabIndex={-1}>
+                      {label}
+                    </h3>
+                    <SeasonArt code={code} />
+                  </div>
+                  <div className={styles.laneBody}>
+                    <strong>Semester off</strong>
+                    {breakButton || (
+                      <p>Reopen this semester before placing courses.</p>
+                    )}
+                  </div>
+                </section>
+              );
             const here = !!courseId && proposed === plan;
             const others = items.filter((item) => item.courseId !== courseId);
             const room =
@@ -471,7 +517,9 @@ export function Timeline({
                 <div className={styles.laneRail}>
                   <div className={styles.seasonTitle}>
                     <div>
-                      <h3 id={`term-${term}`}>{label}</h3>
+                      <h3 id={`term-${term}`} tabIndex={-1}>
+                        {label}
+                      </h3>
                       <p>
                         Starts in {starts} · {semester?.credits ?? 0} credits
                       </p>
@@ -577,27 +625,30 @@ export function Timeline({
                     <p className={styles.emptyLane}>No courses yet</p>
                   )}
                 </div>
-                {courseId ? (
-                  <button
-                    type='button'
-                    className={styles.primary}
-                    disabled={here}
-                    onClick={() => apply(proposed, term)}
-                  >
-                    {here
-                      ? 'Already here'
-                      : `${moving ? 'Move' : 'Add'} to ${label}`}
-                  </button>
-                ) : (
-                  <button
-                    type='button'
-                    aria-pressed={chosen}
-                    onClick={() => browse(term)}
-                  >
-                    {chosen && <IconCheck size={18} aria-hidden />}
-                    {chosen ? 'Choosing for' : 'Find courses for'} {label}
-                  </button>
-                )}
+                <div className={styles.actions}>
+                  {courseId ? (
+                    <button
+                      type='button'
+                      className={styles.primary}
+                      disabled={here}
+                      onClick={() => apply(proposed, term)}
+                    >
+                      {here
+                        ? 'Already here'
+                        : `${moving ? 'Move' : 'Add'} to ${label}`}
+                    </button>
+                  ) : (
+                    <button
+                      type='button'
+                      aria-pressed={chosen}
+                      onClick={() => browse(term)}
+                    >
+                      {chosen && <IconCheck size={18} aria-hidden />}
+                      {chosen ? 'Choosing for' : 'Find courses for'} {label}
+                    </button>
+                  )}
+                  {breakButton}
+                </div>
               </section>
             );
           },
@@ -644,6 +695,21 @@ export function Timeline({
           </section>
         )}
       </div>
+      {courseId && placement.choosing && (
+        <ChooseSpot
+          {...{
+            placement,
+            plan,
+            year,
+            preferred,
+            schedule,
+            residency,
+            workloads,
+          }}
+          first={courseId}
+          ids={new Set([courseId])}
+        />
+      )}
       {selection && (
         <SelectionBar
           {...{
@@ -657,10 +723,6 @@ export function Timeline({
           }}
           ids={selection}
           samePlace={dragPlan === plan}
-          terms={[
-            ...summaries.map(({ term }) => term),
-            ...other.map(({ term }) => term),
-          ]}
         />
       )}
       {!selection && (
@@ -669,6 +731,9 @@ export function Timeline({
         </p>
       )}
       <div className={styles.printOnly} aria-hidden='true'>
+        {study && study.breaks.length > 0 && (
+          <p>Semesters off: {study.breaks.map(getTermLabel).join(', ')}</p>
+        )}
         {estimate.semesters.map(({ term, items, total, credits }) => (
           <section key={term}>
             <strong>

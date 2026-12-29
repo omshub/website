@@ -24,6 +24,7 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
   const program = programs[plan.program];
   const track = program.tracks.find(({ id }) => id === plan.track);
   const terms: Record<string, PlanItem[]> = {};
+  for (const term of plan.study?.breaks ?? []) terms[term] = [];
   for (const item of plan.items) {
     (terms[item.term] ??= []).push(item);
   }
@@ -43,10 +44,24 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
         The schedule stays fixed. Weekly estimates use current student averages
         and can change. Totals exclude courses without an average.
       </p>
+      {plan.study && (
+        <p>
+          Start: {getTermLabel(plan.study.start)} · Pace: {plan.study.pace}{' '}
+          {plan.study.pace === 1 ? 'course' : 'courses'} per semester. Unlisted
+          semesters are open.
+        </p>
+      )}
       <dl>
         {Object.entries(terms)
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([term, items]) => {
+            if (!items.length)
+              return (
+                <div key={term} className={styles.semester}>
+                  <dt>{getTermLabel(term)}</dt>
+                  <dd>Semester off</dd>
+                </div>
+              );
             const { known, label } = studyLoad(items, workloads);
             return (
               <div key={term} className={styles.semester}>
@@ -167,15 +182,16 @@ export function SharePlan({ plan, workloads }: SnapshotProps) {
                 <p>
                   Only the program,{' '}
                   {plan.program === 'cs' ? 'specialization' : 'track'},
-                  semesters and course codes below are in the link. Completed
-                  courses appear without their status.
+                  {plan.study && ' start, pace, breaks,'} semesters and course
+                  codes below are in the link. Completed courses appear without
+                  their status.
                 </p>
                 <Snapshot plan={share.snapshot} workloads={workloads} />
                 <CopyLink key={share.hash} hash={share.hash} close={close} />
               </>
             ) : (
               <p role='alert'>
-                {plan.items.length
+                {plan.items.length || plan.study
                   ? 'Couldn’t create a link. Check your courses and semesters or print the plan instead.'
                   : 'Add a course to a semester before sharing your plan.'}
               </p>
@@ -276,6 +292,11 @@ export function PlanLinkBoundary({
             onClick={() => leave(plan)}
           >
             Make a copy on this device
+          </button>
+        )}
+        {plan && (
+          <button type='button' onClick={() => window.print()}>
+            Print shared plan
           </button>
         )}
         <button type='button' onClick={() => leave()}>

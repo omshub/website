@@ -93,6 +93,42 @@ test('moving a course to another semester changes the link and the recovered tim
   ]);
 });
 
+test('shares intentional breaks and pace without private state or partial imports', () => {
+  const study = {
+    start: '202608',
+    pace: 2,
+    breaks: ['202705', '202805'],
+  } as const;
+  const source = {
+    ...plan,
+    study: { ...study, breaks: [...study.breaks] },
+    items: [{ ...item, completed: true }],
+    target: 10,
+    shortlist: ['CS-6200'],
+    owner: 'private',
+  };
+  const link = shareSnapshot(source);
+  expect(link?.hash).toBe(
+    '#plan=v2.202608.2.2.202705,202805.cs.ai.1.202702~CS-6515',
+  );
+  expect(readPlanLink(link?.hash ?? '')).toEqual({ ...plan, study });
+  expect(
+    readPlanLink(shareSnapshot({ ...source, items: [] })?.hash ?? ''),
+  ).toEqual({ ...plan, items: [], study });
+  for (const settings of [
+    '202608.2.1.202702',
+    '202608.2.2.202705',
+    '202608.2.2.202705,202705',
+    '202608.2.1.202712',
+    '202608.02.0.',
+    '202608.4.0.',
+  ]) {
+    expect(
+      readPlanLink(`#plan=v2.${settings}.cs.ai.1.202702~CS-6515`),
+    ).toBeNull();
+  }
+});
+
 test('resolves an exact former course number to its current course', () => {
   expect(readPlanLink('#plan=v1.cs.ai.1.202702~CS-8803-GA')).toEqual(plan);
 });

@@ -8,6 +8,7 @@ import type { Residency } from '../costs/pricing';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import type { Plan } from './_lib';
 import { gaps, place } from './_lib/placement';
+import { terms } from './_lib/study';
 import { studyLoad, type Workloads } from './_lib/workload';
 import { pricePlan } from './PlanCost';
 import { catalog } from './storage';
@@ -19,7 +20,6 @@ type Props = {
   ids: ReadonlySet<string>;
   plan: Plan;
   year: string;
-  terms: string[];
   preferred: string;
   schedule: TuitionSchedule | null;
   residency?: Residency;
@@ -27,19 +27,26 @@ type Props = {
   samePlace: boolean;
 };
 
-function ChooseSpot({
+export function ChooseSpot({
   placement,
   ids,
   plan,
   year,
-  terms,
   preferred,
   schedule,
   residency,
   workloads,
   first,
-}: Props & { first: string }) {
-  const [term, setTerm] = useState(preferred || terms[0]);
+}: Omit<Props, 'samePlace'> & { first: string }) {
+  const [term, setTerm] = useState(() => {
+    const open = terms.filter((value) => !plan.study?.breaks.includes(value));
+    return (
+      (open.includes(preferred) && preferred) ||
+      open.find((value) => value.slice(0, 4) >= year) ||
+      open.at(-1) ||
+      ''
+    );
+  });
   const [before, setBefore] = useState('');
   const others = gaps(plan, ids, term);
   const index = before
@@ -58,7 +65,11 @@ function ChooseSpot({
     <Modal
       opened
       onClose={close}
-      title='Place selected courses'
+      title={
+        placement.selection
+          ? 'Place selected courses'
+          : `Place ${catalog[first].code}`
+      }
       centered
       closeButtonProps={{ 'aria-label': 'Close placement' }}
       classNames={{
@@ -87,8 +98,13 @@ function ChooseSpot({
             }}
           >
             {terms.map((value) => (
-              <option key={value} value={value}>
+              <option
+                key={value}
+                value={value}
+                disabled={plan.study?.breaks.includes(value)}
+              >
                 {getTermLabel(value)}
+                {plan.study?.breaks.includes(value) ? ' · Off' : ''}
               </option>
             ))}
           </select>
@@ -118,18 +134,20 @@ function ChooseSpot({
           )}
         </div>
         <p aria-live='polite'>
-          {next === plan
-            ? 'Already in this position.'
-            : projected && (
-                <>
-                  {projected.credits} credits ·{' '}
-                  {studyLoad(projected.items, workloads).label}
-                  {residency &&
-                    (projected.total == null
-                      ? ' · Estimate unavailable'
-                      : ` · Estimated ${money(projected.total)}`)}
-                </>
-              )}
+          {!term || plan.study?.breaks.includes(term)
+            ? 'Reopen a semester before placing courses.'
+            : next === plan
+              ? 'Already in this position.'
+              : projected && (
+                  <>
+                    {projected.credits} credits ·{' '}
+                    {studyLoad(projected.items, workloads).label}
+                    {residency &&
+                      (projected.total == null
+                        ? ' · Estimate unavailable'
+                        : ` · Estimated ${money(projected.total)}`)}
+                  </>
+                )}
         </p>
         <div className={styles.actions}>
           <button
@@ -138,7 +156,7 @@ function ChooseSpot({
             disabled={next === plan}
             onClick={() => placement.commit(first, ids, { term, index })}
           >
-            Place in {getTermLabel(term)}
+            {term ? `Place in ${getTermLabel(term)}` : 'No open semesters'}
           </button>
           <button type='button' onClick={close}>
             Cancel

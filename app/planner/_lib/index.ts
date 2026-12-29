@@ -1,4 +1,5 @@
 import { courses, formerIds } from './courses';
+import type { Study } from './study';
 import { programs, type ProgramId, type Requirement } from './curriculum';
 
 export { courses, type Course } from './courses';
@@ -21,6 +22,7 @@ export interface Plan {
   items: readonly PlanItem[];
   shortlist?: readonly string[];
   target?: number;
+  study?: Study;
 }
 
 export interface Decision extends Requirement {

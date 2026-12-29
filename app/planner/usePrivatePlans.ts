@@ -38,6 +38,8 @@ export interface PrivatePlans {
 
 function samePlan(submitted: Plan, saved: Plan) {
   return (
+    !submitted.study &&
+    !saved.study &&
     submitted.program === saved.program &&
     submitted.track === saved.track &&
     submitted.target === saved.target &&

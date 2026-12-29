@@ -123,7 +123,7 @@ export default function PlanCost({
             {priced > 0 && (
               <p>
                 Includes completed courses and one fee per priced semester. Not
-                a balance due.
+                a balance due. Unplaced coursework isn’t priced.
               </p>
             )}
           </>

@@ -726,7 +726,7 @@ test('compares all three semesters before committing a placement or a move, with
   expect(spring).toHaveTextContent('$317.39 more than now');
   expect(summer).toHaveTextContent('12.5 h/week');
   expect(summer).toHaveTextContent('Estimated $279.33');
-  expect(summer).toHaveTextContent('Whole plan$589.47');
+  expect(summer).toHaveTextContent('Placed courses$589.47');
   expect(fall).toHaveTextContent('Estimate unavailable');
   expect(fall).toHaveTextContent('Plan subtotal$310.14');
   expect(fall).toHaveTextContent('Partial pricing: 1 of 2 terms');
@@ -737,7 +737,7 @@ test('compares all three semesters before committing a placement or a move, with
   expect(spring).toHaveTextContent('1.5 h free');
   click('Add to Summer 2032');
   click('Edit: CS 6515');
-  expect(summer).toHaveTextContent('Whole plan$565.66');
+  expect(summer).toHaveTextContent('Placed courses$565.66');
   expect(summer).toHaveTextContent('$23.81 less than now');
   expect(amounts()).toEqual(['$573.36', '$16.11', '$589.47']);
   click('Move to Summer 2032');
@@ -1560,7 +1560,7 @@ test('rejects cancelled, unchanged and stale group drops without replacing Undo'
   click('Next year');
   endPointerDrag(80, 260);
   expect(localStorage.getItem(guestKey)).toBe(before);
-  expect(screen.queryByRole('button', { name: 'Place' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Place' })).toBeEnabled();
   click('Previous year');
   click('Undo');
   expect(
@@ -1601,6 +1601,94 @@ test('an interrupted pick does not cross a program change or a read-only link', 
   expect(
     screen.getByRole('button', { name: 'Make a copy on this device' }),
   ).toBeVisible();
+});
+
+test('an explicit summer off rejects a group drop and a single add but allows exact placement next year', async () => {
+  const view = planner(syntheticSchedule, { 'CS-6200': 14, 'CS-6210': 18 });
+  change('Starting semester', '203108');
+  change('Study pace', '2');
+  change('Residency for estimates', 'inState');
+  add('6200', '203108');
+  add('6210', '203108');
+  add('CS 6250', '203202');
+  click('Take Summer 2032 off');
+  const summer = screen.getByRole('region', { name: 'Summer 2032' });
+  expect(summer).toHaveTextContent('Semester off');
+  expect(summer).not.toHaveTextContent(/credits|Term cost|h\/week/);
+  expect(cost()).toHaveTextContent('2 of 2 semesters priced');
+  compare('6515');
+  expect(
+    screen.queryByRole('button', { name: 'Add to Summer 2032' }),
+  ).toBeNull();
+  click('Cancel comparison');
+  change('Plan year', '2031');
+  selectCourses();
+  compare('6200');
+  compare('6210');
+  click('Next year');
+  expect(screen.getByText('2 selected')).toBeVisible();
+  const before = localStorage.getItem(guestKey);
+  layoutBoard();
+  startPointerDrag(
+    screen.getByRole('button', { name: 'Drag 2 selected courses' }),
+    80,
+    600,
+  );
+  movePointer(80, 260);
+  endPointerDrag(80, 260);
+  expect(localStorage.getItem(guestKey)).toBe(before);
+  click('Place');
+  const modal = await screen.findByRole('dialog');
+  expect(
+    within(modal).getByRole('option', { name: 'Summer 2032 · Off' }),
+  ).toBeDisabled();
+  change('Destination semester', '203202');
+  change('Position', 'CS-6250');
+  expect(modal).toHaveTextContent('At least 32 h/week');
+  click('Place in Spring 2032');
+  expect(
+    tileOrder(screen.getByRole('region', { name: 'Spring 2032' })),
+  ).toEqual(['CS 6200', 'CS 6210', 'CS 6250']);
+  click('Undo');
+  expect(localStorage.getItem(guestKey)).toBe(before);
+  click('Reopen Summer 2032');
+  expect(
+    screen.getByRole('button', { name: 'Find courses for Summer 2032' }),
+  ).toBeEnabled();
+  click('Undo');
+  view.unmount();
+  planner();
+  expect(screen.getByLabelText('Starting semester')).toHaveValue('203108');
+  expect(screen.getByLabelText('Study pace')).toHaveValue('2');
+  click('Next year');
+  expect(
+    screen.getByRole('button', { name: 'Reopen Summer 2032' }),
+  ).toBeEnabled();
+});
+
+test('single positioning can cancel, place into a blank year and undo without losing selections or completion', async () => {
+  planner();
+  add('6200', '203108');
+  click('Mark complete: CS 6200');
+  click('Edit: CS 6200');
+  click('Choose exact position');
+  await screen.findByRole('dialog');
+  click('Cancel');
+  expect(
+    screen.getByRole('button', { name: 'Choose exact position' }),
+  ).toHaveFocus();
+  click('Choose exact position');
+  await screen.findByRole('dialog');
+  change('Destination semester', '203402');
+  click('Place in Spring 2034');
+  expect(screen.getByLabelText('Plan year')).toHaveValue('2034');
+  expect(
+    screen.getByRole('button', { name: 'Undo completion: CS 6200' }),
+  ).toBeEnabled();
+  click('Undo');
+  expect(
+    screen.getByRole('region', { name: 'Other planned semesters' }),
+  ).toHaveTextContent('Fall 2031');
 });
 
 test('route retry resets without exposing exception data', () => {

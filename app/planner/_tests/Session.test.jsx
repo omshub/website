@@ -286,6 +286,37 @@ it('keeps browser work local across sign-in until a named private copy is submit
   expect(sessionStorage.length).toBe(0);
 });
 
+it('preserves a scheduled browser copy on reload and refuses a lossy private copy', async () => {
+  const initial = openSession();
+  save(initial, editPlan(initial.book, plan));
+  window.history.replaceState(
+    null,
+    '',
+    '/planner#plan=v2.203108.2.1.203205.cs.ai.1.203108~CS-6200',
+  );
+  const reader = render(page());
+  expect(screen.getByText('Semester off')).toBeVisible();
+  expect(screen.queryByLabelText('Study pace')).toBeNull();
+  click('Make a copy on this device');
+  expect(screen.getByLabelText('Study pace')).toHaveValue('2');
+  expect(
+    screen.getByRole('button', { name: 'Save a private copy' }),
+  ).toBeDisabled();
+  expect(screen.getByText(/Private copies don’t support/)).toBeVisible();
+  change('Study pace', '1');
+  reader.unmount();
+  render(page());
+  expect(screen.getByLabelText('Study pace')).toHaveValue('1');
+  expect(openSession().book.plans.cs).toEqual(plan);
+  expect(currentPlan(openSession().book).study.breaks).toEqual(['203205']);
+  expect(window.fetch).not.toHaveBeenCalled();
+  await openPrivate();
+  expect(screen.queryByLabelText('Study pace')).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Save a private copy' }),
+  ).toBeEnabled();
+});
+
 function pickGroup() {
   fireEvent.click(
     within(screen.getByRole('region', { name: 'Explore courses' })).getByRole(

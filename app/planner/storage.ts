@@ -1,5 +1,5 @@
 import { courses, programs, type Plan, type ProgramId } from './_lib';
-import { parsePlan, recoverPlan } from './_lib/plan';
+import { parseBrowserPlan, recoverPlan } from './_lib/plan';
 
 export const guestKey = 'omshub.planner.v1';
 export const catalog = Object.fromEntries(
@@ -54,7 +54,7 @@ function restore(original: string | null): Session {
     if (!Array.isArray(data.copies)) return damaged;
     book.copies = [];
     for (const value of data.copies) {
-      const plan = parsePlan(value);
+      const plan = parseBrowserPlan(value);
       if (plan) book.copies.push(plan);
       else valid = false;
     }
