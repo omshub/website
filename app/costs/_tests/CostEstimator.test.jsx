@@ -18,6 +18,9 @@ test('before hydration controls cannot diverge from the displayed amount', () =>
   const page = within(root);
   expect(page.getByRole('spinbutton', { name: 'Credit hours' })).toHaveValue(3);
   expect(page.getByRole('status')).toHaveTextContent('$310.14');
+  expect(
+    page.getByRole('row', { name: /International card/ }),
+  ).toHaveTextContent('$13.18$323.32');
   expect(page.getByRole('combobox', { name: 'Compare with' })).toBeDisabled();
   for (const control of root.querySelectorAll('button, input, select')) {
     expect(control).toBeDisabled();
@@ -54,6 +57,102 @@ function hours(value) {
     target: { value },
   });
 }
+
+function payments() {
+  const table = screen.getByRole('table', { name: /Full payment/ });
+  return within(table)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent);
+}
+
+test('full payment adds one rounded service fee to tuition and the term fee', () => {
+  const term = {
+    ...terms[1],
+    rates: { cs: { inState: 22700, outOfState: 50, outOfCountry: 200 } },
+    fee: { threshold: 4, below: 21200, atOrAbove: 53100 },
+  };
+  render(
+    <MantineProvider>
+      <CostEstimator terms={[term]} initialTerm={term.term} />
+    </MantineProvider>,
+  );
+  expect(payments()).toEqual([
+    '$0.00',
+    '$893.00',
+    '$26.79',
+    '$919.79',
+    '$37.95',
+    '$930.95',
+  ]);
+  hours('1');
+  select('Residency', 'outOfState');
+  expect(payments()).toEqual([
+    '$0.00',
+    '$212.50',
+    '$6.38',
+    '$218.88',
+    '$9.03',
+    '$221.53',
+  ]);
+  select('Residency', 'outOfCountry');
+  expect(payments()).toEqual([
+    '$0.00',
+    '$214.00',
+    '$6.42',
+    '$220.42',
+    '$9.10',
+    '$223.10',
+  ]);
+});
+
+test('an unavailable rate clears the comparison until a priced selection returns', () => {
+  const term = {
+    ...terms[1],
+    rates: {
+      ...terms[1].rates,
+      cs: { ...terms[1].rates.cs, outOfState: null },
+    },
+  };
+  render(
+    <MantineProvider>
+      <CostEstimator terms={[term]} initialTerm={term.term} />
+    </MantineProvider>,
+  );
+  expect(payments()).toContain('$323.32');
+  select('Residency', 'outOfState');
+  expect(screen.queryByRole('table', { name: /Full payment/ })).toBeNull();
+  select('Residency', 'inState');
+  expect(payments()).toContain('$323.32');
+  hours('3000000000');
+  expect(screen.queryByRole('table', { name: /Full payment/ })).toBeNull();
+  expect(screen.getByText(/too large to compare/)).toBeVisible();
+});
+
+test('payments follow the credit band, program, residency and term together', () => {
+  calculator();
+  hours('0');
+  expect(payments()).toEqual(Array(6).fill('$0.00'));
+  hours('4');
+  expect(payments()).toEqual([
+    '$0.00',
+    '$427.51',
+    '$12.83',
+    '$440.34',
+    '$18.17',
+    '$445.68',
+  ]);
+  select('Program', 'a');
+  select('Residency', 'outOfState');
+  select('Term', '203205');
+  expect(payments()).toEqual([
+    '$0.00',
+    '$859.20',
+    '$25.78',
+    '$884.98',
+    '$36.52',
+    '$895.72',
+  ]);
+});
 
 test.each([
   ['0', '$0.00', '$0.00', '$0.00'],
@@ -131,7 +230,9 @@ test('the receipt, chart and table apply one set of selections to each schedule'
     screen.getByRole('group', { name: 'What changed' }).parentElement,
   ).toHaveTextContent('Summer 2026 $1,566.00');
   fireEvent.click(screen.getByText('Amounts and sources by term'));
-  const table = within(screen.getByRole('table'));
+  const table = within(
+    screen.getByRole('region', { name: 'Cost history table' }),
+  );
   expect(table.getByRole('row', { name: /Summer 2032/ })).toHaveTextContent(
     '$210.05$840.20$19.00$859.20',
   );
@@ -180,6 +281,7 @@ test('the archive remains interactive without using a past term as a current est
     screen.getByRole('group', { name: 'What changed' }).parentElement,
   ).toHaveTextContent('Summer 2026 $1,716.00');
   expect(screen.queryByText('Estimated total')).not.toBeInTheDocument();
+  expect(screen.queryByRole('table', { name: /Full payment/ })).toBeNull();
   expect(window.location.search).toBe('?term=202702');
   select('Program', 'cy');
   expect(
@@ -210,6 +312,7 @@ test.each(['', '-1', '1.5', '999999999999999'])(
     hours(value);
     expect(screen.getByRole('spinbutton')).toBeInvalid();
     expect(receipt.queryByText(/\$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: /Full payment/ })).toBeNull();
     expect(
       screen.queryByRole('region', { name: 'Cost history' }),
     ).not.toBeInTheDocument();

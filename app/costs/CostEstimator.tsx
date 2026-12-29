@@ -33,6 +33,73 @@ function EstimateControls({ children }: { children: ReactNode }) {
   );
 }
 
+const paymentMethods = [
+  { method: 'WebCheck', basisPoints: 0 },
+  { method: 'Domestic card', basisPoints: 300 },
+  { method: 'International card', basisPoints: 425 },
+];
+
+function PaymentComparison({ amount }: { amount: number }) {
+  if (
+    paymentMethods.some(
+      ({ basisPoints }) => !Number.isSafeInteger(amount * basisPoints),
+    )
+  ) {
+    return (
+      <p className={styles.payments}>Amount too large to compare payments.</p>
+    );
+  }
+
+  return (
+    <div className={styles.payments}>
+      <table>
+        <caption>Full payment at current rates</caption>
+        <thead>
+          <tr>
+            <th scope='col'>Method</th>
+            <th scope='col'>Service fee</th>
+            <th scope='col'>Est. total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {paymentMethods.map(({ method, basisPoints }) => {
+            const fee = Math.round((amount * basisPoints) / 10_000);
+            return (
+              <tr key={method}>
+                <th scope='row'>
+                  {method}{' '}
+                  {basisPoints > 0 && (
+                    <span>{(basisPoints / 100).toFixed(2)}%</span>
+                  )}
+                </th>
+                <td>{money(fee)}</td>
+                <td>{money(amount + fee)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div>
+        <p>
+          WebCheck requires an eligible US checking or savings account. Card
+          fees depend on the transaction, not residency. Totals are before
+          currency conversion.
+        </p>
+        <p>
+          International transfer quotes and delivery times vary by origin and
+          method. Check the Bursar’s international marketplace for quotes and
+          allow time for posting.
+        </p>
+        <p>
+          Georgia Tech Office of the Bursar, Payment Options and International
+          Payments. Checked <time dateTime='2026-12-29'>December 29, 2026</time>
+          .
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export default function CostEstimator({
   terms,
   scheduleAsOf,
@@ -213,6 +280,9 @@ export default function CostEstimator({
               </>
             )}
           </div>
+        )}
+        {estimate?.total != null && (
+          <PaymentComparison amount={estimate.total} />
         )}
       </section>
       {validCredits && (

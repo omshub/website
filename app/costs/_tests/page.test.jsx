@@ -61,6 +61,7 @@ test.each([['203508'], ['unknown'], [''], [['203202', '203205']]])(
   async (term) => {
     const page = await html({ term });
     expect(page).toContain('Rates are unavailable for the requested term.');
+    expect(page).not.toContain('Full payment');
     expect(page).not.toContain('Estimated total');
   },
 );

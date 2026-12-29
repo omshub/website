@@ -2,12 +2,7 @@
 
 import { useAuth } from '@/context/AuthContext';
 import { Review, TCourseName } from '@/lib/types';
-import {
-  IconCamera,
-  IconAlertCircle,
-  IconTrash,
-  IconPencil,
-} from '@tabler/icons-react';
+import { IconCamera, IconTrash, IconPencil } from '@tabler/icons-react';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import {
@@ -36,7 +31,7 @@ import classes from './ReviewCard.module.css';
 
 const ReviewForm = dynamic(() => import('@/components/ReviewForm'), {
   ssr: false,
-  loading: () => <Loader size="sm" />,
+  loading: () => <Loader size='sm' />,
 });
 
 interface ReviewCardProps extends Review {
@@ -55,7 +50,10 @@ export const getSearchExcerpt = (body: string, searchHighlight = '') => {
 
   const contextLength = 50;
   const start = Math.max(0, matchIndex - contextLength);
-  const end = Math.min(body.length, matchIndex + searchHighlight.length + contextLength);
+  const end = Math.min(
+    body.length,
+    matchIndex + searchHighlight.length + contextLength,
+  );
 
   let excerpt = body.substring(start, end);
   if (start > 0) excerpt = '...' + excerpt;
@@ -94,7 +92,7 @@ export const getOverallCssColor = (rating: number) => {
 
 export const copyReviewScreenshot = async (
   element: HTMLElement | null,
-  clipboard: Pick<Clipboard, 'write'> = navigator.clipboard
+  clipboard: Pick<Clipboard, 'write'> = navigator.clipboard,
 ) => {
   if (!element) return 'missing-element' as const;
   try {
@@ -167,27 +165,50 @@ const ReviewCard = ({
   const clipboardRef = useRef<HTMLElement>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isFirefox, setIsFirefox] = useState<boolean>(false);
-  const [deleteModalOpened, { open: openDeleteModal, close: closeDeleteModal }] = useDisclosure(false);
-  const [editModalOpened, { open: openEditModal, close: closeEditModal }] = useDisclosure(false);
+  const [
+    deleteModalOpened,
+    { open: openDeleteModal, close: closeDeleteModal },
+  ] = useDisclosure(false);
+  const [editModalOpened, { open: openEditModal, close: closeEditModal }] =
+    useDisclosure(false);
 
   // Memoize reviewInput to prevent infinite re-renders in ReviewForm
-  const reviewInputMemo = useMemo(() => ({
-    reviewId,
-    body,
-    overall,
-    difficulty,
-    workload,
-    semesterId,
-    created,
-    modified,
-    year,
-    courseId,
-    reviewerId,
-    isLegacy,
-    isGTVerifiedReviewer,
-    upvotes,
-    downvotes,
-  }), [reviewId, body, overall, difficulty, workload, semesterId, created, modified, year, courseId, reviewerId, isLegacy, isGTVerifiedReviewer, upvotes, downvotes]);
+  const reviewInputMemo = useMemo(
+    () => ({
+      reviewId,
+      body,
+      overall,
+      difficulty,
+      workload,
+      semesterId,
+      created,
+      modified,
+      year,
+      courseId,
+      reviewerId,
+      isLegacy,
+      isGTVerifiedReviewer,
+      upvotes,
+      downvotes,
+    }),
+    [
+      reviewId,
+      body,
+      overall,
+      difficulty,
+      workload,
+      semesterId,
+      created,
+      modified,
+      year,
+      courseId,
+      reviewerId,
+      isLegacy,
+      isGTVerifiedReviewer,
+      upvotes,
+      downvotes,
+    ],
+  );
 
   useEffect(() => {
     setIsFirefox(Boolean(navigator.userAgent.match(`Firefox`)));
@@ -229,17 +250,17 @@ const ReviewCard = ({
       data-review-card
       aria-label={`${courseId}, ${semesterLabel} review posted ${timestamp}`}
     >
-      <Paper p="lg" radius="lg" withBorder>
-        <Stack gap="md">
-          <Group className={classes.heading} justify="space-between" gap="xs">
-            <Group gap="xs" wrap="wrap">
-              <Text component="span" size="sm" fw={700}>
+      <Paper p='lg' radius='lg' withBorder>
+        <Stack gap='md'>
+          <Group className={classes.heading} justify='space-between' gap='xs'>
+            <Group gap='xs' wrap='wrap'>
+              <Text component='span' size='sm' fw={700}>
                 {courseId}
               </Text>
               <Badge
-                variant="filled"
-                size="md"
-                radius="sm"
+                variant='filled'
+                size='md'
+                radius='sm'
                 styles={{
                   root: {
                     backgroundColor: GT_COLORS.navy,
@@ -249,52 +270,45 @@ const ReviewCard = ({
               >
                 {semesterLabel}
               </Badge>
-              {isLegacy && (
-                <Tooltip label="This review was originally collected on omscentral.com">
-                  <Badge
-                    leftSection={<IconAlertCircle size={12} />}
-                    variant="filled"
-                    size="sm"
-                    styles={{
-                      root: { backgroundColor: '#c2410c', color: '#ffffff' },
-                    }}
-                  >
-                    Legacy
-                  </Badge>
-                </Tooltip>
-              )}
-              {isGTVerifiedReviewer && (
-                <Badge
-                  variant="light"
-                  size="sm"
-                  styles={{
-                    root: { backgroundColor: '#FEF3E2', color: '#332600' },
-                  }}
-                >
-                  Verified
-                </Badge>
-              )}
             </Group>
-            <Group gap="xs" wrap="nowrap">
-              <Text size="xs" c="grayMatter">
+            <Group gap='xs' wrap='nowrap'>
+              <Text size='xs' c='grayMatter'>
                 {timestamp}
               </Text>
               {!isFirefox && (
-                <Tooltip label="Screenshot Review">
-                  <ActionIcon variant="subtle" color="gray" size="sm" onClick={handleCopyToClipboard} aria-label="Screenshot Review">
+                <Tooltip label='Screenshot Review'>
+                  <ActionIcon
+                    variant='subtle'
+                    color='gray'
+                    size='sm'
+                    onClick={handleCopyToClipboard}
+                    aria-label='Screenshot Review'
+                  >
                     <IconCamera size={16} />
                   </ActionIcon>
                 </Tooltip>
               )}
               {!isLegacy && reviewerId === user?.id && (
                 <>
-                  <Tooltip label="Edit Review">
-                    <ActionIcon variant="subtle" color="blue" size="sm" onClick={openEditModal} aria-label="Edit Review">
+                  <Tooltip label='Edit Review'>
+                    <ActionIcon
+                      variant='subtle'
+                      color='blue'
+                      size='sm'
+                      onClick={openEditModal}
+                      aria-label='Edit Review'
+                    >
                       <IconPencil size={16} />
                     </ActionIcon>
                   </Tooltip>
-                  <Tooltip label="Delete Review">
-                    <ActionIcon variant="subtle" color="red" size="sm" onClick={openDeleteModal} aria-label="Delete Review">
+                  <Tooltip label='Delete Review'>
+                    <ActionIcon
+                      variant='subtle'
+                      color='red'
+                      size='sm'
+                      onClick={openDeleteModal}
+                      aria-label='Delete Review'
+                    >
                       <IconTrash size={16} />
                     </ActionIcon>
                   </Tooltip>
@@ -305,7 +319,7 @@ const ReviewCard = ({
 
           {/* Course Name */}
           {courseName && (
-            <Text fw={600} size="md">
+            <Text fw={600} size='md'>
               {courseName}
             </Text>
           )}
@@ -322,54 +336,80 @@ const ReviewCard = ({
             }}
           >
             {/* Workload */}
-            <Box ta="center">
-              <Text size="xs" c="grayMatter" tt="uppercase" fw={500} mb={4}>
+            <Box ta='center'>
+              <Text size='xs' c='grayMatter' tt='uppercase' fw={500} mb={4}>
                 Workload
               </Text>
-              <Text size="lg" fw={700}>
+              <Text size='lg' fw={700}>
                 {workload}
               </Text>
-              <Text size="xs" c="grayMatter">hrs/week</Text>
+              <Text size='xs' c='grayMatter'>
+                hrs/week
+              </Text>
             </Box>
 
             {/* Difficulty */}
-            <Box ta="center" style={{ borderLeft: '1px solid var(--mantine-color-default-border)', borderRight: '1px solid var(--mantine-color-default-border)' }}>
-              <Text size="xs" c="grayMatter" tt="uppercase" fw={500} mb={4}>
+            <Box
+              ta='center'
+              style={{
+                borderLeft: '1px solid var(--mantine-color-default-border)',
+                borderRight: '1px solid var(--mantine-color-default-border)',
+              }}
+            >
+              <Text size='xs' c='grayMatter' tt='uppercase' fw={500} mb={4}>
                 Difficulty
               </Text>
-              <Text size="lg" fw={700} style={{ color: getDifficultyCssColor(difficulty) }}>
+              <Text
+                size='lg'
+                fw={700}
+                style={{ color: getDifficultyCssColor(difficulty) }}
+              >
                 {difficulty}/5
               </Text>
-              <Text size="xs" style={{ color: getDifficultyCssColor(difficulty) }}>{getDifficultyLabel(difficulty)}</Text>
+              <Text
+                size='xs'
+                style={{ color: getDifficultyCssColor(difficulty) }}
+              >
+                {getDifficultyLabel(difficulty)}
+              </Text>
             </Box>
 
             {/* Overall */}
-            <Box ta="center">
-              <Text size="xs" c="grayMatter" tt="uppercase" fw={500} mb={4}>
+            <Box ta='center'>
+              <Text size='xs' c='grayMatter' tt='uppercase' fw={500} mb={4}>
                 Overall
               </Text>
-              <Text size="lg" fw={700} style={{ color: getOverallCssColor(overall) }}>
+              <Text
+                size='lg'
+                fw={700}
+                style={{ color: getOverallCssColor(overall) }}
+              >
                 {overall}/5
               </Text>
-              <Text size="xs" style={{ color: getOverallCssColor(overall) }}>{getOverallLabel(overall)}</Text>
+              <Text size='xs' style={{ color: getOverallCssColor(overall) }}>
+                {getOverallLabel(overall)}
+              </Text>
             </Box>
           </Box>
 
           {/* Search Match Highlight */}
           {searchExcerpt && (
             <Box
-              p="sm"
+              p='sm'
               style={{
                 backgroundColor: 'var(--mantine-color-yellow-light)',
                 borderRadius: 'var(--mantine-radius-sm)',
                 borderLeft: '3px solid var(--mantine-color-yellow-6)',
               }}
             >
-              <Text size="xs" fw={600} c="dimmed" mb={4}>
+              <Text size='xs' fw={600} c='dimmed' mb={4}>
                 Match found:
               </Text>
-              <Text size="sm" style={{ wordBreak: 'break-word' }}>
-                <HighlightedText text={searchExcerpt} highlight={searchHighlight} />
+              <Text size='sm' style={{ wordBreak: 'break-word' }}>
+                <HighlightedText
+                  text={searchExcerpt}
+                  highlight={searchHighlight}
+                />
               </Text>
             </Box>
           )}
@@ -394,19 +434,28 @@ const ReviewCard = ({
         centered
       >
         <Stack>
-          <Text size="sm">
-            Your {mapSemesterIdToName[semesterId]} {year} review for {courseName || courseId} will
-            be permanently deleted. This action cannot be undone.
+          <Text size='sm'>
+            Your {mapSemesterIdToName[semesterId]} {year} review for{' '}
+            {courseName || courseId} will be permanently deleted. This action
+            cannot be undone.
           </Text>
-          <Group justify="flex-end" mt="md">
+          <Group justify='flex-end' mt='md'>
             {isSubmitting ? (
-              <Loader size="sm" />
+              <Loader size='sm' />
             ) : (
               <>
-                <Button variant="default" onClick={closeDeleteModal} disabled={isSubmitting}>
+                <Button
+                  variant='default'
+                  onClick={closeDeleteModal}
+                  disabled={isSubmitting}
+                >
                   Cancel
                 </Button>
-                <Button color="red" onClick={handleDeleteReview} disabled={isSubmitting}>
+                <Button
+                  color='red'
+                  onClick={handleDeleteReview}
+                  disabled={isSubmitting}
+                >
                   Delete
                 </Button>
               </>
@@ -421,7 +470,7 @@ const ReviewCard = ({
         onClose={closeEditModal}
         title={`Edit ${mapSemesterIdToName[semesterId]} ${year} Review`}
         centered
-        size="lg"
+        size='lg'
       >
         {editModalOpened && (
           <ReviewForm
