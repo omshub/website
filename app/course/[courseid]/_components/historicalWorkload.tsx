@@ -2,6 +2,7 @@ import 'server-only';
 import { connection } from 'next/server';
 import { isRecord } from '@/lib/typeGuards';
 import styles from './historicalWorkload.module.css';
+import WorkloadReading from './WorkloadReading';
 
 function eligibleCourse(id: unknown): id is string {
   return (
@@ -89,29 +90,33 @@ export async function historicalWorkload(courseId: string) {
   const { term, section, responses, hoursPerWeek } = row;
   return (
     <section
-      className={styles.workload}
+      className={styles.survey}
       aria-label='Historical CIOS workload'
       data-clarity-mask='true'
       data-nosnippet=''
     >
-      <h2>
-        {term} <span>CIOS survey</span>
-      </h2>
-      <div>
-        <p className={styles.time}>
-          <strong>{hoursPerWeek}</strong>{' '}
-          {hoursPerWeek === 1 ? 'hour' : 'hours'} per week
-        </p>
-        <p>
-          Section {section} · {responses}{' '}
-          {responses === 1 ? 'response' : 'responses'}
-        </p>
+      <WorkloadReading
+        label={
+          <>
+            CIOS <span>{term}</span>
+          </>
+        }
+        hours={hoursPerWeek}
+      >
+        Section {section}, {responses}{' '}
+        {responses === 1 ? 'response' : 'responses'}
+      </WorkloadReading>
+      <div className={styles.scale} aria-hidden='true'>
+        <span>0</span>
+        <span />
+        <span />
+        <span />
       </div>
       <details>
         <summary>About CIOS</summary>
         <p>
-          Students reported time spent in class and on coursework. This survey
-          is separate from OMSHub reviews. The source does not specify how it
+          Students reported time spent in class and on coursework. CIOS is
+          separate from OMSHub reviews. The source does not specify how it
           summarizes these hours.
         </p>
         <p>Source: Georgia Tech CIOS via SGA Course Critique.</p>

@@ -51,7 +51,7 @@ afterEach(() => {
   global.ResizeObserver = originalResizeObserver;
 });
 
-it('shows only the requested section, separate from review statistics and metadata', async () => {
+function courseFixture(avgWorkload) {
   const courseId = 'CS-6250';
   const route = { params: Promise.resolve({ courseid: courseId }) };
   const catalog = {
@@ -70,7 +70,7 @@ it('shows only the requested section, separate from review statistics and metada
     [courseId]: {
       courseId,
       numReviews: 3,
-      avgWorkload: 18,
+      avgWorkload,
       avgDifficulty: 4,
       avgOverall: 4,
     },
@@ -92,13 +92,36 @@ it('shows only the requested section, separate from review statistics and metada
   const show = async () => (
     <MantineProvider>{await CoursePage(route)}</MantineProvider>
   );
+  return { route, show };
+}
+
+it.each([0, null])(
+  'distinguishes a review workload of %s from the historical survey',
+  async (hours) => {
+    const { show } = courseFixture(hours);
+    render(await show());
+    expect(
+      await screen.findByRole('region', { name: 'Historical CIOS workload' }),
+    ).toHaveTextContent('12.375 hours per week');
+    if (hours === null) {
+      expect(screen.queryByText('OMSHub reviews')).toBeNull();
+      expect(screen.queryByText('0.0')).toBeNull();
+    } else {
+      expect(screen.getByText('OMSHub reviews')).toBeVisible();
+      expect(screen.getByText('0.0')).toBeVisible();
+    }
+  },
+);
+
+it('shows only the requested section, separate from review statistics and metadata', async () => {
+  const { route, show } = courseFixture(18);
   const view = render(await show());
   const note = await screen.findByRole('region', {
     name: 'Historical CIOS workload',
   });
-  expect(note).toHaveTextContent('Spring 2024 CIOS survey');
+  expect(note).toHaveTextContent('CIOS Spring 2024');
   expect(note).toHaveTextContent('12.375 hours per week');
-  expect(note).toHaveTextContent('Section O09 · 67 responses');
+  expect(note).toHaveTextContent('Section O09, 67 responses');
   const source = screen.getByText(/Source: Georgia Tech CIOS/);
   expect(source).not.toBeVisible();
   screen.getByText('About CIOS').click();
@@ -109,10 +132,9 @@ it('shows only the requested section, separate from review statistics and metada
   expect(note).not.toHaveTextContent(
     /mean|median|average|instructor|O07|Fall 2014/i,
   );
-  expect(
-    screen.getByLabelText('Workload: 18.0 hours per week'),
-  ).toBeInTheDocument();
-  expect(screen.getByText('Based on 3 student reports')).toBeInTheDocument();
+  expect(screen.getByText('OMSHub reviews')).toBeVisible();
+  expect(screen.getByText('18.0')).toBeVisible();
+  expect(screen.getByText('3 student reports')).toBeVisible();
   expect(screen.getByLabelText('Search reviews')).toBeInTheDocument();
   const metadata = await generateMetadata(route);
   delete process.env.OMSHUB_CIOS_PREVIEW;
@@ -131,7 +153,7 @@ it('preserves zero and singular counts and never serializes the input or another
   const text = html.replace(/<[^>]*>/g, '');
   expect(text).toContain('0 hours per week');
   expect(text).toContain('Fall 2014');
-  expect(text).toContain('Section O07 · 1 response');
+  expect(text).toContain('Section O07, 1 response');
   expect(text).not.toContain('1 responses');
   expect(html).not.toMatch(
     /CS-6250|Spring 2024|12\.375|course-critique|prj_example/,
@@ -143,6 +165,7 @@ it.each([
   [1, '1 hour per week'],
   [21, '21 hours per week'],
   [21.75, '21.75 hours per week'],
+  [168, '168 hours per week'],
 ])('preserves the reported weekly hours for %s', async (hours, label) => {
   process.env.OMSHUB_CIOS_PREVIEW = JSON.stringify({
     ...input,

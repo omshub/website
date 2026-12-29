@@ -55,6 +55,8 @@ import { useReviewSearch } from '../../../_components/useReviewSearch';
 import { GT_COLORS } from '@/lib/theme';
 import dynamic from 'next/dynamic';
 import CourseRegistration from './CourseRegistration';
+import WorkloadReading from './WorkloadReading';
+import styles from './historicalWorkload.module.css';
 
 const ReviewForm = dynamic(() => import('@/components/ReviewForm'), {
   ssr: false,
@@ -260,6 +262,25 @@ export default function CourseContent({
 
   const hasStats = Boolean(courseNumReviews && courseNumReviews > 0);
   const hasReviews = totalReviewCount > 0 || initialReviews.length > 0;
+  const ratingPadding = historicalWorkload ? undefined : 'xl';
+  const ratingBorder = historicalWorkload
+    ? undefined
+    : '1px solid var(--mantine-color-gray-2)';
+  const workloadComparison = historicalWorkload && (
+    <div className={styles.workload}>
+      <h2>Weekly workload</h2>
+      {hasStats && courseAvgWorkload != null && (
+        <WorkloadReading
+          label='OMSHub reviews'
+          hours={courseAvgWorkload.toFixed(1)}
+        >
+          {courseNumReviews}{' '}
+          {courseNumReviews === 1 ? 'student report' : 'student reports'}
+        </WorkloadReading>
+      )}
+      {historicalWorkload}
+    </div>
+  );
 
   // Current filter description
   const filterDescription = useMemo(() => {
@@ -397,7 +418,9 @@ export default function CourseContent({
       <Container size='lg' py='xl'>
         {/* Course Stats - Single consolidated section */}
         {(hasStats &&
-          courseAvgWorkload &&
+          (historicalWorkload
+            ? courseAvgWorkload != null
+            : courseAvgWorkload) &&
           courseAvgDifficulty &&
           courseAvgOverall && (
             <Paper
@@ -408,83 +431,91 @@ export default function CourseContent({
                 overflow: 'hidden',
               }}
             >
-              <SimpleGrid cols={{ base: 1, md: 3 }} spacing={0}>
-                {/* Workload */}
-                <Box
-                  p='xl'
-                  style={{
-                    borderRight: '1px solid var(--mantine-color-gray-2)',
-                    borderBottom: '1px solid var(--mantine-color-gray-2)',
-                  }}
-                >
-                  <Group justify='space-between' align='flex-start' mb='md'>
-                    <Stack gap={4}>
-                      <Group gap='xs'>
-                        <ThemeIcon
-                          size='sm'
-                          variant='light'
-                          color='cyan'
-                          radius='xl'
-                        >
-                          <IconClock size={14} />
-                        </ThemeIcon>
-                        <Text size='sm' c='grayMatter' fw={500}>
-                          Weekly Workload
-                        </Text>
-                      </Group>
-                      <Group gap='xs' align='baseline'>
-                        <Text
-                          size='2rem'
-                          fw={700}
-                          lh={1}
-                          style={{ color: workloadInfo?.statCssVar }}
-                        >
-                          {Number(courseAvgWorkload).toFixed(1)}
-                        </Text>
-                        <Text size='sm' c='grayMatter'>
-                          hrs/week
-                        </Text>
-                      </Group>
-                    </Stack>
-                    <Badge
-                      variant='filled'
+              <SimpleGrid
+                cols={{ base: 1, md: 3 }}
+                spacing={0}
+                className={historicalWorkload ? styles.comparison : undefined}
+              >
+                {workloadComparison || (
+                  <Box
+                    p='xl'
+                    style={{
+                      borderRight: '1px solid var(--mantine-color-gray-2)',
+                      borderBottom: '1px solid var(--mantine-color-gray-2)',
+                    }}
+                  >
+                    <Group justify='space-between' align='flex-start' mb='md'>
+                      <Stack gap={4}>
+                        <Group gap='xs'>
+                          <ThemeIcon
+                            size='sm'
+                            variant='light'
+                            color='cyan'
+                            radius='xl'
+                          >
+                            <IconClock size={14} />
+                          </ThemeIcon>
+                          <Text size='sm' c='grayMatter' fw={500}>
+                            Weekly Workload
+                          </Text>
+                        </Group>
+                        <Group gap='xs' align='baseline'>
+                          <Text
+                            size='2rem'
+                            fw={700}
+                            lh={1}
+                            style={{ color: workloadInfo?.statCssVar }}
+                          >
+                            {Number(courseAvgWorkload).toFixed(1)}
+                          </Text>
+                          <Text size='sm' c='grayMatter'>
+                            hrs/week
+                          </Text>
+                        </Group>
+                      </Stack>
+                      <Badge
+                        variant='filled'
+                        size='sm'
+                        style={{
+                          backgroundColor: workloadInfo?.bgColor,
+                          color: workloadInfo?.textColor,
+                        }}
+                      >
+                        {workloadInfo?.label}
+                      </Badge>
+                    </Group>
+                    <Progress
+                      value={Math.min(
+                        (Number(courseAvgWorkload) / 30) * 100,
+                        100,
+                      )}
                       size='sm'
-                      style={{
-                        backgroundColor: workloadInfo?.bgColor,
-                        color: workloadInfo?.textColor,
-                      }}
-                    >
-                      {workloadInfo?.label}
-                    </Badge>
-                  </Group>
-                  <Progress
-                    value={Math.min(
-                      (Number(courseAvgWorkload) / 30) * 100,
-                      100,
-                    )}
-                    size='sm'
-                    radius='xl'
-                    color={workloadInfo?.color}
-                    style={{ backgroundColor: 'var(--mantine-color-gray-1)' }}
-                    aria-label={`Workload: ${Number(courseAvgWorkload).toFixed(1)} hours per week`}
-                  />
-                  <Text size='xs' c='grayMatter' mt='xs'>
-                    Based on {courseNumReviews} student reports
-                  </Text>
-                </Box>
-
-                {historicalWorkload}
+                      radius='xl'
+                      color={workloadInfo?.color}
+                      style={{ backgroundColor: 'var(--mantine-color-gray-1)' }}
+                      aria-label={`Workload: ${Number(courseAvgWorkload).toFixed(1)} hours per week`}
+                    />
+                    <Text size='xs' c='grayMatter' mt='xs'>
+                      Based on {courseNumReviews} student reports
+                    </Text>
+                  </Box>
+                )}
 
                 {/* Difficulty */}
                 <Box
-                  p='xl'
+                  p={ratingPadding}
                   style={{
-                    borderRight: '1px solid var(--mantine-color-gray-2)',
-                    borderBottom: '1px solid var(--mantine-color-gray-2)',
+                    borderRight: ratingBorder,
+                    borderBottom: ratingBorder,
                   }}
                 >
-                  <Group justify='space-between' align='flex-start' mb='md'>
-                    <Stack gap={4}>
+                  <Group
+                    justify='space-between'
+                    align='flex-start'
+                    mb='md'
+                    gap={historicalWorkload ? 'xs' : 'md'}
+                  >
+                    <Stack gap={historicalWorkload ? 14 : 4}>
                       <Group gap='xs'>
                         <ThemeIcon
                           size='sm'
@@ -557,14 +588,14 @@ export default function CourseContent({
                 </Box>
 
                 {/* Overall Rating */}
-                <Box
-                  p='xl'
-                  style={{
-                    borderBottom: '1px solid var(--mantine-color-gray-2)',
-                  }}
-                >
-                  <Group justify='space-between' align='flex-start' mb='md'>
-                    <Stack gap={4}>
+                <Box p={ratingPadding} style={{ borderBottom: ratingBorder }}>
+                  <Group
+                    justify='space-between'
+                    align='flex-start'
+                    mb='md'
+                    gap={historicalWorkload ? 'xs' : 'md'}
+                  >
+                    <Stack gap={historicalWorkload ? 14 : 4}>
                       <Group gap='xs'>
                         <ThemeIcon
                           size='sm'
@@ -632,7 +663,11 @@ export default function CourseContent({
               </SimpleGrid>
             </Paper>
           )) ||
-          (historicalWorkload && <Box mb='xl'>{historicalWorkload}</Box>)}
+          (workloadComparison && (
+            <Box mb='xl' maw='32rem'>
+              {workloadComparison}
+            </Box>
+          ))}
 
         {hasReviews && (
           <ReviewSearch
