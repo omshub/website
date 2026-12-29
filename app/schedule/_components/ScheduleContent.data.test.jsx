@@ -8,10 +8,12 @@ import {
 } from '@jest/globals';
 import { StrictMode } from 'react';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import MantineThemeProvider from '@/components/providers/MantineProvider';
 import ScheduleContent from './ScheduleContent';
@@ -251,7 +253,174 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  jest.useRealTimers();
+  jest.restoreAllMocks();
   global.fetch = originalFetch;
+});
+
+describe('ScheduleContent published changes', () => {
+  const revision = '2026-12-27T08:17:12.323Z';
+  const updatedIndex = {
+    ...publishedTermsIndex,
+    terms: publishedTermsIndex.terms.map((entry) =>
+      entry.term === futureTerm ? { ...entry, lastUpdated: revision } : entry,
+    ),
+  };
+  const updated = availability(futureTerm, revision, {
+    ...futureData.courses,
+    'CS-6035': {
+      courseId: 'CS-6035',
+      sections: [{ ...section('25470', 'Ada Lovelace', 100, 100), waitCount: 7 }],
+    },
+  });
+  const seeded = (
+    <StrictMode>
+      <ScheduleContent
+        courseStats={courseStats}
+        initialData={{
+          catalog: metadata,
+          calendar: registrationCalendar,
+          publishedTerms: publishedTermsIndex,
+          snapshot: futureData,
+        }}
+      />
+    </StrictMode>
+  );
+  const advance = (minutes) =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(minutes * 60_000);
+    });
+  const row = () => within(screen.getByText('25470').closest('[role="row"]'));
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  it('checks only the index until the selected revision advances, keeping filters and focus', async () => {
+    const siblingChange = {
+      ...publishedTermsIndex,
+      terms: publishedTermsIndex.terms.map((entry) =>
+        entry.term === activeTerm ? { ...entry, lastUpdated: revision } : entry,
+      ),
+    };
+    const { fetchMock, counts } = createFetch({
+      [paths.index]: (count) => response(200, count === 1 ? siblingChange : updatedIndex),
+      [paths.term(futureTerm)]: () => response(200, updated),
+    });
+    mountSchedule(fetchMock, seeded);
+    const search = screen.getByLabelText('Search');
+    fireEvent.change(search, { target: { value: 'SAT' } });
+    fireEvent.click(screen.getByLabelText('Foundational courses only'));
+    search.focus();
+    await advance(5);
+    expect(counts.get(paths.index)).toBe(1);
+    expect(counts.has(paths.term(futureTerm))).toBe(false);
+    expect(row().getByText('90 / 100')).toBeVisible();
+    await advance(5);
+    expect(row().getByText('100 / 100')).toBeVisible();
+    expect(row().getByText('0 seats left')).toBeVisible();
+    expect(row().getByText('7')).toBeVisible();
+    expect(screen.getByText(`Last updated ${formatPublishedTimestamp(revision)}`)).toBeVisible();
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue('SAT');
+    expect(screen.getByLabelText('Foundational courses only')).toBeChecked();
+    expect(screen.queryByText('25469')).toBeNull();
+    await advance(5);
+    expect(counts.get(paths.index)).toBe(3);
+    expect(counts.get(paths.term(futureTerm))).toBe(1);
+    expect(counts.has(paths.term(activeTerm))).toBe(false);
+    expect(counts.has(paths.catalog)).toBe(false);
+  });
+
+  it('pauses hidden work and coalesces return events even with a false offline flag', async () => {
+    const { fetchMock, counts } = createFetch({
+      [paths.index]: () => response(200, updatedIndex),
+      [paths.term(futureTerm)]: () => response(200, updated),
+    });
+    const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    mountSchedule(fetchMock, seeded);
+    await advance(15);
+    expect(counts.has(paths.index)).toBe(false);
+    expect(screen.queryByText(/Data may be out of date/)).toBeNull();
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event('visibilitychange'));
+    fireEvent(window, new Event('focus'));
+    await advance(0);
+    expect(row().getByText('7')).toBeVisible();
+    fireEvent(document, new Event('visibilitychange'));
+    await advance(0);
+    expect(counts.get(paths.index)).toBe(1);
+    expect(counts.get(paths.term(futureTerm))).toBe(1);
+  });
+
+  it('backs off after a network failure and recovers on reconnect without losing the rows', async () => {
+    const { fetchMock, counts } = createFetch({
+      [paths.index]: (count) => count < 3
+        ? Promise.reject(new TypeError('No connection'))
+        : response(200, updatedIndex),
+      [paths.term(futureTerm)]: () => response(200, updated),
+    });
+    mountSchedule(fetchMock, seeded);
+    fireEvent(window, new Event('offline'));
+    await advance(14);
+    expect(counts.get(paths.index)).toBe(1);
+    expect(row().getByText('90 / 100')).toBeVisible();
+    expect(screen.getByText(/Data may be out of date/)).toBeVisible();
+    await advance(20);
+    expect(counts.get(paths.index)).toBe(2);
+    fireEvent(window, new Event('online'));
+    await advance(0);
+    expect(row().getByText('7')).toBeVisible();
+    expect(screen.queryByText(/Data may be out of date/)).toBeNull();
+  });
+
+  it('retains the good revision through index, missing, older, mismatched and failed reads, then recovers', async () => {
+    const { fetchMock } = createFetch({
+      [paths.index]: (count) => count === 1 ? response(503) : response(200, updatedIndex),
+      [paths.term(futureTerm)]: (count) => [
+        response(404),
+        response(200, { ...updated, lastUpdated: timestamps.past }),
+        response(200, { ...updated, lastUpdated: '2026-12-27T07:00:00.000Z' }),
+        response(502),
+        response(200, updated),
+      ][count - 1],
+    });
+    mountSchedule(fetchMock, seeded);
+    for (const wait of [5, 10, 10, 10, 10]) {
+      await advance(wait);
+      expect(row().getByText('90 / 100')).toBeVisible();
+      expect(screen.getByText(/Data may be out of date/)).toBeVisible();
+      expect(screen.getByText(`Last updated ${formatPublishedTimestamp(timestamps.future)}`)).toBeVisible();
+    }
+    await advance(20);
+    expect(row().getByText('7')).toBeVisible();
+    expect(screen.queryByText(/Data may be out of date/)).toBeNull();
+  });
+
+  it('does not overlap refreshes or let a late term overwrite a new selection', async () => {
+    let finish;
+    const pending = new Promise((resolve) => { finish = resolve; });
+    const { fetchMock, counts } = createFetch({
+      [paths.index]: () => response(200, updatedIndex),
+      [paths.term(futureTerm)]: () => pending,
+    });
+    mountSchedule(fetchMock, seeded);
+    await advance(5);
+    fireEvent(document, new Event('visibilitychange'));
+    await advance(5);
+    expect(counts.get(paths.index)).toBe(1);
+    expect(counts.get(paths.term(futureTerm))).toBe(1);
+    const select = screen.getAllByLabelText('Semester').find((el) => el.tagName === 'INPUT');
+    fireEvent.mouseDown(select);
+    fireEvent.click(select);
+    fireEvent.click(await screen.findByRole('option', { name: getTermLabel(pastTerm) }));
+    await screen.findByText('20141');
+    await act(async () => { finish(response(200, updated)); });
+    expect(screen.getByText('20141')).toBeVisible();
+    expect(screen.queryByText('25470')).toBeNull();
+    expect(screen.getByText(`Last updated ${formatPublishedTimestamp(timestamps.past)}`)).toBeVisible();
+  });
 });
 
 describe('ScheduleContent public data loading', () => {
@@ -284,7 +453,7 @@ describe('ScheduleContent public data loading', () => {
     expect(counts.get(paths.index)).toBe(1);
     expect(counts.get(paths.calendar)).toBe(1);
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'HEAD')).toBe(false);
-    expect(screen.getByText(`Last updated ${formatPublishedTimestamp(timestamps.future)} · Updates every 30 minutes`)).toBeTruthy();
+    expect(screen.getByText(`Last updated ${formatPublishedTimestamp(timestamps.future)}`)).toBeTruthy();
   });
 
   it('deduplicates initial catalog and term loads under StrictMode', async () => {
@@ -514,7 +683,7 @@ describe('ScheduleContent public data loading', () => {
     mountSchedule(fetchMock);
 
     await screen.findByText('25469');
-    expect(screen.getByText('Refresh time unavailable · Updates every 30 minutes')).toBeTruthy();
+    expect(screen.getByText('Update time unavailable')).toBeTruthy();
     expect(screen.queryByText(/Last updated/)).toBeNull();
   });
 
@@ -558,7 +727,7 @@ describe('ScheduleContent public data loading', () => {
     expect(counts.get(paths.catalog)).toBe(1);
     expect(counts.get(paths.term(activeTerm))).toBeUndefined();
     expect(
-      screen.getByText(`Last updated ${formatPublishedTimestamp(timestamps.past)} · Updates every 30 minutes`),
+      screen.getByText(`Last updated ${formatPublishedTimestamp(timestamps.past)}`),
     ).toBeTruthy();
   });
 
