@@ -2,11 +2,10 @@
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
-import type { SurveyTerm } from './historicalWorkload';
+import type { SurveyTerm, SurveyTimeline } from './historicalWorkload';
 import styles from './WorkloadTimeline.module.css';
 
-type TimelineProps = {
-  terms: SurveyTerm[];
+type TimelineProps = SurveyTimeline & {
   review: { hours: string; count: number } | null;
 };
 
@@ -29,7 +28,11 @@ function hourScale(terms: SurveyTerm[], review: TimelineProps['review']) {
 
 const seasons = ['Sp', 'Su', 'Fa'];
 
-export default function WorkloadTimeline({ terms, review }: TimelineProps) {
+export default function WorkloadTimeline({
+  terms,
+  averageHours,
+  review,
+}: TimelineProps) {
   const last = terms.length - 1;
   const [index, select] = useState(last);
   const chosen = terms[index];
@@ -195,6 +198,11 @@ export default function WorkloadTimeline({ terms, review }: TimelineProps) {
         </div>
       </div>
       <div className={styles.selection}>
+        <div className={styles.summary}>
+          <b>CIOS average</b>
+          <strong>{averageHours} h/wk</strong>
+          <span>Across {terms.length} semesters</span>
+        </div>
         <div
           role='status'
           aria-label='Selected CIOS semester'

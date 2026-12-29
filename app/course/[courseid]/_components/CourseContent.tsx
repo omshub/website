@@ -290,7 +290,7 @@ export default function CourseContent({
         data-nosnippet=''
       >
         {timeline && (
-          <WorkloadTimeline key={courseId} terms={timeline} review={review} />
+          <WorkloadTimeline key={courseId} {...timeline} review={review} />
         )}
         {historicalWorkload.content}
       </section>

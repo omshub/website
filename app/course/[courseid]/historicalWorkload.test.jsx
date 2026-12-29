@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { MantineProvider } from '@mantine/core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -7,6 +8,14 @@ import { historicalWorkload } from './_components/historicalWorkload';
 import WorkloadTimeline from './_components/WorkloadTimeline';
 
 jest.mock('next/server', () => ({ connection: async () => {} }));
+jest.mock('./_components/ciosRelease', () => ({
+  get productionProjectSha256() {
+    return mockRelease.project;
+  },
+  get sectionsSha256() {
+    return mockRelease.sections;
+  },
+}));
 jest.mock('@/context/AuthContext', () => ({ useAuth: () => null }));
 jest.mock('@/components/CourseActionBar', () => () => null);
 jest.mock('@/components/ReviewCard', () => () => null);
@@ -31,6 +40,10 @@ const input = {
   source: 'course-critique',
   sections: [first, last],
 };
+const mockRelease = {
+  project: createHash('sha256').update(input.project).digest('hex'),
+  sections: '',
+};
 const originalFetch = global.fetch;
 const originalMatchMedia = window.matchMedia;
 const originalResizeObserver = global.ResizeObserver;
@@ -49,8 +62,8 @@ beforeEach(() => {
     VERCEL_GIT_COMMIT_REF: input.branch,
     VERCEL_GIT_COMMIT_SHA: input.commit,
     VERCEL_PROJECT_ID: input.project,
-    OMSHUB_CIOS_PREVIEW: JSON.stringify(input),
   });
+  project(input.sections);
 });
 
 afterEach(() => {
@@ -61,7 +74,7 @@ afterEach(() => {
   global.ResizeObserver = originalResizeObserver;
 });
 
-function courseFixture(avgWorkload) {
+function courseFixture(avgWorkload, numReviews = 3) {
   const courseId = 'CS-6250';
   const route = { params: Promise.resolve({ courseid: courseId }) };
   const catalog = {
@@ -79,7 +92,7 @@ function courseFixture(avgWorkload) {
   const stats = {
     [courseId]: {
       courseId,
-      numReviews: 3,
+      numReviews,
       avgWorkload,
       avgDifficulty: 4,
       avgOverall: 4,
@@ -131,7 +144,7 @@ it('shows only the requested section, separate from review statistics and metada
   });
   expect(note).toHaveTextContent('CIOS Spring 2024');
   expect(note).toHaveTextContent('12.375 hours per week');
-  expect(note).toHaveTextContent('Section O09, 67 responses');
+  expect(note).toHaveTextContent('1 semester: Section O09, 67 responses');
   const surveyName = 'Georgia Tech’s Course-Instructor Opinion Survey (CIOS)';
   const caption = screen.getByText(surveyName, { exact: false });
   expect(caption).toBeVisible();
@@ -187,30 +200,99 @@ it.each([
   [21.75, '21.75 hours per week'],
   [168, '168 hours per week'],
 ])('preserves the reported weekly hours for %s', async (hours, label) => {
-  process.env.OMSHUB_CIOS_PREVIEW = JSON.stringify({
-    ...input,
-    sections: [['CS-6200', 'Summer 2023', 'O01', hours, 15]],
-  });
+  project([['CS-6200', 'Summer 2023', 'O01', hours, 15]]);
   const { content } = await historicalWorkload('CS-6200');
   expect(render(content).container).toHaveTextContent(label);
 });
 
 function project(sections) {
+  mockRelease.sections = createHash('sha256')
+    .update(JSON.stringify(sections))
+    .digest('hex');
   process.env.OMSHUB_CIOS_PREVIEW = JSON.stringify({ ...input, sections });
 }
 
-it.each([2, 3])('sends only the latest reading for %i semesters', async (n) => {
-  project(timeline.slice(-n));
-  const survey = await historicalWorkload(last[0]);
-  expect(survey.timeline).toBeNull();
-  const html = renderToStaticMarkup(survey.content);
-  expect(html).toContain('Spring 2024');
-  expect(html).not.toMatch(/2022|O15|O16/);
+it.each([
+  [2, '6.19'],
+  [3, '4.46'],
+])(
+  'averages all %i semesters equally across gaps and keeps each selectable',
+  async (n, mean) => {
+    const early = [last[0], ...first.slice(1)];
+    const readings = n === 2 ? [early, last] : [early, timeline[1], last];
+    project([first, ...readings]);
+    const { show } = courseFixture(7.25, 1);
+    render(await show());
+    const selected = await screen.findByRole('status', {
+      name: 'Selected CIOS semester',
+    });
+    const summary = screen.getByText('CIOS average').parentElement;
+    const reviews = screen.getByText('OMSHub average').parentElement;
+    expect(summary).toHaveTextContent(`Across ${n} semesters`);
+    expect(selected).not.toContainElement(summary);
+    for (const [, term, section, hours] of readings.reverse()) {
+      expect(selected).toHaveTextContent(term);
+      expect(selected).toHaveTextContent(`${hours} h/wk`);
+      expect(selected).toHaveTextContent(`CIOS section ${section}`);
+      expect(summary).toHaveTextContent(`${mean} h/wk`);
+      expect(reviews).toHaveTextContent('7.3 h/wk from 1 report');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Previous verified semester' }),
+      );
+    }
+    fireEvent.keyDown(screen.getByRole('button', { name: /Fall 2014/ }), {
+      key: 'End',
+    });
+    expect(selected).toHaveTextContent('Spring 2024');
+  },
+);
+
+it.each([
+  [0, 2.01, '1.01'],
+  [1.004, 2.005, '1.50'],
+])(
+  'rounds only the final average of %s and %s without community reports',
+  async (a, b, mean) => {
+    project([
+      [last[0], 'Fall 2023', 'O01', a, 900],
+      [last[0], 'Spring 2024', 'O02', b, 1],
+    ]);
+    const { show } = courseFixture(null, 0);
+    render(await show());
+    expect(await screen.findByText(`${mean} h/wk`)).toBeVisible();
+    expect(screen.queryByText('OMSHub average')).toBeNull();
+  },
+);
+
+it('navigates a long series without counting missing semesters', async () => {
+  const history = Array.from({ length: 9 }, (_, year) =>
+    ['Spring', 'Summer', 'Fall'].map((season, i) => [
+      last[0],
+      `${season} ${2015 + year}`,
+      'O01',
+      year * 3 + i,
+      1,
+    ]),
+  ).flat();
+  project(history);
+  const { show } = courseFixture(20);
+  render(await show());
+  const latest = await screen.findByRole('button', {
+    name: /Fall 2023, 26 hours/,
+  });
+  const summary = screen.getByText('CIOS average').parentElement;
+  expect(summary).toHaveTextContent('13.00 h/wk');
+  expect(summary).toHaveTextContent('Across 27 semesters');
+  fireEvent.keyDown(latest, { key: 'Home' });
+  expect(
+    screen.getByRole('status', { name: 'Selected CIOS semester' }),
+  ).toHaveTextContent('Spring 2015');
+  expect(summary).toHaveTextContent('13.00 h/wk');
 });
 
 it('keeps the selected spring and its year in view when the plot widens without gaining a column', async () => {
   project(timeline);
-  const { timeline: terms } = await historicalWorkload(last[0]);
+  const survey = await historicalWorkload(last[0]);
   let frame;
   let notify;
   global.ResizeObserver = class {
@@ -223,7 +305,7 @@ it('keeps the selected spring and its year in view when the plot widens without 
     disconnect() {}
   };
 
-  render(<WorkloadTimeline terms={terms} review={null} />);
+  render(<WorkloadTimeline {...survey.timeline} review={null} />);
   for (const width of [224, 276]) {
     act(() => notify([{ contentRect: { width } }]));
     const column = width / 4;
@@ -247,6 +329,7 @@ it('skips missing semesters with the keyboard and both controls, without changin
     name: /Spring 2024, 12.375 hours/,
   });
   expect(latest).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText('45.34 h/wk')).toBeVisible();
   expect(selected).toHaveTextContent('Spring 2024');
   expect(selected).toHaveTextContent('CIOS section O09, 67 responses');
   expect(next).toHaveAttribute('aria-disabled', 'true');
@@ -287,6 +370,7 @@ it('shows a flat survey history without inventing a review average', async () =>
   const { show } = courseFixture(null);
   render(await show());
   expect(await screen.findByText('Semester 4 of 4')).toBeVisible();
+  expect(screen.getByText('0.00 h/wk')).toBeVisible();
   expect(
     screen.getAllByRole('button', { name: /, 0 hours per week/ }),
   ).toHaveLength(4);
@@ -340,20 +424,38 @@ it.each([
   },
 );
 
-it('does not publish a preview or an unapproved projection on main', async () => {
-  Object.assign(process.env, {
+it('rejects a stale or incomplete projection even in a matching preview', async () => {
+  for (const sections of [[first], [first, ...timeline], []]) {
+    process.env.OMSHUB_CIOS_PREVIEW = JSON.stringify({ ...input, sections });
+    expect(await historicalWorkload(first[0])).toBeNull();
+  }
+});
+
+it('publishes only the exact approved bytes on the production project and main ref', async () => {
+  const production = {
     NODE_ENV: 'production',
     VERCEL_ENV: 'production',
     VERCEL_TARGET_ENV: 'production',
     VERCEL_GIT_COMMIT_REF: 'main',
     browserCourseData: 'false',
-    OMSHUB_CIOS_PREVIEW: JSON.stringify({ ...input, branch: 'main' }),
-  });
-  expect(await historicalWorkload(first[0])).toBeNull();
-
-  delete process.env.OMSHUB_CIOS_PREVIEW;
-  process.env.OMSHUB_CIOS_COURSES = JSON.stringify([first]);
-  expect(await historicalWorkload(first[0])).toBeNull();
+    OMSHUB_CIOS_COURSES: JSON.stringify(input.sections),
+    OMSHUB_CIOS_PREVIEW: undefined,
+  };
+  Object.assign(process.env, production);
+  const survey = await historicalWorkload(first[0]);
+  expect(renderToStaticMarkup(survey.content)).toContain('Fall 2014');
+  for (const change of [
+    { OMSHUB_CIOS_PREVIEW: JSON.stringify({ ...input, branch: 'main' }) },
+    { OMSHUB_CIOS_COURSES: JSON.stringify([first]) },
+    { OMSHUB_CIOS_COURSES: production.OMSHUB_CIOS_COURSES + '\\n' },
+    { VERCEL_GIT_COMMIT_REF: 'review' },
+    { browserCourseData: 'true' },
+    { NODE_ENV: 'development' },
+    { VERCEL_PROJECT_ID: 'prj_other' },
+  ]) {
+    Object.assign(process.env, production, change);
+    expect(await historicalWorkload(first[0])).toBeNull();
+  }
 });
 
 it.each([
@@ -374,6 +476,7 @@ it.each([
   { sections: [[first[0], 'Fall 2022', 'O01', 3, 0]] },
   { sections: [[first[0], 'Fall 2022', 'O01', 3, 1.5]] },
 ])('omits ambiguous or invalid projections %j', async (change) => {
+  if ('sections' in change) project(change.sections);
   process.env.OMSHUB_CIOS_PREVIEW = JSON.stringify({ ...input, ...change });
   expect(await historicalWorkload(first[0])).toBeNull();
 });
@@ -381,10 +484,7 @@ it.each([
 it.each(['CS-8803', 'CS-8813', 'CS-8823', 'CS-8803-O02', 'CS 6200', 'GIOS'])(
   'rejects topics and aliases even if the input contains %s',
   async (id) => {
-    process.env.OMSHUB_CIOS_PREVIEW = JSON.stringify({
-      ...input,
-      sections: [[id, ...first.slice(1)]],
-    });
+    project([[id, ...first.slice(1)]]);
     expect(await historicalWorkload(id)).toBeNull();
   },
 );
