@@ -5,6 +5,14 @@ import { programs } from '../_lib';
 import Planner from '../Planner';
 import PlannerError from '../error';
 import { semesterChoices } from '../Timeline';
+import { guestKey } from '../storage';
+
+beforeAll(() => {
+  HTMLElement.prototype.scrollIntoView = jest.fn();
+});
+afterAll(() => {
+  delete HTMLElement.prototype.scrollIntoView;
+});
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/planner');
@@ -13,10 +21,10 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
-function planner(schedule = syntheticSchedule) {
+function planner(schedule = syntheticSchedule, workloads) {
   return render(
     <MantineProvider>
-      <Planner schedule={schedule} />
+      <Planner schedule={schedule} workloads={workloads} />
     </MantineProvider>,
   );
 }
@@ -29,14 +37,27 @@ function click(name) {
   fireEvent.click(screen.getByRole('button', { name }));
 }
 
-function add(code, term = '203202') {
+function compare(code) {
   change('Search courses', code);
-  change('Semester', term);
-  click('Add course');
+  fireEvent.keyDown(screen.getByLabelText('Search courses'), { key: 'Enter' });
+}
+
+function place(term, action = 'Add') {
+  const year = term.slice(0, 4);
+  const season = { '02': 'Spring', '05': 'Summer', '08': 'Fall' }[
+    term.slice(4)
+  ];
+  change('Plan year', year);
+  click(`${action} to ${season} ${year}`);
+}
+
+function add(code, term = '203202') {
+  compare(code);
+  place(term);
 }
 
 function cost() {
-  return screen.getByRole('region', { name: 'Plan cost' });
+  return screen.getByRole('region', { name: 'Current plan cost' });
 }
 
 function amounts() {
@@ -59,26 +80,33 @@ test('search, add, edit and undo by keyboard without publishing a course or addi
   change('Residency for estimates', 'inState');
   expect(progress()).toEqual(['Completed 0', 'Planned 0', 'Remaining 30']);
   const search = screen.getByLabelText('Search courses');
+  click('Find a course');
+  expect(search).toHaveFocus();
   change('Search courses', 'not a valid course');
   expect(screen.getByText(/No match in this track/)).toBeVisible();
   fireEvent.keyDown(search, { key: 'Escape' });
   expect(search).toHaveValue('');
   change('Search courses', 'cs6515');
   fireEvent.keyDown(search, { key: 'Enter' });
-  expect(screen.getByLabelText('Semester')).toHaveFocus();
-  expect(screen.getByText(/No courses yet/)).toBeVisible();
-  change('Semester', '202308');
-  click('Add course');
-  expect(search).toHaveFocus();
+  expect(
+    screen.getByRole('heading', { name: /Compare CS 6515/ }),
+  ).toHaveFocus();
+  expect(progress()[1]).toBe('Planned 0');
+  place('202308');
+  expect(screen.getByRole('heading', { name: 'My 2023 plan' })).toHaveFocus();
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Added CS 6515 to Fall 2023.',
+  );
   expect(progress()).toEqual(['Completed 0', 'Planned 3', 'Remaining 27']);
-  change('Search courses', 'CS-6515');
-  expect(screen.getByText(/Already in Fall 2023/)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Add course' })).toBeDisabled();
+  compare('CS-6515');
+  expect(screen.getByText(/Currently in Fall 2023/)).toBeVisible();
+  expect(progress()[1]).toBe('Planned 3');
+  expect(screen.getByRole('button', { name: 'Already here' })).toBeDisabled();
+  click('Cancel comparison');
   click('Mark complete: CS 6515');
   expect(progress()).toEqual(['Completed 3', 'Planned 0', 'Remaining 27']);
   click('Edit: CS 6515');
-  change('Move CS 6515 to', '203205');
-  click('Move');
+  place('203205', 'Move');
   expect(screen.getByRole('heading', { name: 'Summer 2032' })).toBeVisible();
   expect(screen.queryByRole('heading', { name: 'Fall 2023' })).toBeNull();
   click('Undo completion: CS 6515');
@@ -106,12 +134,11 @@ test('retains independent plans, tracks and completion after reload, then clears
     screen.getByRole('button', { name: 'Undo completion: CS 6515' }),
   ).toBeVisible();
   change('Program', 'a');
-  expect(screen.getByText(/No courses yet/)).toBeVisible();
+  expect(progress()[0]).toBe('Completed 0');
   change('Track', 'business');
-  click('Browse');
   const results = screen.getByRole('list', { name: 'Matching courses' });
   fireEvent.click(within(results).getAllByRole('button')[0]);
-  click('Add course');
+  place('203202');
   first.unmount();
   planner();
   expect(screen.getByLabelText('Program')).toHaveValue('a');
@@ -137,8 +164,16 @@ test.each(Object.values(programs))(
   (program) => {
     planner();
     change('Program', program.id);
+    const selector = program.id === 'cs' ? 'Specialization' : 'Track';
+    expect(
+      Array.from(
+        screen.getByLabelText(selector).options,
+        (option) => option.text,
+      ),
+    ).toEqual(program.tracks.map((track) => track.name));
     for (const track of program.tracks) {
-      change(program.id === 'cs' ? 'Specialization' : 'Track', track.id);
+      change(selector, track.id);
+      expect(screen.getByLabelText(selector)).toHaveDisplayValue(track.name);
       const requirements = screen.getByRole('region', {
         name:
           program.id === 'cs'
@@ -149,15 +184,67 @@ test.each(Object.values(programs))(
       fireEvent.click(group.querySelector('summary'));
       const choice = group.querySelector('button');
       fireEvent.click(choice);
-      expect(screen.getByLabelText('Semester')).toHaveFocus();
+      const preview = screen.getByRole('heading', { name: /^Compare / });
+      expect(preview).toHaveFocus();
+      expect(preview).toHaveTextContent(
+        choice.querySelector('strong').textContent,
+      );
       expect(
-        screen.getByRole('region', { name: 'Add a course' }),
-      ).toHaveTextContent(choice.textContent);
-      expect(screen.getByRole('button', { name: 'Add course' })).toBeEnabled();
+        screen.getByRole('button', { name: /^Add to Spring/ }),
+      ).toBeEnabled();
       expect(requirements).toHaveTextContent(program.source);
     }
   },
 );
+
+test('shares the selected path and known hours, without changing a previous browser draft', async () => {
+  const view = planner(null, { 'CS-6515': 9 });
+  change('Specialization', 'systems');
+  add('6515');
+  click('Share plan');
+  const dialog = await screen.findByRole('dialog', { name: 'Share plan' });
+  expect(dialog).toHaveTextContent('Specialization: Computing Systems');
+  expect(dialog).toHaveTextContent('9 h/week');
+  const before = window.localStorage.getItem(guestKey);
+  view.unmount();
+
+  window.history.replaceState(
+    null,
+    '',
+    '/planner#plan=v1.a.tools.1.202805~CSE-6040',
+  );
+  const reader = planner(null, { 'CSE-6040': 7 });
+  expect(screen.getByText('Summer 2028').parentElement).toHaveTextContent(
+    '7 h/week',
+  );
+  expect(window.localStorage.getItem(guestKey)).toBe(before);
+  click('Make a copy on this device');
+  expect(JSON.parse(window.localStorage.getItem(guestKey)).plans).toEqual(
+    JSON.parse(before).plans,
+  );
+  change('Track', 'business');
+  reader.unmount();
+  planner();
+  expect(screen.getByLabelText('Track')).toHaveValue('business');
+  change('Browser plan', '');
+  expect(screen.getByLabelText('Specialization')).toHaveValue('systems');
+  expect(
+    screen.getByRole('button', { name: 'Mark complete: CS 6515' }),
+  ).toBeVisible();
+});
+
+test('does not project spare hours when two practicum listings overlap', () => {
+  planner(null, { 'ISYE-6748': 10, 'MGT-6748': 11 });
+  change('Program', 'a');
+  add('ISYE-6748');
+  compare('MGT-6748');
+  const spring = screen.getByRole('region', { name: 'Spring 2032' });
+  expect(spring).toHaveTextContent('Possible overlap');
+  expect(spring).not.toHaveTextContent(/21 h\/week|h free/);
+  expect(screen.getByRole('region', { name: 'Summer 2032' })).toHaveTextContent(
+    '11 h/week',
+  );
+});
 
 test('combines all term credits under one fee, uses residency and never reuses a different term’s rate', () => {
   planner();
@@ -174,15 +261,16 @@ test('combines all term credits under one fee, uses residency and never reuses a
   expect(screen.getByText('Estimated $687.59')).toBeVisible();
   expect(amounts()).toEqual(['$660.12', '$27.47', '$687.59']);
   click('Edit: CS 6515');
-  change('Move CS 6515 to', '202308');
-  click('Move');
+  place('202308', 'Move');
   expect(screen.getByText('Estimate unavailable')).toBeVisible();
-  expect(screen.getByText('Estimated $340.17')).toBeVisible();
+  expect(
+    screen.getByRole('region', { name: 'Other planned semesters' }),
+  ).toHaveTextContent('Estimated $340.17');
   expect(
     screen
       .getAllByRole('heading', { level: 3, name: /^(Spring|Summer|Fall) / })
       .map((el) => el.textContent),
-  ).toEqual(['Fall 2023', 'Spring 2032']);
+  ).toEqual(['Spring 2023', 'Summer 2023', 'Fall 2023', 'Spring 2032']);
   expect(cost()).toHaveTextContent('Partial subtotal');
   expect(cost()).toHaveTextContent('1 of 2 semesters priced');
   expect(cost()).toHaveTextContent('Rates unavailable for Fall 2023');
@@ -242,16 +330,13 @@ test('moving both courses to spring replaces summer fees with one upper-tier fee
   add('6601');
   add('6515', '203205');
   click('Edit: CS 6515');
-  change('Move CS 6515 to', '203202');
-  click('Move');
+  place('203202', 'Move');
   expect(amounts()).toEqual(['$600.06', '$27.47', '$627.53']);
   expect(cost()).toHaveTextContent('1 of 1 semester priced');
   click('Edit: CS 6601');
-  change('Move CS 6601 to', '203205');
-  click('Move');
+  place('203205', 'Move');
   click('Edit: CS 6515');
-  change('Move CS 6515 to', '203205');
-  click('Move');
+  place('203205', 'Move');
   expect(amounts()).toEqual(['$546.66', '$19.00', '$565.66']);
   click('Edit: CS 6515');
   click('Remove course');
@@ -264,8 +349,8 @@ test('moving both courses to spring replaces summer fees with one upper-tier fee
 
 test('a specific topics section is distinct from other courses with the same number', () => {
   planner();
-  change('Search courses', 'CS 8803');
-  expect(screen.getByRole('button', { name: 'Add course' })).toBeDisabled();
+  compare('CS 8803');
+  expect(screen.queryByRole('button', { name: /^Add to / })).toBeNull();
   add('CS 8803 O08');
   expect(
     screen.getByRole('button', { name: 'Edit: CS 8803 O08' }),
@@ -285,7 +370,10 @@ test('five practicum credits do not grant eligibility or count again under a dif
   ).toBeVisible();
   add('ECE 6727');
   expect(progress()[1]).toBe('Planned 5');
-  expect(screen.getByText(/Possible overlap/)).toBeVisible();
+  expect(
+    screen.getByText(/Possible overlap with .*No credit counted/),
+  ).toBeVisible();
+  expect(screen.getByText('Possible overlap · no total')).toBeVisible();
   fireEvent.click(screen.getByText('Program rules and sources'));
   expect(screen.getByText(/does not verify permits/)).toBeVisible();
 });
@@ -383,18 +471,18 @@ test('keyboard result navigation and dismissal preserve the timeline and focus',
   change('Search courses', 'cs 8803');
   fireEvent.keyDown(search, { key: 'ArrowDown' });
   const list = within(screen.getByRole('list', { name: 'Matching courses' }));
-  const [first, second] = list.getAllByRole('button');
+  const [first, second] = list.getAllByRole('button', { name: /^CS 8803/ });
   expect(first).toHaveFocus();
   fireEvent.keyDown(first, { key: 'ArrowDown' });
   expect(second).toHaveFocus();
   fireEvent.keyDown(second, { key: 'ArrowUp' });
   expect(first).toHaveFocus();
   fireEvent.click(first);
-  const semester = screen.getByLabelText('Semester');
-  expect(semester).toHaveFocus();
-  fireEvent.keyDown(semester, { key: 'Escape' });
+  const comparison = screen.getByRole('heading', { name: /^Compare / });
+  expect(comparison).toHaveFocus();
+  fireEvent.keyDown(comparison, { key: 'Escape' });
   expect(search).toHaveFocus();
-  expect(screen.queryByLabelText('Semester')).toBeNull();
+  expect(screen.queryByRole('heading', { name: /^Compare / })).toBeNull();
   expect(progress()[1]).toBe('Planned 0');
   add('CS 6265');
   const timeline = within(
@@ -406,14 +494,12 @@ test('keyboard result navigation and dismissal preserve the timeline and focus',
     ),
   ).toBeVisible();
   click('Edit: CS 6265');
-  fireEvent.keyDown(screen.getByLabelText('Move CS 6265 to'), {
+  fireEvent.keyDown(screen.getByRole('button', { name: /^Move to Summer/ }), {
     key: 'Escape',
   });
   expect(screen.getByRole('button', { name: 'Edit: CS 6265' })).toHaveFocus();
   expect(screen.queryByText('Remove course')).toBeNull();
-  expect(screen.getByRole('status')).toHaveTextContent(
-    'Added CS 6265 to Spring 2032.',
-  );
+  expect(screen.getByRole('heading', { name: 'Spring 2032' })).toBeVisible();
 });
 
 test('an exact course title can be added without reselecting it or hiding similar courses', () => {
@@ -427,22 +513,30 @@ test('an exact course title can be added without reselecting it or hiding simila
       name: /CS 7646 Machine Learning for Trading/,
     }),
   ).toBeVisible();
-  click('Add course');
+  fireEvent.keyDown(screen.getByLabelText('Search courses'), { key: 'Enter' });
+  place('203205');
   expect(screen.getByRole('button', { name: 'Edit: CS 7641' })).toBeVisible();
 });
 
-test('the empty plan offers an actual requirement without silently scheduling it', () => {
+test('a semester can be chosen first, then a missing requirement without silently enrolling', () => {
   planner();
-  const timeline = within(
-    screen.getByRole('region', { name: 'Semester plan' }),
+  change('Plan year', '2032');
+  click('Find courses for Fall 2032');
+  expect(screen.getByLabelText('Search courses')).toHaveFocus();
+  const filter = screen.getByLabelText('Missing requirement');
+  fireEvent.change(filter, { target: { value: filter.options[1].value } });
+  const results = within(
+    screen.getByRole('list', { name: 'Matching courses' }),
   );
-  expect(timeline.queryByRole('combobox', { name: 'Semester' })).toBeNull();
   fireEvent.click(
-    timeline.getByRole('button', { name: /CS 6515 Introduction/ }),
+    results.getByRole('button', { name: /^CS 6515 Introduction/ }),
   );
-  expect(screen.getByLabelText('Semester')).toHaveFocus();
+  expect(
+    screen.getByRole('heading', { name: /Compare CS 6515/ }),
+  ).toHaveFocus();
+  expect(screen.getByText('Choosing for Fall 2032')).toBeVisible();
   expect(progress()[1]).toBe('Planned 0');
-  click('Cancel course selection');
+  click('Cancel comparison');
   expect(screen.getByLabelText('Search courses')).toHaveFocus();
   expect(progress()[1]).toBe('Planned 0');
 });
@@ -460,10 +554,9 @@ test('an off-calendar saved semester stays legible, unpriced and editable', () =
   expect(screen.getByRole('heading', { name: 'Fall 2099' })).toBeVisible();
   expect(screen.getByText('Estimate unavailable')).toBeVisible();
   click('Edit: CS 6515');
-  expect(screen.getByLabelText('Move CS 6515 to')).toHaveValue('209908');
-  expect(screen.getByRole('button', { name: 'Move' })).toBeDisabled();
-  change('Move CS 6515 to', '203202');
-  click('Move');
+  expect(screen.getByLabelText('Plan year')).toHaveValue('2099');
+  expect(screen.getByRole('button', { name: 'Already here' })).toBeDisabled();
+  place('203202', 'Move');
   expect(screen.getByText('Estimated $310.14')).toBeVisible();
 });
 
@@ -481,6 +574,100 @@ test('six-credit practicum, permit, waiver and print retain the selected plan', 
   click('Print plan');
   expect(print).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('button', { name: 'Edit: ISYE 6748' })).toBeVisible();
+});
+
+test('compares all three semesters before committing a placement or a move, without pricing Fall', () => {
+  planner(syntheticSchedule, { 'CS-6515': 16, 'CS-7641': 12.5 });
+  change('Residency for estimates', 'inState');
+  add('6515');
+  compare('7641');
+  const spring = screen.getByRole('region', { name: 'Spring 2032' });
+  const summer = screen.getByRole('region', { name: 'Summer 2032' });
+  const fall = screen.getByRole('region', { name: 'Fall 2032' });
+  expect(spring).toHaveTextContent('Starts in January');
+  expect(summer).toHaveTextContent('Starts in May');
+  expect(fall).toHaveTextContent('Starts in August');
+  expect(screen.queryByText(/Winter/)).toBeNull();
+  expect(spring).toHaveTextContent('28.5 h/week');
+  expect(spring).toHaveTextContent('3.5 h over target');
+  expect(spring).toHaveTextContent('Estimated $627.53');
+  expect(spring).toHaveTextContent('$317.39 more than now');
+  expect(summer).toHaveTextContent('12.5 h/week');
+  expect(summer).toHaveTextContent('Estimated $279.33');
+  expect(summer).toHaveTextContent('Whole plan$589.47');
+  expect(fall).toHaveTextContent('Estimate unavailable');
+  expect(fall).toHaveTextContent('Plan subtotal$310.14');
+  expect(fall).toHaveTextContent('Partial pricing: 1 of 2 terms');
+  expect(fall).not.toHaveTextContent(/less than now|more than now/);
+  expect(amounts()).toEqual(['$300.03', '$10.11', '$310.14']);
+  expect(progress()[1]).toBe('Planned 3');
+  click('Increase weekly target');
+  expect(spring).toHaveTextContent('1.5 h free');
+  click('Add to Summer 2032');
+  click('Edit: CS 6515');
+  expect(summer).toHaveTextContent('Whole plan$565.66');
+  expect(summer).toHaveTextContent('$23.81 less than now');
+  expect(amounts()).toEqual(['$573.36', '$16.11', '$589.47']);
+  click('Move to Summer 2032');
+  expect(amounts()).toEqual(['$546.66', '$19.00', '$565.66']);
+  click('Undo');
+  expect(amounts()).toEqual(['$573.36', '$16.11', '$589.47']);
+  expect(spring).toHaveTextContent('CS 6515');
+  expect(summer).toHaveTextContent('CS 7641');
+});
+
+test('shortlisting never enrolls, adding removes the bookmark and undo restores it', () => {
+  planner(syntheticSchedule, { 'CS-6515': 16 });
+  change('Residency for estimates', 'inState');
+  change('Search courses', 'cs 8803 ga');
+  click('Shortlist CS 6515');
+  click('Shortlist (1)');
+  expect(
+    screen.getByRole('button', { name: 'Shortlist CS 6515' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  expect(progress()[1]).toBe('Planned 0');
+  expect(amounts()).toEqual([]);
+  fireEvent.keyDown(screen.getByLabelText('Search courses'), { key: 'Enter' });
+  place('203202');
+  expect(screen.getByRole('button', { name: 'Shortlist (0)' })).toBeVisible();
+  click('Undo');
+  expect(screen.getByRole('button', { name: 'Shortlist (1)' })).toBeVisible();
+  expect(progress()[1]).toBe('Planned 0');
+  expect(amounts()).toEqual([]);
+  change('Program', 'cy');
+  expect(screen.getByRole('button', { name: 'Shortlist (0)' })).toBeVisible();
+});
+
+test('unknown or incomplete workloads never claim a fit and target changes stay in bounds', () => {
+  planner(syntheticSchedule, { 'CS-6515': 16 });
+  add('6515');
+  compare('7641');
+  const spring = screen.getByRole('region', { name: 'Spring 2032' });
+  const summer = screen.getByRole('region', { name: 'Summer 2032' });
+  expect(spring).toHaveTextContent('At least 16 h/week');
+  expect(spring).toHaveTextContent('Missing 1 average');
+  expect(spring).not.toHaveTextContent('h free');
+  expect(summer).toHaveTextContent('Hours unknown');
+  expect(summer).not.toHaveTextContent('h free');
+  change('Weekly target', '169');
+  fireEvent.blur(screen.getByLabelText('Weekly target'));
+  expect(screen.getByLabelText('Weekly target')).toHaveValue(25);
+  change('Weekly target', '1');
+  fireEvent.blur(screen.getByLabelText('Weekly target'));
+  expect(
+    screen.getByRole('button', { name: 'Decrease weekly target' }),
+  ).toBeDisabled();
+  click('Cancel comparison');
+  expect(spring).toHaveTextContent('15 h over target');
+  click('Next year');
+  expect(screen.getByLabelText('Plan year')).toHaveValue('2033');
+  expect(
+    screen.getByRole('region', { name: 'Other planned semesters' }),
+  ).toHaveTextContent('CS 6515');
+  click('Previous year');
+  expect(screen.getByRole('region', { name: 'Spring 2032' })).toHaveTextContent(
+    'CS 6515',
+  );
 });
 
 test('route retry resets without exposing exception data', () => {

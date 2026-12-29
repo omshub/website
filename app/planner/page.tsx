@@ -2,6 +2,8 @@ import { unstable_rethrow } from 'next/navigation';
 import tools from '@/components/StudentTools.module.css';
 import { studentResourceMetadata } from '@/lib/studentResourceMetadata';
 import { loadTuition } from '@/lib/studentResources';
+import { getCourseStats } from '@/lib/staticData';
+import { weeklyHours } from './_lib/workload';
 import { programs as labels } from '../costs/format';
 import { programs } from './_lib';
 import Planner from './Planner';
@@ -24,26 +26,30 @@ export async function generateMetadata({
 }
 
 export default async function PlannerPage() {
-  const schedule =
+  const resources =
     process.env.browserCourseData === 'true'
       ? undefined
-      : await loadTuition().catch((error: unknown) => {
-          unstable_rethrow(error);
-          return null;
-        });
+      : await Promise.all([
+          loadTuition().catch((error: unknown) => {
+            unstable_rethrow(error);
+            return null;
+          }),
+          getCourseStats().then(weeklyHours),
+        ]);
 
   return (
     <div className={`${tools.workspace} ${styles.page}`}>
       <header className={styles.masthead}>
         <h1 className={tools.title}>Degree planner</h1>
         <p className={tools.subtitle}>
-          Plans stay in this browser. No account required.
+          Compare semesters and check your degree requirements. No account
+          required.
         </p>
       </header>
-      {schedule === undefined ? (
+      {resources === undefined ? (
         <BrowserPlanner />
       ) : (
-        <Planner schedule={schedule} />
+        <Planner schedule={resources[0]} workloads={resources[1]} />
       )}
       <section aria-label='Program overview' className={styles.overview}>
         <h2 className={tools.sectionTitle}>Degree requirements by program</h2>

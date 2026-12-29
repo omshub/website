@@ -30,6 +30,7 @@ import {
   IconChevronDown,
   IconLogout,
   IconFileText,
+  IconListCheck,
   IconSearch,
   IconBook,
   IconClock,
@@ -40,6 +41,7 @@ import {
   IconTable,
 } from '@tabler/icons-react';
 import { useAuth } from '@/context/AuthContext';
+import { usePrivatePlanAccess } from '@/context/PrivatePlanAccess';
 import { useMenu } from '@/context/MenuContext';
 import { GT_COLORS } from '@/lib/theme';
 import { studentResourceLinks } from './studentResourceLinks';
@@ -85,6 +87,7 @@ export function NavBarMantine() {
   }, []);
 
   const authContext = useAuth();
+  const privatePlans = usePrivatePlanAccess();
   const user = authContext?.user;
   const loading = authContext?.loading;
   const logout = authContext?.logout;
@@ -354,6 +357,15 @@ export function NavBarMantine() {
                         </Text>
                       </Menu.Label>
                       <Menu.Divider />
+                      {privatePlans && !user.is_anonymous && (
+                        <Menu.Item
+                          leftSection={<IconListCheck size={16} aria-hidden />}
+                          component={SiteLink}
+                          href="/planner#saved"
+                        >
+                          My Plans
+                        </Menu.Item>
+                      )}
                       <Menu.Item
                         leftSection={<IconFileText size={16} />}
                         component={SiteLink}
@@ -519,6 +531,21 @@ export function NavBarMantine() {
                   </Text>
                 </div>
               </Group>
+              {privatePlans && !user.is_anonymous && (
+                <Button
+                  component={SiteLink}
+                  href="/planner#saved"
+                  variant="light"
+                  c="var(--mantine-color-text)"
+                  h={44}
+                  leftSection={<IconListCheck size={18} aria-hidden />}
+                  fullWidth
+                  justify="flex-start"
+                  onClick={closeDrawer}
+                >
+                  My Plans
+                </Button>
+              )}
               <Button
                 component={SiteLink}
                 href='/user/reviews'

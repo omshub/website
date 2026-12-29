@@ -1,0 +1,108 @@
+import { courses, programs } from '../_lib';
+import { readPlanLink, shareSnapshot } from '../planLink';
+
+const item = { term: '202702', courseId: 'CS-6515', completed: false };
+const plan = { program: programs.cs.id, track: 'ai', items: [item] };
+
+test('an existing link stays fixed and never includes private plan or course fields', () => {
+  const privatePlan = {
+    ...plan,
+    id: 'private-plan',
+    name: 'My draft',
+    notes: 'Private notes',
+    title: 'Private title',
+    workloads: { 'CS-6515': 12.5 },
+    owner: 'private-owner',
+    target: 12,
+    shortlist: ['CS-7641'],
+    residency: 'inState',
+    tuition: 100,
+    items: [{ ...item, completed: true, grade: 'A', cost: 50 }],
+  };
+  const link = shareSnapshot(privatePlan);
+  privatePlan.items[0].term = '202708';
+  privatePlan.track = 'ml';
+  expect(link).toEqual({
+    hash: '#plan=v1.cs.ai.1.202702~CS-6515',
+    snapshot: plan,
+  });
+  expect(readPlanLink(link?.hash ?? '')).toEqual(plan);
+});
+
+test('every path and course fits in a fragment, regardless of entry order or completion', () => {
+  const items = courses.map(({ id }) => ({ ...item, courseId: id }));
+  for (const { id: program, tracks } of Object.values(programs)) {
+    for (const { id: track } of tracks) {
+      const source = { program, track, items };
+      const link = shareSnapshot(source);
+      const reverse = items
+        .map((course) => ({ ...course, completed: true }))
+        .reverse();
+      expect(link?.hash).toEqual(
+        shareSnapshot({ ...source, items: reverse })?.hash,
+      );
+      const result = readPlanLink(link?.hash ?? '');
+      expect(result).toEqual({
+        program,
+        track,
+        items: expect.arrayContaining(items),
+      });
+    }
+  }
+});
+
+test('moving a course to another semester changes the link and the recovered timetable', () => {
+  const first = shareSnapshot(plan);
+  const moved = shareSnapshot({
+    ...plan,
+    items: [{ ...item, term: '202705' }],
+  });
+  expect(moved?.hash).not.toBe(first?.hash);
+  expect(readPlanLink(moved?.hash ?? '')?.items).toEqual([
+    { ...item, term: '202705' },
+  ]);
+});
+
+test('resolves an exact former course number to its current course', () => {
+  expect(readPlanLink('#plan=v1.cs.ai.1.202702~CS-8803-GA')).toEqual(plan);
+});
+
+test.each([
+  '',
+  '#plan=',
+  '#plan=v2.cs.ai.1.202702~CS-6515',
+  '#plan=v1.cs.ai.0',
+  '#plan=v1.cs.ai.2.202702~CS-6515',
+  '#plan=v1.cs.ai.1.202702~CS-6515.202705~CS-7641',
+  '#plan=v1.cs.ai.1.202702~CS-6515~true',
+  '#plan=v1.cs.ai.1.202702~CS-6515&plan=v1.cs.ai.1.202705~CS-7641',
+  '#plan=v1.cs.ai.1.202702~CS-6515?target=12',
+  '#plan=v1.cs.ai.1.202702~%E0%A4%A',
+  '#plan=v1.cs.ai.1.202702~CS-8803',
+  '#plan=v1.cs.ai.1.202702~constructor',
+  '#plan=v1.__proto__.ai.1.202702~CS-6515',
+  '#plan=v1.cy.ai.1.202702~CS-6515',
+  '#plan=v1.a.security.1.202702~CS-6035',
+  '#plan=v1.cs.tools.1.202702~CS-6515',
+  '#plan=v1.cs.unknown.1.202702~CS-6515',
+  '#plan=v1.unknown.ml.1.202702~CS-6515',
+  '#plan=v1.cs.ml.1.202702~CS-9999',
+  '#plan=v1.cs.ai.1.202712~CS-6515',
+  '#plan=v1.cs.ai.1.199908~CS-6515',
+  '#plan=v1.cs.ai.2.202702~CS-6515.202708~CS-6515',
+  '#plan=v1.cs.ai.2.202702~CS-8803-GA.202705~CS-6515',
+  '#plan=v1.cs.ai.1.202702~' + 'x'.repeat(4096),
+  '#plan=v1.cs.ai.5000' + '.202702~CS-6515'.repeat(5000),
+])('rejects the entire invalid snapshot %#', (hash) => {
+  expect(readPlanLink(hash)).toBeNull();
+});
+
+test('does not produce links for empty plans, duplicate courses or injected fields', () => {
+  for (const items of [
+    [],
+    [item, item],
+    [{ ...item, courseId: 'CS-6515&target=10' }],
+  ]) {
+    expect(shareSnapshot({ ...plan, items })).toBeNull();
+  }
+});

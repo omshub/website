@@ -1,21 +1,21 @@
-import {
-  courses,
-  programs,
-  type Plan,
-  type PlanItem,
-  type ProgramId,
-} from './_lib';
+import { courses, programs, type Plan, type ProgramId } from './_lib';
+import { parsePlan, recoverPlan } from './_lib/plan';
 
-const key = 'omshub.planner.v1';
+export const guestKey = 'omshub.planner.v1';
 export const catalog = Object.fromEntries(
   courses.map((course) => [course.id, course]),
 );
 
-type Notebook = { active: ProgramId; plans: Record<ProgramId, Plan> };
+type Notebook = {
+  active: ProgramId;
+  plans: Record<ProgramId, Plan>;
+  copies?: Plan[];
+  copy?: number;
+};
 export type Session = {
   book: Notebook;
   original: string | null;
-  status: 'ready' | 'unavailable' | 'damaged' | 'changed';
+  status: 'ready' | 'tab' | 'unavailable' | 'damaged' | 'changed';
 };
 
 function empty(program: ProgramId): Plan {
@@ -26,85 +26,140 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function item(value: unknown): value is PlanItem {
-  return (
-    record(value) &&
-    typeof value.courseId === 'string' &&
-    Object.hasOwn(catalog, value.courseId) &&
-    typeof value.term === 'string' &&
-    /^20\d{2}(02|05|08)$/.test(value.term) &&
-    typeof value.completed === 'boolean'
-  );
+function json(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
-function restore(raw: string | null): Session {
+function restore(original: string | null): Session {
   const book: Notebook = {
     active: 'cs',
     plans: { cs: empty('cs'), a: empty('a'), cy: empty('cy') },
   };
-  if (raw === null) return { book, original: null, status: 'ready' };
-  const damaged: Session = { book, original: raw, status: 'damaged' };
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    return damaged;
-  }
+  if (original === null) return { book, original, status: 'ready' };
+  const damaged: Session = { book, original, status: 'damaged' };
+  const data = json(original);
   if (!record(data) || !record(data.plans)) return damaged;
   let valid = true;
-  for (const plan of Object.values(book.plans)) {
-    const { program } = plan;
+  for (const { program } of Object.values(book.plans)) {
     if (data.active === program) book.active = program;
-    const saved = data.plans[program];
-    if (!record(saved) || !Array.isArray(saved.items)) {
-      valid = false;
-      continue;
+    const recovered = recoverPlan(data.plans[program], program);
+    if (!recovered.valid) valid = false;
+    book.plans[program] = recovered.plan;
+  }
+  if ('copies' in data) {
+    if (!Array.isArray(data.copies)) return damaged;
+    book.copies = [];
+    for (const value of data.copies) {
+      const plan = parsePlan(value);
+      if (plan) book.copies.push(plan);
+      else valid = false;
     }
-    const track = programs[program].tracks.find(({ id }) => id === saved.track);
-    if (!track || saved.program !== program) valid = false;
-    const unique = new Map<string, PlanItem>();
-    for (const entry of saved.items) {
-      if (!item(entry)) {
-        valid = false;
-        continue;
-      }
-      const prior = unique.get(entry.courseId);
-      if (prior) {
-        valid = false;
-        if (prior.completed || !entry.completed) continue;
-      }
-      const { courseId, term, completed } = entry;
-      unique.set(courseId, { courseId, term, completed });
-    }
-    book.plans[program] = {
-      program,
-      track: track?.id ?? plan.track,
-      items: Array.from(unique.values()),
-    };
+  }
+  if ('copy' in data) {
+    const { copy } = data;
+    if (
+      typeof copy !== 'number' ||
+      !Number.isInteger(copy) ||
+      !book.copies?.[copy]
+    )
+      return damaged;
+    book.copy = copy;
   }
   return valid && book.active === data.active
-    ? { book, original: raw, status: 'ready' }
+    ? { book, original, status: 'ready' }
     : damaged;
 }
 
-export function openSession(): Session {
-  try {
-    return restore(window.localStorage.getItem(key));
-  } catch {
-    return { ...restore(null), status: 'unavailable' };
+export function currentPlan({ plans, active, copy, copies }: Notebook) {
+  return (copy !== undefined && copies?.[copy]) || plans[active];
+}
+
+export function editPlan(book: Notebook, plan: Plan): Notebook {
+  if (book.copy !== undefined && book.copies) {
+    const copies = book.copies.slice();
+    copies[book.copy] = plan;
+    return { ...book, copies };
   }
+  return {
+    ...book,
+    active: plan.program,
+    plans: { ...book.plans, [plan.program]: plan },
+  };
+}
+
+export function addCopy(book: Notebook, plan: Plan): Notebook {
+  const copies = [...(book.copies ?? []), plan];
+  return { ...book, copies, copy: copies.length - 1 };
+}
+
+export function openSession(): Session {
+  let local: Session;
+  try {
+    local = restore(window.localStorage.getItem(guestKey));
+  } catch {
+    local = { ...restore(null), status: 'unavailable' };
+  }
+  let raw;
+  try {
+    raw = window.sessionStorage.getItem(guestKey);
+  } catch {
+    return local;
+  }
+  if (!raw) return local;
+  const backup = json(raw);
+  if (
+    !record(backup) ||
+    typeof backup.draft !== 'string' ||
+    !(backup.original === null || typeof backup.original === 'string')
+  ) {
+    return { ...local, status: 'damaged' };
+  }
+  if (backup.draft === local.original) return local;
+  const tab = restore(backup.draft);
+  const changed =
+    local.status !== 'unavailable' && local.original !== backup.original;
+  return {
+    book: tab.book,
+    original: backup.original,
+    status: tab.status === 'damaged' ? 'damaged' : changed ? 'changed' : 'tab',
+  };
 }
 
 export function save(session: Session, book: Notebook): Session {
   if (session.status === 'damaged') return { ...session, book };
+  const draft = JSON.stringify(book);
   try {
-    if (window.localStorage.getItem(key) !== session.original) {
+    const current = window.localStorage.getItem(guestKey);
+    if (current !== session.original && current !== draft) {
       return { ...session, book, status: 'changed' };
     }
-    const original = JSON.stringify(book);
-    window.localStorage.setItem(key, original);
-    return { book, original, status: 'ready' };
+    window.localStorage.setItem(guestKey, draft);
   } catch {
-    return { ...session, book, status: 'unavailable' };
+    try {
+      const backup = JSON.stringify({ draft, original: session.original });
+      window.sessionStorage.setItem(guestKey, backup);
+      if (window.sessionStorage.getItem(guestKey) !== backup) {
+        return { ...session, book, status: 'unavailable' };
+      }
+      return { ...session, book, status: 'tab' };
+    } catch {
+      return { ...session, book, status: 'unavailable' };
+    }
   }
+  try {
+    window.sessionStorage.removeItem(guestKey);
+  } catch {
+    // Local storage can work even when the tab store is blocked.
+  }
+  return { book, original: draft, status: 'ready' };
+}
+
+export function reopenLocal(): Session {
+  const latest = restore(window.localStorage.getItem(guestKey));
+  window.sessionStorage.removeItem(guestKey);
+  return latest;
 }

@@ -33,11 +33,13 @@ export function CreditKey({
         </span>
       </div>
       <div className={styles.rail} aria-hidden='true'>
-        {parts.map(({ label, count, color }) =>
-          Array.from({ length: count }, (_, i) => (
-            <span key={`${label}-${i}`} className={color} />
-          )),
-        )}
+        {parts.map(({ label, count, color }) => (
+          <span
+            key={label}
+            className={color}
+            style={{ width: `${(100 * count) / credits}%` }}
+          />
+        ))}
       </div>
       <ul>
         {parts.map(({ label, count, color }) => (

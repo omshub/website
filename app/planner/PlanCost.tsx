@@ -1,6 +1,6 @@
 import type { TuitionSchedule } from '@/lib/studentResources';
 import tools from '@/components/StudentTools.module.css';
-import { money, residencies } from '../costs/format';
+import { money } from '../costs/format';
 import { estimateCost, type Residency } from '../costs/pricing';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import type { Plan, PlanItem } from './_lib';
@@ -14,7 +14,7 @@ export type Semester = {
   total: number | null;
 };
 
-type Estimate = {
+export type Estimate = {
   semesters: Semester[];
   tuition: number;
   fees: number;
@@ -64,45 +64,19 @@ export default function PlanCost({
   estimate,
   available,
   residency,
-  setResidency,
 }: {
   estimate: Estimate;
   available: boolean;
   residency?: Residency;
-  setResidency: (residency?: Residency) => void;
 }) {
   const { semesters, tuition, fees, priced } = estimate;
   const count = semesters.length;
   const partial = priced < count;
   return (
     <section aria-labelledby='plan-cost' className={styles.cost}>
-      <div className={styles.costHeading}>
-        <h3 id='plan-cost' className={tools.kicker}>
-          Plan cost
-        </h3>
-        {available && (
-          <label className={styles.residency}>
-            Residency for estimates
-            <select
-              name='residency'
-              autoComplete='off'
-              value={residency ?? ''}
-              onChange={(event) =>
-                setResidency(
-                  residencies[event.currentTarget.selectedIndex - 1]?.value,
-                )
-              }
-            >
-              <option value=''>No estimates</option>
-              {residencies.map(({ label, value }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
+      <h3 id='plan-cost' className={tools.sectionTitle}>
+        Current plan cost
+      </h3>
       <div aria-live='polite' aria-atomic='true' className={styles.costResult}>
         {!available ? (
           <p>Tuition estimates are unavailable. You can still plan courses.</p>

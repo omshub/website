@@ -1,238 +1,120 @@
 'use client';
 
-import { IconListCheck } from '@tabler/icons-react';
-import tools from '@/components/StudentTools.module.css';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { TuitionSchedule } from '@/lib/studentResources';
-import { programs as programLabels, residencies } from '../costs/format';
-import type { Residency } from '../costs/pricing';
-import { getProgress, programs, type Plan } from './_lib';
-import { openSession, save, type Session } from './storage';
-import { CreditKey, Requirements } from './Requirements';
-import { Timeline, semesterChoices } from './Timeline';
-import CoursePicker from './CoursePicker';
-import PlanCost, { pricePlan } from './PlanCost';
-import styles from './planner.module.css';
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { usePrivatePlanAccess } from '@/context/PrivatePlanAccess';
+import { currentPlan, editPlan } from './storage';
+import { useGuestNotebook, type GuestNotebook } from './useGuestNotebook';
+import { usePrivatePlans, type PrivatePlans } from './usePrivatePlans';
+import PlanShelf from './PlanShelf';
+import { PlanLinkBoundary, SharePlan } from './PlanSharing';
+import Worksheet, { type PlannerData } from './Worksheet';
 
-type Props = { schedule: TuitionSchedule | null };
-
-export default function Planner({ schedule }: Props) {
-  const [session, setSession] = useState<Session | null>(null);
-  useEffect(() => setSession(openSession()), []);
-  if (!session) {
-    return <p>Enable JavaScript to build and save a plan in this browser.</p>;
-  }
-  const { book, status } = session;
-  const plan = book.plans[book.active];
-
-  const update = (next: Plan) => {
-    setSession(
-      save(session, {
-        active: next.program,
-        plans: { ...book.plans, [next.program]: next },
-      }),
-    );
-  };
-
+export default function Planner(data: PlannerData) {
+  const auth = useAuth();
+  const privatePlans = usePrivatePlanAccess();
+  const owner =
+    !privatePlans || auth?.loading || auth?.user?.is_anonymous
+      ? undefined
+      : auth?.user?.id;
+  const guest = useGuestNotebook();
+  const [generation, setGeneration] = useState(0);
+  useEffect(() => {
+    if (!owner) return;
+    function forget(event: PageTransitionEvent) {
+      if (event.persisted) setGeneration((previous) => previous + 1);
+    }
+    window.addEventListener('pagehide', forget);
+    return () => window.removeEventListener('pagehide', forget);
+  }, [owner]);
   return (
-    <div data-clarity-mask='true' data-nosnippet=''>
-      {status !== 'ready' && (
-        <div className={styles.notice} role='alert'>
-          {status === 'damaged' && (
-            <>
-              Some saved data couldn’t be read. Review the recovered courses in
-              each program. The original data has not been overwritten.{' '}
-              <button
-                type='button'
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      'Replace the damaged copy for all three programs with the plans shown here?',
-                    )
-                  ) {
-                    setSession(save({ ...session, status: 'ready' }, book));
-                  }
-                }}
-              >
-                Save recovered plans
-              </button>
-            </>
-          )}
-          {status === 'changed' &&
-            'Plans changed in another tab. The other copy has not been overwritten.'}
-          {status === 'unavailable' && (
-            <>
-              Browser storage is unavailable.{' '}
-              <button
-                type='button'
-                onClick={() => setSession(save(session, book))}
-              >
-                Retry saving
-              </button>
-            </>
-          )}
-          <p>
-            Changes are in memory only. Print a copy before leaving this page.
-          </p>
-          <button type='button' onClick={() => window.print()}>
-            Print this program
-          </button>
-        </div>
-      )}
-      <Worksheet
-        plan={plan}
-        schedule={schedule}
-        update={update}
-        switchProgram={(id) => update(book.plans[id])}
-      />
-    </div>
+    <Account
+      key={`${owner}-${generation}`}
+      owner={owner}
+      guest={guest}
+      data={data}
+    />
   );
 }
 
-function Worksheet({
-  plan,
-  schedule,
-  update,
-  switchProgram,
-}: Props & {
-  plan: Plan;
-  update: (next: Plan) => void;
-  switchProgram: (id: Plan['program']) => void;
-}) {
-  const program = programs[plan.program];
-  const track = program.tracks.find(({ id }) => id === plan.track);
-  const progress = useMemo(() => getProgress(plan), [plan]);
-  const [calendar] = useState(() => semesterChoices(new Date(), schedule));
-  const [residency, setResidency] = useState<Residency>();
-  const estimate = useMemo(
-    () => pricePlan(plan, schedule, residency),
-    [plan, schedule, residency],
-  );
-  const [message, setMessage] = useState('');
-  const [draft, setDraft] = useState({ query: '', courseId: '' });
-  const select = (courseId: string) => setDraft({ query: '', courseId });
-  const search = useRef<HTMLInputElement>(null);
+type AccountProps = {
+  owner: string | undefined;
+  guest: GuestNotebook;
+  data: PlannerData;
+};
 
-  function change(next: Plan, announcement: string) {
-    update(next);
-    setMessage(announcement);
-  }
+function Account(props: AccountProps) {
+  const profile = usePrivatePlans(props.owner);
+  const { session, saving } = props.guest;
+  const warn =
+    saving ||
+    profile.unsaved ||
+    profile.action === 'create' ||
+    (!!session && session.status !== 'ready' && session.status !== 'tab');
+  useEffect(() => {
+    if (!warn) return;
+    function prevent(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', prevent);
+    return () => window.removeEventListener('beforeunload', prevent);
+  }, [warn]);
 
   return (
-    <>
-      <div className={styles.settings}>
-        <div className={styles.pair}>
-          <label>
-            Program
-            <select
-              value={plan.program}
-              onChange={(event) => {
-                select('');
-                setMessage('');
-                switchProgram(
-                  programLabels[event.currentTarget.selectedIndex].value,
-                );
-              }}
-            >
-              {programLabels.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {plan.program === 'cs' ? 'Specialization' : 'Track'}
-            <select
-              value={plan.track}
-              onChange={(event) => {
-                select('');
-                change(
-                  { ...plan, track: event.currentTarget.value },
-                  'Requirements updated. Courses kept.',
-                );
-              }}
-            >
-              {program.tracks.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <CreditKey progress={progress} credits={program.credits} />
+    <PlanLinkBoundary
+      workloads={props.data.workloads}
+      onCopy={(plan) => {
+        props.guest.copy(plan);
+        if (profile.active && !profile.busy && !profile.unsaved)
+          profile.leave();
+      }}
+    >
+      <Workspace {...props} profile={profile} />
+    </PlanLinkBoundary>
+  );
+}
+
+function Workspace({
+  data,
+  guest,
+  profile,
+  owner,
+}: AccountProps & { profile: PrivatePlans }) {
+  useEffect(guest.activate, [guest.activate]);
+  if (!guest.session) {
+    return <p>Enable JavaScript to build and save a plan in this browser.</p>;
+  }
+  const { book } = guest.session;
+  const { active } = profile;
+  const plan = active?.plan ?? currentPlan(book);
+  const key = active
+    ? `private-${profile.generation}`
+    : `guest-${guest.generation}-${book.copy ?? ''}`;
+  return (
+    <div data-clarity-mask='true' data-nosnippet=''>
+      <PlanShelf
+        key={`${key}-${active?.name ?? ''}`}
+        guest={guest}
+        profile={profile}
+        signedIn={!!owner}
+      />
+      <div inert={!!profile.action}>
+        <Worksheet
+          key={key}
+          plan={plan}
+          {...data}
+          actions={<SharePlan plan={plan} workloads={data.workloads} />}
+          update={
+            active ? profile.edit : (next) => guest.write(editPlan(book, next))
+          }
+          switchProgram={
+            active || book.copy !== undefined
+              ? undefined
+              : (id) => guest.write({ ...book, active: id })
+          }
+        />
       </div>
-      <p className={styles.printOnly}>
-        {program.name}, {track?.name}
-        {residency &&
-          `, ${residencies.find((entry) => entry.value === residency)?.label}`}
-      </p>
-      <div className={styles.columns}>
-        <section aria-labelledby='semesters'>
-          <div className={styles.timelineHeading}>
-            <h2 id='semesters' className={tools.sectionTitle}>
-              Semester plan
-            </h2>
-            <button
-              type='button'
-              className={styles.jump}
-              onClick={() => document.getElementById('requirements')?.focus()}
-            >
-              <IconListCheck aria-hidden size={18} /> Requirements
-            </button>
-          </div>
-          <CoursePicker
-            key={`${plan.program}-${plan.track}`}
-            {...{ plan, progress, calendar, change, draft, setDraft, search }}
-          />
-          <p className={styles.feedback} role='status' aria-atomic='true'>
-            {message}
-          </p>
-          <PlanCost
-            estimate={estimate}
-            available={!!schedule?.terms.length}
-            residency={residency}
-            setResidency={setResidency}
-          />
-          <Timeline
-            key={plan.program}
-            semesters={estimate.semesters}
-            showEstimates={!!residency}
-            {...{ plan, calendar, change, progress, select }}
-          />
-          <p className={styles.caption}>
-            Check the <a href='/schedule'>schedule</a> for offerings and{' '}
-            <a href='/costs'>costs</a> for published rates.
-          </p>
-          <div className={styles.tools}>
-            <button type='button' onClick={() => window.print()}>
-              Print plan
-            </button>
-            {plan.items.length > 0 && (
-              <button
-                type='button'
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      'Remove every course from this program? Your other programs will not change.',
-                    )
-                  ) {
-                    change(
-                      { ...plan, items: [] },
-                      'Courses cleared for this program.',
-                    );
-                    search.current?.focus();
-                  }
-                }}
-              >
-                Clear plan
-              </button>
-            )}
-          </div>
-        </section>
-        <Requirements plan={plan} progress={progress} choose={select} />
-      </div>
-    </>
+    </div>
   );
 }
