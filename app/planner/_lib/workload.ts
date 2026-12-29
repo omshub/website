@@ -21,7 +21,10 @@ export function weeklyHours(stats: Record<string, Aggregate>): Workloads {
   return hours;
 }
 
-export function studyLoad(items: readonly PlanItem[], workloads: Workloads) {
+export function studyLoad(
+  items: readonly Pick<PlanItem, 'courseId'>[],
+  workloads: Workloads,
+) {
   let hours = 0;
   let missing = 0;
   const credits = items.length > 1 ? new Set<string>() : null;

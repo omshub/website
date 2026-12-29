@@ -272,12 +272,18 @@ export default function PlanShelf({
             </button>
             <button
               type='button'
-              disabled={busy}
+              disabled={busy || !!plan.study}
               aria-expanded={panel === 'create'}
               onClick={() => setPanel('create')}
             >
               Save a private copy
             </button>
+            {plan.study && (
+              <span>
+                Private copies don’t support start, pace or breaks. Keep this
+                plan in your browser or share a snapshot.
+              </span>
+            )}
             {active && (
               <>
                 <button
@@ -379,15 +385,16 @@ export default function PlanShelf({
           ))}
         </div>
       )}
-      {account && (panel === 'create' || panel === 'rename') && (
-        <NamePlan
-          key={panel}
-          plan={plan}
-          mode={panel}
-          profile={profile}
-          close={() => setPanel(null)}
-        />
-      )}
+      {account &&
+        ((!plan.study && panel === 'create') || panel === 'rename') && (
+          <NamePlan
+            key={panel}
+            plan={plan}
+            mode={panel}
+            profile={profile}
+            close={() => setPanel(null)}
+          />
+        )}
       <details className={shelf.help}>
         <summary>Where is my plan saved?</summary>
         <p>

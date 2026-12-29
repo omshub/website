@@ -1,9 +1,10 @@
 import { courses, formerIds } from './courses';
 import { programs, type ProgramId } from './curriculum';
 import type { Plan, PlanItem } from './index';
+import { terms } from './study';
 
 const ids = new Set(courses.map(({ id }) => id));
-const fields = ['program', 'track', 'items', 'shortlist', 'target'];
+const fields = ['program', 'track', 'items', 'shortlist', 'target', 'study'];
 
 function course(value: unknown) {
   if (typeof value !== 'string') return null;
@@ -22,7 +23,7 @@ function parseItem(value: unknown): PlanItem | null {
   if (
     !courseId ||
     typeof term !== 'string' ||
-    !/^20\d{2}(02|05|08)$/.test(term) ||
+    !terms.includes(term) ||
     typeof completed !== 'boolean' ||
     Object.keys(value).length !== 3
   )
@@ -81,10 +82,28 @@ export function recoverPlan(value: unknown, program: ProgramId) {
       plan.target = target;
     } else valid = false;
   }
+  if ('study' in saved) {
+    const study = saved.study;
+    if (!record(study)) return { plan, valid: false };
+    const { start, pace, breaks } = study;
+    if (
+      Object.keys(study).length !== 3 ||
+      typeof start !== 'string' ||
+      !terms.includes(start) ||
+      (pace !== 1 && pace !== 2 && pace !== 3) ||
+      !Array.isArray(breaks) ||
+      breaks.length > terms.length ||
+      new Set(breaks).size !== breaks.length ||
+      !breaks.every((term) => terms.includes(term)) ||
+      plan.items.some((item) => breaks.includes(item.term))
+    )
+      return { plan, valid: false };
+    plan.study = { start, pace, breaks: [...breaks].sort() };
+  }
   return { plan, valid };
 }
 
-export function parsePlan(value: unknown): Plan | null {
+export function parseBrowserPlan(value: unknown): Plan | null {
   if (!record(value)) return null;
   const program = Object.values(programs).find(
     ({ id }) => id === value.program,
@@ -92,4 +111,10 @@ export function parsePlan(value: unknown): Plan | null {
   if (!program) return null;
   const { plan, valid } = recoverPlan(value, program.id);
   return valid ? plan : null;
+}
+
+// Private storage has a narrower JSON allowlist than browser notebooks.
+export function parsePlan(value: unknown): Plan | null {
+  const plan = parseBrowserPlan(value);
+  return plan?.study ? null : plan;
 }

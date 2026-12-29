@@ -2,6 +2,7 @@ import {
   IconBookmark,
   IconBookmarkFilled,
   IconCheck,
+  IconGripVertical,
   IconSearch,
   IconX,
 } from '@tabler/icons-react';
@@ -33,12 +34,15 @@ export default function CoursePicker({
   search,
   courseId,
   select,
+  selectCourses,
+  placement,
   preferred,
   clearPreferred,
   workloads,
 }: Editor & {
   search: RefObject<HTMLInputElement | null>;
   clearPreferred: () => void;
+  selectCourses: (button: HTMLButtonElement) => void;
 }) {
   const [query, setQuery] = useState('');
   const [requirement, setRequirement] = useState('');
@@ -46,6 +50,7 @@ export default function CoursePicker({
   const [expanded, setExpanded] = useState(false);
   const results = useRef<HTMLUListElement>(null);
   const shortlist = plan.shortlist ?? [];
+  const { selection } = placement;
   const open = progress.decisions.filter(
     ({ matched, required }) => matched.length < required,
   );
@@ -92,22 +97,31 @@ export default function CoursePicker({
         <h2 id='explore' className={tools.sectionTitle}>
           Explore courses
         </h2>
-        <button
-          type='button'
-          aria-pressed={saved}
-          onClick={() => {
-            setSaved(!saved);
-            setRequirement('');
-            setExpanded(false);
-          }}
-        >
-          {saved ? (
-            <IconBookmarkFilled size={18} aria-hidden />
-          ) : (
-            <IconBookmark size={18} aria-hidden />
-          )}{' '}
-          Shortlist ({shortlist.length})
-        </button>
+        <div className={styles.actions}>
+          <button
+            type='button'
+            aria-pressed={!!selection}
+            onClick={(event) => selectCourses(event.currentTarget)}
+          >
+            Select courses
+          </button>
+          <button
+            type='button'
+            aria-pressed={saved}
+            onClick={() => {
+              setSaved(!saved);
+              setRequirement('');
+              setExpanded(false);
+            }}
+          >
+            {saved ? (
+              <IconBookmarkFilled size={18} aria-hidden />
+            ) : (
+              <IconBookmark size={18} aria-hidden />
+            )}{' '}
+            Shortlist ({shortlist.length})
+          </button>
+        </div>
       </div>
       {preferred && (
         <div className={styles.actions}>
@@ -191,8 +205,10 @@ export default function CoursePicker({
           ? saved && !shortlist.length
             ? 'Shortlist a course to compare it later.'
             : 'No match in this track. Try another code or title.'
-          : `${matches.length} ${matches.length === 1 ? 'course' : 'courses'}. Select one to compare semesters.`}{' '}
-        Shortlisting adds no hours, credits or fees.
+          : `${matches.length} ${matches.length === 1 ? 'course' : 'courses'}.`}{' '}
+        {selection
+          ? 'Select across searches. Drag a handle or choose Place.'
+          : 'Select one to compare semesters. Shortlisting adds no hours, credits or fees.'}
       </p>
       {visible.length > 0 && (
         <ul
@@ -203,7 +219,7 @@ export default function CoursePicker({
           {visible.map(({ id, code, title, credits }) => {
             const inList = shortlist.includes(id);
             const term = scheduled.get(id);
-            const selected = courseId === id;
+            const selected = selection?.has(id) ?? courseId === id;
             return (
               <li key={id}>
                 <button
@@ -233,16 +249,29 @@ export default function CoursePicker({
                   <span>
                     {selected ? (
                       <>
-                        <IconCheck size={17} aria-hidden /> Comparing
+                        <IconCheck size={17} aria-hidden />{' '}
+                        {selection ? 'Selected' : 'Comparing'}
                       </>
                     ) : term ? (
                       `In ${getTermLabel(term)}`
+                    ) : selection ? (
+                      'Select'
                     ) : (
                       'Compare'
                     )}
                   </span>
                 </button>
-                {!term && (
+                {selection && selected && (
+                  <button
+                    type='button'
+                    className={styles.grip}
+                    aria-label={`Move ${selection.size} selected from ${code}`}
+                    {...placement.grip(id)}
+                  >
+                    <IconGripVertical aria-hidden size={18} />
+                  </button>
+                )}
+                {!selection && !term && (
                   <button
                     type='button'
                     aria-label={`Shortlist ${code}`}
