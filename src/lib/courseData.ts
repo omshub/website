@@ -301,6 +301,7 @@ export async function getPublishedTermsIndex(): Promise<PublishedTermsResult> {
     const index = await runDeduped('published-terms-index', async () => {
       const response = await fetchCourseData('data/published-terms.json', {
         cache: 'no-store',
+        signal: AbortSignal.timeout(12_000),
       });
       if (!response.ok) {
         throw new Error(`Failed to fetch published term list: ${response.status}`);

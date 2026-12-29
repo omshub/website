@@ -33,7 +33,6 @@ import {
   IconListCheck,
   IconSchool,
   IconAlertCircle,
-  IconRefresh,
   IconBriefcase,
   IconStar,
   IconBookmark,
@@ -69,7 +68,9 @@ import {
   primeCourseStats,
   type InitialScheduleData,
   type PublishedTermsResult,
+  type TermSnapshot,
 } from '@/lib/courseData';
+import { watchSchedule } from '../_lib/watchSchedule';
 import {
   saveScheduleReturnState,
   takeScheduleReturnState,
@@ -242,6 +243,12 @@ interface GroupedScheduleSections {
 interface ScheduleContentProps {
   courseStats?: TCourseStats;
   initialData?: InitialScheduleData;
+}
+
+interface LoadedSchedule {
+  metadata: TPayloadCoursesDataStatic;
+  snapshot: TermSnapshot;
+  statsByCourse: TCourseStats;
 }
 
 const EXCLUDED_COURSE_NUMBERS: Record<string, true> = {
@@ -561,13 +568,27 @@ export default function ScheduleContent({
     'unpublished' | 'unavailable'
   >('unavailable');
   const [error, setError] = useState<string | null>(null);
-  const [sections, setSections] = useState<CourseSection[]>(() =>
-    initialSnapshot && initialData?.catalog
-      ? buildScheduleSections(initialData.catalog, initialSnapshot, courseStats)
-      : [],
+  const [schedule, setSchedule] = useState<LoadedSchedule | null>(() =>
+    initialData
+      ? {
+          metadata: initialData.catalog,
+          snapshot: initialData.snapshot,
+          statsByCourse: courseStats,
+        }
+      : null,
   );
-  const [lastUpdated, setLastUpdated] = useState<string | null>(
-    initialSnapshot?.lastUpdated ?? null,
+  const [stale, setStale] = useState(false);
+  const lastUpdated = schedule?.snapshot.lastUpdated;
+  const sections = useMemo(
+    () =>
+      schedule
+        ? buildScheduleSections(
+            schedule.metadata,
+            schedule.snapshot,
+            schedule.statsByCourse,
+          )
+        : [],
+    [schedule],
   );
   const [specializations, setSpecializations] = useState<SpecializationMap>({});
   const [programs, setPrograms] = useState<ProgramMap>({});
@@ -748,9 +769,9 @@ export default function ScheduleContent({
         ? indexState.index.terms.some((term) => term.term === activeSemester)
         : true;
 
+    setStale(false);
     if (indexState?.status === 'fresh' && !isListed) {
-      setSections([]);
-      setLastUpdated(null);
+      setSchedule(null);
       setError(null);
       setMissingReason('unpublished');
       setDataState('missing');
@@ -767,8 +788,7 @@ export default function ScheduleContent({
     async function fetchData() {
       setDataState('loading');
       setError(null);
-      setSections([]);
-      setLastUpdated(null);
+      setSchedule(null);
 
       try {
         // Course metadata is shared with search; availability stays independently fresh.
@@ -788,16 +808,7 @@ export default function ScheduleContent({
           return;
         }
 
-        const combinedSections = buildScheduleSections(
-          metadata,
-          snapshot,
-          statsByCourse,
-        );
-
-        if (cancelled) return;
-
-        setSections(combinedSections);
-        setLastUpdated(snapshot.lastUpdated ?? null);
+        setSchedule({ metadata, snapshot, statsByCourse });
         setDataState('ready');
       } catch (err) {
         if (cancelled) return;
@@ -817,6 +828,35 @@ export default function ScheduleContent({
       controller.abort();
     };
   }, [activeSemester, reloadToken, initialSnapshot, initialTerm]);
+
+  useEffect(() => {
+    if (isDiscoveringSemester || schedule?.snapshot.term !== activeSemester)
+      return;
+
+    return watchSchedule({
+      snapshot: schedule.snapshot,
+      currentOrUpcoming: activeSemester >= initialActiveSemester,
+      onStale: () => setStale(true),
+      onFresh(index, snapshot) {
+        publishedTermsRef.current = { status: 'fresh', index };
+        setIndexNotice(null);
+        setStale(false);
+        setSemesters((previous) => {
+          if (
+            previous.length === index.terms.length &&
+            previous.every(({ value }, i) => value === index.terms[i].term)
+          )
+            return previous;
+          return index.terms.map(({ term, termName }) => ({
+            value: term,
+            label: termName,
+          }));
+        });
+        setLatestAvailableSemester(index.terms[0].term);
+        if (snapshot) setSchedule({ ...schedule, snapshot });
+      },
+    });
+  }, [activeSemester, initialActiveSemester, isDiscoveringSemester, schedule]);
 
   // Build specialization options for dropdown (flat list with program prefix)
   const specializationOptions = useMemo(() => {
@@ -1198,6 +1238,11 @@ export default function ScheduleContent({
                 aria-label={`Enrollment progress: ${section.enrolled} out of ${section.capacity} seats filled`}
               />
             </Progress.Root>
+            {isLatestAvailableSemester && (
+              <Text size='xs' c='dimmed'>
+                {section.seatsAvailable} {section.seatsAvailable === 1 ? 'seat' : 'seats'} left
+              </Text>
+            )}
           </Stack>
         </Box>
         <Box role='cell' px='xs' py='sm' ta='center'>
@@ -1306,9 +1351,9 @@ export default function ScheduleContent({
   return (
     <>
       <PageIntro
-        badge='Live Registration Data'
+        badge='Registration Data'
         title='Course Schedule'
-        description='View real-time enrollment data for OMS courses. Find available seats, waitlist counts, and plan your semester.'
+        description='Compare published seat and waitlist counts for OMS courses. Check OSCAR for current availability before registering.'
       >
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing='md' maw={800} mx='auto'>
           <StatCard
@@ -1467,32 +1512,19 @@ export default function ScheduleContent({
                 ? `${getTermLabel(activeSemester)} Courses`
                 : 'Course Schedule'}
             </Title>
-            <Group gap='xs'>
+            <Group gap='xs' role='status' aria-atomic='true'>
               <Text size='sm' c='dimmed'>
                 {dataState === 'ready'
                   ? lastUpdated
                     ? `Last updated ${formatPublishedTimestamp(lastUpdated) ?? lastUpdated}`
-                    : 'Refresh time unavailable'
+                    : 'Update time unavailable'
                   : dataState === 'missing'
                     ? 'Course data unavailable'
                     : dataState === 'error'
                       ? 'Refresh failed'
                       : 'Data from OSCAR'}
-                {' · Updates every 30 minutes'}
               </Text>
-              <IconRefresh
-                size={14}
-                style={{
-                  color: GT_COLORS.grayMatter,
-                  animation: 'spin-ccw 2s linear infinite',
-                }}
-              />
-              <style>{`
-                @keyframes spin-ccw {
-                  from { transform: rotate(0deg); }
-                  to { transform: rotate(-360deg); }
-                }
-              `}</style>
+              {stale && <Text size='sm'>Data may be out of date</Text>}
             </Group>
           </div>
           <Badge variant='filled' color='dark' size='lg'>

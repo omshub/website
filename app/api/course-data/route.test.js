@@ -372,6 +372,44 @@ test('serves a term without any directory reads and preserves the actual timesta
   expect(upstream).toHaveBeenCalledTimes(1);
 });
 
+test('shares one index and term read across visitors per cache window, including zero seats', async () => {
+  jest.useFakeTimers({ now: publishedNow });
+  const entry = publishedTerms.terms[0];
+  const path = `data/${entry.term}.json`;
+  const read = () => Promise.all(
+    Array.from({ length: 10 }, async () => {
+      const [index, snapshot] = await Promise.all([
+        request('data/published-terms.json'),
+        request(path),
+      ]);
+      const { terms } = await index.json();
+      const { courses, lastUpdated } = await snapshot.json();
+      expect(terms[0].lastUpdated).toBe(lastUpdated);
+      return courses['CS-6200'].sections[0];
+    }),
+  );
+  const publish = (lastUpdated, seatsAvailable, waitCount) => {
+    const version = { ...entry, lastUpdated };
+    const sections = [{ ...section, seatsAvailable, waitCount, enrolled: section.capacity - seatsAvailable }];
+    upstream.mockImplementation(async (url) => Response.json(
+      url.pathname.endsWith(path)
+        ? { ...version, courses: { 'CS-6200': { ...term.courses['CS-6200'], sections } } }
+        : { schemaVersion: 1, terms: [version] },
+    ));
+  };
+  publish(entry.lastUpdated, 2, 0);
+  expect((await read())[0].seatsAvailable).toBe(2);
+  publish('2026-12-27T08:17:12.323Z', 0, 7);
+  jest.advanceTimersByTime(29_999);
+  expect((await read())[0].seatsAvailable).toBe(2);
+  expect(upstream).toHaveBeenCalledTimes(2);
+  jest.advanceTimersByTime(1);
+  for (const row of await read()) {
+    expect(row).toMatchObject({ seatsAvailable: 0, waitCount: 7 });
+  }
+  expect(upstream).toHaveBeenCalledTimes(4);
+});
+
 test('reports missing terms on both methods and checks again after a short interval', async () => {
   const now = jest.spyOn(Date, 'now');
   const start = Date.now();
