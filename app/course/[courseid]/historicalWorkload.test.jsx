@@ -1,9 +1,10 @@
 import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { resetCourseDataForTests } from '@/lib/courseData';
 import CoursePage, { generateMetadata } from './page';
 import { historicalWorkload } from './_components/historicalWorkload';
+import WorkloadTimeline from './_components/WorkloadTimeline';
 
 jest.mock('next/server', () => ({ connection: async () => {} }));
 jest.mock('@/context/AuthContext', () => ({ useAuth: () => null }));
@@ -202,6 +203,30 @@ it.each([2, 3])('sends only the latest reading for %i semesters', async (n) => {
   const html = renderToStaticMarkup(survey.content);
   expect(html).toContain('Spring 2024');
   expect(html).not.toMatch(/2022|O15|O16/);
+});
+
+it('keeps the selected spring and its year in view when the plot widens without gaining a column', async () => {
+  project(timeline);
+  const { timeline: terms } = await historicalWorkload(last[0]);
+  let frame;
+  let notify;
+  global.ResizeObserver = class {
+    constructor(callback) {
+      notify = callback;
+    }
+    observe(element) {
+      frame = element;
+    }
+    disconnect() {}
+  };
+
+  render(<WorkloadTimeline terms={terms} review={null} />);
+  for (const width of [224, 276]) {
+    act(() => notify([{ contentRect: { width } }]));
+    const column = width / 4;
+    expect(frame.scrollLeft).toBeLessThanOrEqual(9 * column);
+    expect(frame.scrollLeft + width).toBeGreaterThanOrEqual(12 * column);
+  }
 });
 
 it('skips missing semesters with the keyboard and both controls, without changing review stats', async () => {

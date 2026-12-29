@@ -45,32 +45,34 @@ export default function WorkloadTimeline({ terms, review }: TimelineProps) {
     Math.max(...terms.map(({ hours }) => String(hours).length)) + 1;
   const viewport = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLButtonElement>(null);
-  const [columns, setColumns] = useState(slots.length);
+  const [width, setWidth] = useState(0);
+  const fit = Math.floor(width / Math.max(44, labelWidth * 8));
+  const columns = Math.max(1, Math.min(slots.length, fit));
+  const step = Math.max(44, width / columns);
 
   useLayoutEffect(() => {
     const frame = viewport.current;
     if (!frame) return;
     const resize = new ResizeObserver(([entry]) => {
-      const minWidth = Math.max(44, labelWidth * 8);
-      const fit = Math.floor(entry.contentRect.width / minWidth);
-      setColumns(Math.max(1, Math.min(slots.length, fit)));
+      if (entry.contentRect.width > 0) setWidth(entry.contentRect.width);
     });
     resize.observe(frame);
     return () => resize.disconnect();
-  }, [slots.length, labelWidth]);
+  }, []);
 
   useLayoutEffect(() => {
     const frame = viewport.current;
-    const point = current.current;
-    if (!frame || !point) return;
-    const left = point.offsetLeft;
+    if (!frame || !width) return;
+    const slot = chosen.slot - firstYear * 3;
+    const start = columns >= 3 ? slot - (slot % 3) : slot;
+    const span = columns >= 3 ? 3 : 1;
     if (
-      left < frame.scrollLeft ||
-      left + point.offsetWidth > frame.scrollLeft + frame.clientWidth
+      Math.round(start * step) < frame.scrollLeft ||
+      Math.round((start + span) * step) > frame.scrollLeft + Math.round(width)
     ) {
-      frame.scrollLeft = left + (point.offsetWidth - frame.clientWidth) / 2;
+      frame.scrollLeft = (start - Math.floor((columns - span) / 2)) * step;
     }
-  }, [index, columns]);
+  }, [chosen.slot, firstYear, width, step, columns]);
 
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     let next;
@@ -132,7 +134,7 @@ export default function WorkloadTimeline({ terms, review }: TimelineProps) {
           <div
             className={styles.plot}
             style={{
-              width: `${(100 * slots.length) / columns}%`,
+              width: step * slots.length,
               gridTemplateColumns: `repeat(${slots.length}, minmax(44px, 1fr))`,
             }}
           >
