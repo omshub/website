@@ -41,6 +41,9 @@ beforeEach(() => {
     browserCourseData: 'true',
     VERCEL: '1',
     VERCEL_ENV: 'preview',
+    VERCEL_TARGET_ENV: 'preview',
+    VERCEL_GIT_PROVIDER: 'github',
+    OMSHUB_CIOS_COURSES: undefined,
     VERCEL_GIT_REPO_OWNER: 'omshub',
     VERCEL_GIT_REPO_SLUG: 'website',
     VERCEL_GIT_COMMIT_REF: input.branch,
@@ -318,6 +321,9 @@ it.each([
   { VERCEL: '' },
   { VERCEL_ENV: 'production' },
   { VERCEL_ENV: 'development' },
+  { VERCEL_TARGET_ENV: 'production' },
+  { VERCEL_GIT_PROVIDER: 'gitlab' },
+  { OMSHUB_CIOS_COURSES: JSON.stringify([first]) },
   { VERCEL_GIT_REPO_OWNER: 'fork' },
   { VERCEL_GIT_REPO_SLUG: 'other' },
   { VERCEL_PROJECT_ID: 'prj_other' },
@@ -333,6 +339,22 @@ it.each([
     expect(await historicalWorkload(first[0])).toBeNull();
   },
 );
+
+it('does not publish a preview or an unapproved projection on main', async () => {
+  Object.assign(process.env, {
+    NODE_ENV: 'production',
+    VERCEL_ENV: 'production',
+    VERCEL_TARGET_ENV: 'production',
+    VERCEL_GIT_COMMIT_REF: 'main',
+    browserCourseData: 'false',
+    OMSHUB_CIOS_PREVIEW: JSON.stringify({ ...input, branch: 'main' }),
+  });
+  expect(await historicalWorkload(first[0])).toBeNull();
+
+  delete process.env.OMSHUB_CIOS_PREVIEW;
+  process.env.OMSHUB_CIOS_COURSES = JSON.stringify([first]);
+  expect(await historicalWorkload(first[0])).toBeNull();
+});
 
 it.each([
   { source: 'unknown' },

@@ -1,4 +1,5 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
 import { connection } from 'next/server';
 import type { ReactElement } from 'react';
 import { isRecord } from '@/lib/typeGuards';
@@ -39,7 +40,50 @@ function coveredTerm(term: unknown): term is string {
   );
 }
 
-function previewTerms(input: unknown, courseId: string) {
+function parse(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+async function deploymentSections() {
+  const { VERCEL_ENV, VERCEL_TARGET_ENV, VERCEL_GIT_PROVIDER } = process.env;
+  if (
+    process.env.VERCEL !== '1' ||
+    process.env.VERCEL_GIT_REPO_OWNER !== 'omshub' ||
+    process.env.VERCEL_GIT_REPO_SLUG !== 'website' ||
+    (VERCEL_GIT_PROVIDER !== undefined && VERCEL_GIT_PROVIDER !== 'github') ||
+    (VERCEL_TARGET_ENV !== undefined && VERCEL_TARGET_ENV !== VERCEL_ENV)
+  )
+    return null;
+
+  if (VERCEL_ENV === 'production') {
+    const project = process.env.VERCEL_PROJECT_ID;
+    const raw = process.env.OMSHUB_CIOS_COURSES;
+    if (
+      process.env.NODE_ENV !== 'production' ||
+      process.env.browserCourseData === 'true' ||
+      process.env.VERCEL_GIT_COMMIT_REF !== 'main' ||
+      process.env.OMSHUB_CIOS_PREVIEW !== undefined ||
+      !project ||
+      createHash('sha256').update(project).digest('hex') !==
+        '0cd55abd18d069b7d9375a66145f367e050a90130c16f772b28fc0d19079bbfd' ||
+      !raw ||
+      createHash('sha256').update(raw).digest('hex') !==
+        '6b12e8187e604c9bf2fcc3783d5ee0584a0f71f1112337a444f685c6b3a4cef3'
+    )
+      return null;
+    return parse(raw);
+  }
+
+  if (VERCEL_ENV !== 'preview' || process.env.OMSHUB_CIOS_COURSES !== undefined)
+    return null;
+  await connection();
+  const raw = process.env.OMSHUB_CIOS_PREVIEW;
+  if (!raw) return null;
+  const input = parse(raw);
   if (
     !isRecord(input) ||
     Object.keys(input).length !== 5 ||
@@ -52,14 +96,17 @@ function previewTerms(input: unknown, courseId: string) {
     input.branch !== process.env.VERCEL_GIT_COMMIT_REF ||
     typeof input.commit !== 'string' ||
     !/^[a-f0-9]{40}$/.test(input.commit) ||
-    input.commit !== process.env.VERCEL_GIT_COMMIT_SHA ||
-    !Array.isArray(input.sections)
+    input.commit !== process.env.VERCEL_GIT_COMMIT_SHA
   )
     return null;
+  return input.sections;
+}
 
+function courseTerms(sections: unknown, courseId: string) {
+  if (!Array.isArray(sections)) return null;
   const previous = new Map<string, number>();
   const terms: SurveyTerm[] = [];
-  for (const row of input.sections) {
+  for (const row of sections) {
     if (!Array.isArray(row) || row.length !== 5) return null;
     const [id, term, section, hoursPerWeek, responses] = row;
     if (
@@ -90,25 +137,8 @@ function previewTerms(input: unknown, courseId: string) {
 export async function historicalWorkload(
   courseId: string,
 ): Promise<HistoricalWorkload> {
-  if (
-    process.env.VERCEL !== '1' ||
-    process.env.VERCEL_ENV !== 'preview' ||
-    process.env.VERCEL_GIT_REPO_OWNER !== 'omshub' ||
-    process.env.VERCEL_GIT_REPO_SLUG !== 'website' ||
-    !eligibleCourse(courseId)
-  )
-    return null;
-
-  await connection();
-  const raw = process.env.OMSHUB_CIOS_PREVIEW;
-  if (!raw) return null;
-  let input: unknown;
-  try {
-    input = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  const terms = previewTerms(input, courseId);
+  if (!eligibleCourse(courseId)) return null;
+  const terms = courseTerms(await deploymentSections(), courseId);
   if (!terms?.length) return null;
   const timeline = terms.length >= 4 ? terms : null;
   const latest = terms[terms.length - 1];

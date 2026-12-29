@@ -202,6 +202,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
 
       <CourseContent
         courseData={currentCourseData}
+        historicalWorkload={await historicalWorkload(courseId)}
         initialReviews={initialReviews}
         initialHasMore={initialHasMore}
         totalReviewCount={totalReviewCount}
