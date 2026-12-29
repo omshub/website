@@ -154,7 +154,9 @@ it('shows only the requested section, separate from review statistics and metada
     /Source: Georgia Tech CIOS via SGA Course Critique/,
   );
   expect(source).toBeVisible();
-  expect(source).toHaveTextContent('doesn’t say how responses were combined');
+  expect(source).toHaveTextContent(
+    'The source doesn’t say how it combines responses within a section.',
+  );
   expect(screen.queryByText(/About CIOS/i)).toBeNull();
   expect(
     note.querySelector('details, summary, button, a, [tabindex]'),
@@ -248,18 +250,27 @@ it.each([
 );
 
 it.each([
-  [0, 2.01, '1.01'],
-  [1.004, 2.005, '1.50'],
+  [[0, 2.01], '1.01'],
+  [[1.004, 2.005], '1.50'],
+  [[10, 10.01], '10.01'],
+  [[10, 10.01, 10, 10.01], '10.01'],
+  [[10, 10.009999999999998], '10.00'],
+  [[10, 10.010000000000002], '10.01'],
+  [[10.03, 12.04], '11.04'],
+  [[1e-7, 0.0099999], '0.01'],
 ])(
-  'rounds only the final average of %s and %s without community reports',
-  async (a, b, mean) => {
-    project([
-      [last[0], 'Fall 2023', 'O01', a, 900],
-      [last[0], 'Spring 2024', 'O02', b, 1],
-    ]);
+  'rounds the semester mean of %j half up without community reports',
+  async (readings, mean) => {
+    project(
+      readings.map((hours, i) => {
+        const [id, term, section, , responses] = timeline[i];
+        return [id, term, section, hours, responses];
+      }),
+    );
     const { show } = courseFixture(null, 0);
     render(await show());
-    expect(await screen.findByText(`${mean} h/wk`)).toBeVisible();
+    const summary = await screen.findByText('CIOS average');
+    expect(summary.parentElement).toHaveTextContent(`${mean} h/wk`);
     expect(screen.queryByText('OMSHub average')).toBeNull();
   },
 );
@@ -361,6 +372,11 @@ it('skips missing semesters with the keyboard and both controls, without changin
   expect(screen.getByText('0.0 h/wk').parentElement).toHaveTextContent(
     'from 3 reports',
   );
+  expect(
+    screen.getByText(
+      'Each verified semester counts equally in the CIOS average.',
+    ),
+  ).toBeVisible();
   expect(screen.getByText(/Source: Georgia Tech CIOS/)).toBeVisible();
   expect(screen.getByLabelText('Search reviews')).toBeVisible();
 });

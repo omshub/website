@@ -8,10 +8,6 @@ import styles from './historicalWorkload.module.css';
 import WorkloadReading from './WorkloadReading';
 
 const seasons = ['Spring', 'Summer', 'Fall'];
-const averageFormat = new Intl.NumberFormat('en-US', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
 
 export type SurveyTerm = {
   term: string;
@@ -149,6 +145,26 @@ function courseTerms(sections: unknown, courseId: string) {
   return terms;
 }
 
+function averageHours(terms: SurveyTerm[]) {
+  // Sum in hundredths, increasing precision only for finer readings.
+  let scale = BigInt(100);
+  let total = BigInt(0);
+  for (const { hours } of terms) {
+    const [decimal, exponent = '0'] = String(hours).split('e');
+    const [whole, fraction = ''] = decimal.split('.');
+    const units = BigInt(10) ** BigInt(fraction.length - Number(exponent));
+    if (units > scale) {
+      total *= units / scale;
+      scale = units;
+    }
+    total += BigInt(whole + fraction) * (scale / units);
+  }
+
+  const divisor = BigInt(terms.length) * (scale / BigInt(100));
+  const hundredths = (total + divisor / BigInt(2)) / divisor;
+  return (Number(hundredths) / 100).toFixed(2);
+}
+
 export async function historicalWorkload(
   courseId: string,
 ): Promise<HistoricalWorkload> {
@@ -156,15 +172,7 @@ export async function historicalWorkload(
   const terms = await deploymentTerms(courseId);
   if (!terms?.length) return null;
   const timeline =
-    terms.length > 1
-      ? {
-          terms,
-          averageHours: averageFormat.format(
-            terms.reduce((sum, reading) => sum + reading.hours, 0) /
-              terms.length,
-          ),
-        }
-      : null;
+    terms.length > 1 ? { terms, averageHours: averageHours(terms) } : null;
   const [single] = terms;
   return {
     timeline,
@@ -191,13 +199,16 @@ export async function historicalWorkload(
             </div>
           </>
         )}
+        {timeline && (
+          <p>Each verified semester counts equally in the CIOS average.</p>
+        )}
         <p>
           Georgia Tech’s Course-Instructor Opinion Survey (CIOS) asks about time
           in class and on coursework. It’s separate from OMSHub reviews.
         </p>
         <p>
           Source: Georgia Tech CIOS via SGA Course Critique. The source doesn’t
-          say how responses were combined.
+          say how it combines responses within a section.
         </p>
       </>
     ),
