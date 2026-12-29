@@ -553,6 +553,9 @@
   display: grid;
   gap: 1rem;
 }
+.spot .caption {
+  margin-top: 0.25rem;
+}
 .selection {
   position: fixed;
   inset-inline: 0;
@@ -597,7 +600,7 @@
 .selection[data-moving='true'] button:not(.grip) {
   display: none;
 }
-.page:has(.selection) :where(button, input, select) {
+.page:has(.selection) :where(a, button, input, select, summary, [tabindex]) {
   scroll-margin-block-end: 7rem;
 }
 .row[data-dragging='true'] {

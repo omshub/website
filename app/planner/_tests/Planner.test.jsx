@@ -1477,6 +1477,23 @@ test('chooses an exact remaining gap without dragging and resets picks on reload
   click('Place');
   await screen.findByRole('dialog', { name: 'Place selected courses' });
   change('Destination semester', '203202');
+  const position = screen.getByRole('combobox', { name: 'Position' });
+  change('Position', 'CS-6210');
+  expect(position).toHaveDisplayValue('Before CS 6210');
+  expect(position).toHaveAccessibleDescription('Advanced Operating Systems');
+  change('Position', '');
+  expect(position).toHaveDisplayValue('At the end');
+  expect(position).not.toHaveAccessibleDescription();
+  change('Position', 'CS-6210');
+  change('Destination semester', '203205');
+  expect(position).toHaveDisplayValue('First in semester');
+  expect(position).not.toHaveAccessibleDescription();
+  expect(
+    within(screen.getByRole('dialog')).queryByText(
+      'Advanced Operating Systems',
+    ),
+  ).toBeNull();
+  change('Destination semester', '203202');
   change('Position', 'CS-6210');
   click('Place in Spring 2032');
   const { spring } = layoutBoard();

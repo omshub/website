@@ -36,6 +36,27 @@ export interface PrivatePlans {
   leave: () => void;
 }
 
+function samePlan(submitted: Plan, saved: Plan) {
+  return (
+    submitted.program === saved.program &&
+    submitted.track === saved.track &&
+    submitted.target === saved.target &&
+    submitted.shortlist?.length === saved.shortlist?.length &&
+    !submitted.shortlist?.some(
+      (id, index) => id !== saved.shortlist?.[index],
+    ) &&
+    submitted.items.length === saved.items.length &&
+    submitted.items.every((item, index) => {
+      const other = saved.items[index];
+      return (
+        item.courseId === other.courseId &&
+        item.term === other.term &&
+        item.completed === other.completed
+      );
+    })
+  );
+}
+
 // Mounted with the authenticated user ID as its React key. No private data
 // survives a change of account, including responses to outstanding requests.
 export function usePrivatePlans(owner: string | undefined): PrivatePlans {
@@ -74,8 +95,16 @@ export function usePrivatePlans(owner: string | undefined): PrivatePlans {
         setPlans(null);
         setActive((latest) => {
           if (!latest || latest.id !== active.id) return latest;
-          if (latest.plan === active.plan) return { ...result, state: 'saved' };
-          return { ...result, plan: latest.plan, state: 'dirty' };
+          if (latest.plan !== active.plan)
+            return { ...result, plan: latest.plan, state: 'dirty' };
+          return {
+            ...result,
+            plan:
+              result.id === active.id && samePlan(active.plan, result.plan)
+                ? active.plan
+                : result.plan,
+            state: 'saved',
+          };
         });
       },
       (reason) => {

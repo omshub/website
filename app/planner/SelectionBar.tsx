@@ -93,22 +93,30 @@ function ChooseSpot({
             ))}
           </select>
         </label>
-        <label>
-          Position
-          <select
-            value={before}
-            onChange={(event) => setBefore(event.currentTarget.value)}
-          >
-            {others.map(({ courseId }) => (
-              <option key={courseId} value={courseId}>
-                Before {catalog[courseId].code} · {catalog[courseId].title}
+        <div>
+          <label>
+            Position
+            <select
+              value={before}
+              aria-describedby={before ? 'placement-target' : undefined}
+              onChange={(event) => setBefore(event.currentTarget.value)}
+            >
+              {others.map(({ courseId }) => (
+                <option key={courseId} value={courseId}>
+                  Before {catalog[courseId].code}
+                </option>
+              ))}
+              <option value=''>
+                {others.length ? 'At the end' : 'First in semester'}
               </option>
-            ))}
-            <option value=''>
-              {others.length ? 'At the end' : 'First in semester'}
-            </option>
-          </select>
-        </label>
+            </select>
+          </label>
+          {before && (
+            <p id='placement-target' className={styles.caption}>
+              {catalog[before].title}
+            </p>
+          )}
+        </div>
         <p aria-live='polite'>
           {next === plan
             ? 'Already in this position.'

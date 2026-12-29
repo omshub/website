@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { useAuth } from '@/context/AuthContext';
 import { PrivatePlanProvider } from '@/context/PrivatePlanAccess';
@@ -68,10 +69,10 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-async function openPrivate() {
+async function openPrivate(saved = record) {
   window.fetch
-    .mockResolvedValueOnce(response([record]))
-    .mockResolvedValueOnce(response(record));
+    .mockResolvedValueOnce(response([saved]))
+    .mockResolvedValueOnce(response(saved));
   click('My plans');
   fireEvent.click(
     await screen.findByRole('button', { name: 'Open Night school' }),
@@ -283,6 +284,158 @@ it('keeps browser work local across sign-in until a named private copy is submit
   ]);
   expect(localStorage.getItem(guestKey)).toBe(before);
   expect(sessionStorage.length).toBe(0);
+});
+
+function pickGroup() {
+  fireEvent.click(
+    within(screen.getByRole('region', { name: 'Explore courses' })).getByRole(
+      'button',
+      { name: 'Select courses' },
+    ),
+  );
+  for (const code of ['CS 6515', 'CS 6250']) {
+    change('Search courses', code);
+    fireEvent.keyDown(screen.getByLabelText('Search courses'), {
+      key: 'Enter',
+    });
+  }
+  expect(screen.getByText('2 selected')).toBeVisible();
+}
+
+it('keeps picks through a matching save and places them against the acknowledged revision', async () => {
+  render(page());
+  await openPrivate();
+  const pending = Promise.withResolvers();
+  window.fetch.mockReturnValueOnce(pending.promise);
+  change('Plan year', '2032');
+  click('Increase weekly target');
+  expect(screen.getByText('Saving…')).toBeVisible();
+  pickGroup();
+  const submitted = requests().at(-1).plan;
+  expect(submitted.target).toBe(25);
+  await act(async () =>
+    pending.resolve(
+      response({
+        ...record,
+        revision: 5,
+        plan: { target: 25, ...submitted },
+      }),
+    ),
+  );
+  await screen.findByText('Saved to your account');
+  expect(screen.getByText('2 selected')).toBeVisible();
+  click('Place');
+  await screen.findByRole('dialog', { name: 'Place selected courses' });
+  const placed = {
+    ...submitted,
+    shortlist: [],
+    items: ['CS-6515', 'CS-6250'].map((courseId) => ({
+      courseId,
+      term: '203202',
+      completed: false,
+    })),
+  };
+  window.fetch.mockResolvedValueOnce(
+    response({ ...record, revision: 6, plan: placed }),
+  );
+  click('Place in Spring 2032');
+  await screen.findByText('Saved to your account');
+  expect(requests().at(-1)).toEqual({
+    action: 'update',
+    id: record.id,
+    revision: 5,
+    plan: placed,
+  });
+  expect(localStorage.length + sessionStorage.length).toBe(0);
+});
+
+it('keeps a drag in progress when saving the same ordered courses finishes', async () => {
+  render(page());
+  const loaded = {
+    ...record,
+    plan: {
+      ...plan,
+      items: [
+        { courseId: 'CS-6601', term: '203202', completed: true },
+        { courseId: 'CS-6210', term: '203202', completed: false },
+      ],
+    },
+  };
+  await openPrivate(loaded);
+  const pending = Promise.withResolvers();
+  window.fetch.mockReturnValueOnce(pending.promise);
+  click('Increase weekly target');
+  pickGroup();
+  const lane = screen.getByRole('region', { name: 'Summer 2032' });
+  jest.spyOn(lane, 'getBoundingClientRect').mockReturnValue({
+    top: 100,
+    bottom: 300,
+    left: 0,
+    right: 500,
+    width: 500,
+    height: 200,
+  });
+  const pointer = {
+    pointerId: 1,
+    pointerType: 'mouse',
+    clientX: 150,
+    clientY: 200,
+  };
+  fireEvent.pointerDown(
+    screen.getByRole('button', { name: 'Drag 2 selected courses' }),
+    { ...pointer, clientY: 500, button: 0 },
+  );
+  fireEvent.pointerMove(window, pointer);
+  expect(lane).toHaveTextContent('Drop 2 here');
+  const submitted = requests().at(-1).plan;
+  await act(async () =>
+    pending.resolve(response({ ...record, revision: 5, plan: submitted })),
+  );
+  expect(lane).toHaveTextContent('Drop 2 here');
+  fireEvent.pointerCancel(window, pointer);
+  expect(lane).toHaveTextContent('No courses yet');
+  expect(requests()).toHaveLength(3);
+});
+
+it('discards picks when the acknowledged plan actually changes', async () => {
+  render(page());
+  await openPrivate();
+  const pending = Promise.withResolvers();
+  window.fetch.mockReturnValueOnce(pending.promise);
+  click('Increase weekly target');
+  pickGroup();
+  await act(async () =>
+    pending.resolve(
+      response({
+        ...record,
+        revision: 5,
+        plan: { ...plan, target: 25, shortlist: ['CS-6250'] },
+      }),
+    ),
+  );
+  await screen.findByText('Saved to your account');
+  expect(screen.queryByRole('button', { name: 'Place' })).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Shortlist CS 6250' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('does not carry picks into an identical plan with a different identity', async () => {
+  const view = render(page());
+  await openPrivate();
+  pickGroup();
+  const other = { ...record, id: 'two', name: 'Backup' };
+  window.fetch
+    .mockResolvedValueOnce(response([other]))
+    .mockResolvedValueOnce(response(other));
+  click('My plans');
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Backup' }));
+  await screen.findByText('Private · Backup');
+  expect(screen.queryByRole('button', { name: 'Place' })).toBeNull();
+  pickGroup();
+  useAuth.mockReturnValue({ user: { id: 'another' } });
+  view.rerender(page());
+  expect(screen.queryByRole('button', { name: 'Place' })).toBeNull();
 });
 
 it('serializes in-flight edits against the acknowledged revision without reverting newer edits', async () => {
