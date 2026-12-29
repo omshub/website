@@ -18,7 +18,8 @@ export function shareSnapshot(plan: Plan) {
   if (!snapshot?.items.length) return null;
 
   const { program, track, items } = snapshot;
-  const rows = items.map(({ term, courseId }) => `${term}~${courseId}`).sort();
+  const ordered = [...items].sort((a, b) => a.term.localeCompare(b.term));
+  const rows = ordered.map(({ term, courseId }) => `${term}~${courseId}`);
   const hash = `${prefix}${program}.${track}.${rows.length}.${rows.join('.')}`;
   return hash.length <= maxLength ? { hash, snapshot } : null;
 }

@@ -29,26 +29,56 @@ test('an existing link stays fixed and never includes private plan or course fie
   expect(readPlanLink(link?.hash ?? '')).toEqual(plan);
 });
 
-test('every path and course fits in a fragment, regardless of entry order or completion', () => {
+test('every path and course fits in a fragment and preserves within-term order without private fields', () => {
   const items = courses.map(({ id }) => ({ ...item, courseId: id }));
   for (const { id: program, tracks } of Object.values(programs)) {
     for (const { id: track } of tracks) {
       const source = { program, track, items };
       const link = shareSnapshot(source);
-      const reverse = items
-        .map((course) => ({ ...course, completed: true }))
-        .reverse();
-      expect(link?.hash).toEqual(
-        shareSnapshot({ ...source, items: reverse })?.hash,
-      );
-      const result = readPlanLink(link?.hash ?? '');
-      expect(result).toEqual({
+      expect(link?.hash).not.toMatch(/completed|shortlist|target|private/);
+      expect(readPlanLink(link?.hash ?? '')).toEqual({
         program,
         track,
-        items: expect.arrayContaining(items),
+        items,
       });
+      const completed = items.map((course) => ({
+        ...course,
+        completed: true,
+      }));
+      expect(shareSnapshot({ ...source, items: completed })?.hash).toBe(
+        link?.hash,
+      );
+      const reverse = items.map((course) => ({ ...course })).reverse();
+      const reversed = shareSnapshot({ ...source, items: reverse });
+      expect(reversed?.hash).not.toBe(link?.hash);
+      expect(readPlanLink(reversed?.hash ?? '')?.items).toEqual(reverse);
     }
   }
+});
+
+test('sorts link rows by term only and keeps deliberate within-term order', () => {
+  const ordered = {
+    ...plan,
+    items: [
+      { term: '202708', courseId: 'CS-7641', completed: false },
+      { term: '202702', courseId: 'CS-6515', completed: false },
+      { term: '202702', courseId: 'CS-6601', completed: false },
+      { term: '202708', courseId: 'CS-7646', completed: false },
+    ],
+  };
+  const link = shareSnapshot(ordered);
+  expect(link?.hash).toBe(
+    '#plan=v1.cs.ai.4.202702~CS-6515.202702~CS-6601.202708~CS-7641.202708~CS-7646',
+  );
+  expect(readPlanLink(link?.hash ?? '')).toEqual({
+    ...ordered,
+    items: [
+      { term: '202702', courseId: 'CS-6515', completed: false },
+      { term: '202702', courseId: 'CS-6601', completed: false },
+      { term: '202708', courseId: 'CS-7641', completed: false },
+      { term: '202708', courseId: 'CS-7646', completed: false },
+    ],
+  });
 });
 
 test('moving a course to another semester changes the link and the recovered timetable', () => {

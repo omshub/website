@@ -1,4 +1,11 @@
-import { IconCalendar, IconCheck } from '@tabler/icons-react';
+import { IconCalendar, IconCheck, IconGripVertical } from '@tabler/icons-react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import type { TuitionSchedule } from '@/lib/studentResources';
 import { money } from '../costs/format';
 import type { Residency } from '../costs/pricing';
@@ -8,10 +15,11 @@ import {
   getPastSemesters,
   getTermLabel,
 } from '../schedule/_lib/semesters';
-import { type Plan, type Progress } from './_lib';
+import { type Plan, type PlanItem, type Progress } from './_lib';
 import { courseHours, studyLoad, type Workloads } from './_lib/workload';
-import { pricePlan, type Estimate, type Semester } from './PlanCost';
+import { pricePlan, type Estimate } from './PlanCost';
 import { catalog } from './storage';
+import { useCourseDrag, type DropTarget } from './useCourseDrag';
 import styles from './planner.module.css';
 
 export function semesterChoices(now: Date, schedule: TuitionSchedule | null) {
@@ -99,21 +107,67 @@ function SeasonArt({ code }: { code: string }) {
   );
 }
 
-function place(plan: Plan, courseId: string, term: string): Plan {
+// Plan.items keeps its existing courseId, term, completed shape and order.
+// A position is an index among the destination term's other courses.
+export function place(
+  plan: Plan,
+  courseId: string,
+  term: string,
+  index?: number,
+): Plan {
   const current = plan.items.find((item) => item.courseId === courseId);
-  if (current?.term === term) return plan;
-  if (current)
-    return {
-      ...plan,
-      items: plan.items.map((item) =>
-        item === current ? { ...item, term } : item,
-      ),
-    };
-  return {
-    ...plan,
-    items: [...plan.items, { courseId, term, completed: false }],
-    shortlist: (plan.shortlist ?? []).filter((id) => id !== courseId),
-  };
+  if (current && current.term === term && index === undefined) return plan;
+  const remaining = current
+    ? plan.items.filter((item) => item !== current)
+    : plan.items;
+  const destination = remaining.filter((item) => item.term === term);
+  const position = Math.min(
+    Math.max(index ?? destination.length, 0),
+    destination.length,
+  );
+  if (current && current.term === term) {
+    const currentPosition = plan.items
+      .filter((item) => item.term === term)
+      .indexOf(current);
+    if (currentPosition === position) return plan;
+  }
+  const nextItem: PlanItem = current
+    ? { ...current, term }
+    : { courseId, term, completed: false };
+  let insertAt: number;
+  if (position < destination.length) {
+    insertAt = remaining.indexOf(destination[position]);
+  } else if (destination.length) {
+    insertAt = remaining.indexOf(destination[destination.length - 1]) + 1;
+  } else {
+    insertAt = remaining.length;
+  }
+  const items = [
+    ...remaining.slice(0, insertAt),
+    nextItem,
+    ...remaining.slice(insertAt),
+  ];
+  return current
+    ? { ...plan, items }
+    : {
+        ...plan,
+        items,
+        shortlist: (plan.shortlist ?? []).filter((id) => id !== courseId),
+      };
+}
+
+function dropMarkerIndex(
+  items: readonly PlanItem[],
+  draggedId: string,
+  index: number,
+) {
+  let seen = 0;
+  for (let position = 0; position < items.length; position += 1) {
+    if (items[position].courseId === draggedId) continue;
+    if (seen === index) return position;
+    seen += 1;
+  }
+  return items.length;
 }
 
 function PlanImpact({
@@ -153,27 +207,77 @@ function PlanImpact({
   );
 }
 
+type CourseRowsProps = Pick<
+  Editor,
+  'plan' | 'progress' | 'change' | 'select' | 'workloads'
+> & {
+  items: readonly PlanItem[];
+  dropIndex?: number | null;
+  draggingId?: string;
+  registerGrip: (courseId: string) => (node: HTMLButtonElement | null) => void;
+  onPointerDown: (
+    event: ReactPointerEvent<HTMLButtonElement>,
+    item: PlanItem,
+  ) => void;
+  onGripClick: (item: PlanItem) => void;
+  onGripKeyDown: (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    item: PlanItem,
+  ) => void;
+};
+
 function CourseRows({
-  semester,
+  items,
   plan,
   progress,
   change,
   select,
   workloads,
-}: Pick<Editor, 'plan' | 'progress' | 'change' | 'select' | 'workloads'> & {
-  semester: Semester;
-}) {
+  dropIndex = null,
+  draggingId,
+  registerGrip,
+  onPointerDown,
+  onGripClick,
+  onGripKeyDown,
+}: CourseRowsProps) {
   return (
-    <ul>
-      {semester.items.map((item) => {
+    <ul className={styles.tiles}>
+      {items.map((item, index) => {
         const { code, title, credits } = catalog[item.courseId];
         const group = progress.decisions.find(({ matched }) =>
           matched.includes(item.courseId),
         );
         const action = item.completed ? 'Undo completion' : 'Mark complete';
+        const dropBefore = dropIndex === index;
+        const dropAfter =
+          dropIndex != null &&
+          dropIndex === items.length &&
+          index === items.length - 1;
         return (
-          <li key={item.courseId} className={styles.row}>
-            <div className={styles.course}>
+          <li
+            key={item.courseId}
+            className={styles.row}
+            data-course-id={item.courseId}
+            data-dragging={draggingId === item.courseId ? 'true' : undefined}
+            data-drop-before={dropBefore ? 'true' : undefined}
+            data-drop-after={dropAfter ? 'true' : undefined}
+          >
+            <button
+              type='button'
+              className={styles.grip}
+              aria-label={`Move ${code}`}
+              ref={registerGrip(item.courseId)}
+              onPointerDown={(event) => onPointerDown(event, item)}
+              onClick={() => onGripClick(item)}
+              onKeyDown={(event) => onGripKeyDown(event, item)}
+            >
+              <IconGripVertical size={18} aria-hidden />
+            </button>
+            <button
+              type='button'
+              className={styles.course}
+              onClick={() => select(item.courseId)}
+            >
               <strong>{code}</strong>
               <span className={item.completed ? styles.done : styles.pending}>
                 {item.completed ? (
@@ -188,7 +292,7 @@ function CourseRows({
                 {credits} credits · {courseHours(workloads[item.courseId])} ·{' '}
                 {group?.label ?? 'Not counted toward this track'}
               </span>
-            </div>
+            </button>
             <div className={styles.actions}>
               <button
                 type='button'
@@ -245,15 +349,127 @@ export function Timeline({
   apply,
   ...editor
 }: Props) {
-  const { courseId, preferred, plan, workloads } = editor;
+  const { courseId, preferred, plan, workloads, progress, change, select } =
+    editor;
+  const timeline = useRef<HTMLDivElement>(null);
+  const grips = useRef(new Map<string, HTMLButtonElement>());
+  const [focusCourse, setFocusCourse] = useState('');
+  const [notice, setNotice] = useState('');
   const moving = plan.items.some((item) => item.courseId === courseId);
+
+  function commitMove(courseIdToMove: string, targetDrop: DropTarget) {
+    const entry = plan.items.find((item) => item.courseId === courseIdToMove);
+    if (!entry) return;
+    const next = place(plan, courseIdToMove, targetDrop.term, targetDrop.index);
+    const code = catalog[courseIdToMove].code;
+    const label = getTermLabel(targetDrop.term);
+    if (next === plan) {
+      setNotice(`No change: ${code} stays in ${label}.`);
+      grips.current.get(courseIdToMove)?.focus();
+      return;
+    }
+    setNotice('');
+    setFocusCourse(courseIdToMove);
+    change(
+      next,
+      entry.term === targetDrop.term
+        ? `Moved ${code} within ${label}.`
+        : `Moved ${code} to ${label}.`,
+    );
+  }
+
+  function cancelMove(courseIdToCancel: string) {
+    setNotice('Move cancelled.');
+    grips.current.get(courseIdToCancel)?.focus();
+  }
+
+  const { drag, dragging, startPointer, gripClick } = useCourseDrag({
+    timeline,
+    onMove: commitMove,
+    onCancel: cancelMove,
+    onStart: () => setNotice(''),
+  });
+  const movingId = dragging?.courseId ?? '';
+
+  useEffect(() => {
+    if (!focusCourse) return;
+    const handle = grips.current.get(focusCourse);
+    if (!handle) return;
+    handle.focus();
+    setFocusCourse('');
+  }, [focusCourse, plan]);
+
+  function gripKeyDown(
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    item: PlanItem,
+  ) {
+    if (drag) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    const termItems = plan.items.filter((entry) => entry.term === item.term);
+    const index = termItems.findIndex(
+      (entry) => entry.courseId === item.courseId,
+    );
+    const nextIndex = event.key === 'ArrowUp' ? index - 1 : index + 1;
+    if (index < 0 || nextIndex < 0 || nextIndex >= termItems.length) return;
+    const next = place(plan, item.courseId, item.term, nextIndex);
+    if (next === plan) return;
+    setNotice('');
+    setFocusCourse(item.courseId);
+    change(
+      next,
+      `Moved ${catalog[item.courseId].code} ${event.key === 'ArrowUp' ? 'up' : 'down'} in ${getTermLabel(item.term)}.`,
+    );
+  }
+
+  function registerGrip(courseIdToRegister: string) {
+    return (node: HTMLButtonElement | null) => {
+      if (node) grips.current.set(courseIdToRegister, node);
+      else grips.current.delete(courseIdToRegister);
+    };
+  }
+
+  const tileControls = {
+    registerGrip,
+    onPointerDown: (
+      event: ReactPointerEvent<HTMLButtonElement>,
+      item: PlanItem,
+    ) => startPointer(event, item.courseId),
+    onGripClick: (item: PlanItem) => gripClick(item.courseId, select),
+    onGripKeyDown: gripKeyDown,
+  };
+
+  const draggedItem = dragging
+    ? plan.items.find((item) => item.courseId === dragging.courseId)
+    : undefined;
+  const dragPlan = dragging?.target
+    ? place(
+        plan,
+        dragging.courseId,
+        dragging.target.term,
+        dragging.target.index,
+      )
+    : plan;
+  const dragTerms = dragging?.target
+    ? new Set([dragging.target.term, draggedItem?.term])
+    : null;
   const summaries = seasons.map(({ code, starts, theme }) => {
     const term = year + code;
-    const proposed = courseId ? place(plan, courseId, term) : plan;
+    const actualSemester = estimate.semesters.find(
+      (entry) => entry.term === term,
+    );
+    const proposed = dragging
+      ? dragTerms?.has(term)
+        ? dragPlan
+        : plan
+      : courseId
+        ? place(plan, courseId, term)
+        : plan;
     const projection =
       proposed === plan ? estimate : pricePlan(proposed, schedule, residency);
     const semester = projection.semesters.find((entry) => entry.term === term);
     const items = semester?.items ?? [];
+    const dropTarget = !!dragging && dragging.target?.term === term;
     return {
       term,
       code,
@@ -263,6 +479,9 @@ export function Timeline({
       projection,
       semester,
       items,
+      actual: actualSemester,
+      dropTarget,
+      samePlace: dropTarget && dragPlan === plan,
       ...studyLoad(items, workloads),
     };
   });
@@ -274,9 +493,29 @@ export function Timeline({
     ...summaries.map(({ semester }) => semester?.total ?? 0),
   );
   const other = estimate.semesters.filter(({ term }) => !term.startsWith(year));
+  const dragged = dragging ? catalog[dragging.courseId] : undefined;
+  const boardProps = {
+    plan,
+    progress,
+    change,
+    select,
+    workloads,
+    draggingId: movingId || undefined,
+    ...tileControls,
+  };
+
   return (
     <>
-      <div className={styles.seasons}>
+      {!courseId && plan.items.length > 0 && (
+        <p className={styles.moveCue}>
+          Drag the handle or select a course to move it.
+        </p>
+      )}
+      <div
+        ref={timeline}
+        className={styles.seasons}
+        data-dragging={dragging ? 'true' : undefined}
+      >
         {summaries.map(
           ({
             term,
@@ -287,6 +526,9 @@ export function Timeline({
             projection,
             semester,
             items,
+            actual,
+            dropTarget,
+            samePlace,
             hours,
             label: workload,
             missing,
@@ -298,82 +540,111 @@ export function Timeline({
               hours === null ? null : Math.round((target - hours) * 10) / 10;
             const price = semester?.total;
             const chosen = preferred === term;
+            const laneItems = actual?.items ?? [];
+            const markerIndex =
+              dragging && dropTarget && !samePlace
+                ? dropMarkerIndex(
+                    laneItems,
+                    dragging.courseId,
+                    dragging.target?.index ?? 0,
+                  )
+                : null;
             return (
               <section
                 key={term}
                 aria-labelledby={`term-${term}`}
                 className={`${styles.term} ${theme}`}
                 data-selected={chosen}
+                data-term={term}
+                data-drop-target={dropTarget ? 'true' : undefined}
               >
-                <div className={styles.seasonTitle}>
-                  <div>
-                    <h3 id={`term-${term}`}>{label}</h3>
-                    <p>
-                      Starts in {starts} · {semester?.credits ?? 0} credits
-                    </p>
-                    {courseId && chosen && (
-                      <strong>
-                        <IconCheck size={16} aria-hidden /> Selected term
-                      </strong>
-                    )}
-                  </div>
-                  <SeasonArt code={code} />
-                </div>
-                <div className={styles.summary}>
-                  <div className={styles.metric}>
-                    <strong>{workload}</strong>
-                    <span>
-                      {room === null
-                        ? 'Check cross-listed courses'
-                        : missing
-                          ? `Missing ${missing} ${missing === 1 ? 'average' : 'averages'}`
-                          : room < 0
-                            ? `${-room} h over target`
-                            : room
-                              ? `${room} h free`
-                              : 'At target'}
-                    </span>
-                  </div>
-                  {hours !== null && (
-                    <div className={styles.meter} aria-hidden='true'>
-                      <span style={{ width: `${(100 * hours) / scale}%` }} />
-                      <i style={{ left: `${(100 * target) / scale}%` }} />
-                    </div>
-                  )}
-                  {residency && (
-                    <>
-                      <div className={styles.metric}>
-                        <span>Term cost</span>
+                <div className={styles.laneRail}>
+                  <div className={styles.seasonTitle}>
+                    <div>
+                      <h3 id={`term-${term}`}>{label}</h3>
+                      <p>
+                        Starts in {starts} · {semester?.credits ?? 0} credits
+                      </p>
+                      {courseId && chosen && (
                         <strong>
-                          {!semester
-                            ? 'No courses'
-                            : price == null
-                              ? 'Estimate unavailable'
-                              : `Estimated ${money(price)}`}
+                          <IconCheck size={16} aria-hidden /> Selected term
                         </strong>
-                      </div>
+                      )}
+                    </div>
+                    <SeasonArt code={code} />
+                  </div>
+                  <span className={styles.dropHint} aria-live='polite'>
+                    {dropTarget && dragging
+                      ? samePlace
+                        ? 'Same place'
+                        : `Drop ${dragged?.code ?? 'course'} here`
+                      : ''}
+                  </span>
+                  <div className={styles.laneMetrics}>
+                    <div className={styles.metric}>
+                      <strong>{workload}</strong>
+                      <span>
+                        {room === null
+                          ? 'Check cross-listed courses'
+                          : missing
+                            ? `Missing ${missing} ${missing === 1 ? 'average' : 'averages'}`
+                            : room < 0
+                              ? `${-room} h over target`
+                              : room
+                                ? `${room} h free`
+                                : 'At target'}
+                      </span>
+                    </div>
+                    {hours !== null && (
                       <div className={styles.meter} aria-hidden='true'>
-                        {price != null && costScale > 0 && (
-                          <span
-                            style={{ width: `${(100 * price) / costScale}%` }}
+                        <span style={{ width: `${(100 * hours) / scale}%` }} />
+                        <i style={{ left: `${(100 * target) / scale}%` }} />
+                      </div>
+                    )}
+                    {residency && (
+                      <>
+                        <div className={styles.metric}>
+                          <span>Term cost</span>
+                          <strong>
+                            {!semester
+                              ? 'No courses'
+                              : price == null
+                                ? 'Estimate unavailable'
+                                : `Estimated ${money(price)}`}
+                          </strong>
+                        </div>
+                        <div className={styles.meter} aria-hidden='true'>
+                          {price != null && costScale > 0 && (
+                            <span
+                              style={{ width: `${(100 * price) / costScale}%` }}
+                            />
+                          )}
+                        </div>
+                        {courseId && (
+                          <PlanImpact
+                            estimate={projection}
+                            current={estimate}
                           />
                         )}
-                      </div>
-                      {courseId && (
-                        <PlanImpact estimate={projection} current={estimate} />
-                      )}
-                    </>
-                  )}
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className={styles.laneBody}>
                   {courseId ? (
                     <p className={styles.caption}>
                       {others.length
                         ? `With ${others.map(({ courseId }) => catalog[courseId].code).join(', ')}`
                         : 'No other courses'}
                     </p>
-                  ) : semester ? (
-                    <CourseRows semester={semester} {...editor} />
+                  ) : laneItems.length > 0 ? (
+                    <CourseRows
+                      {...boardProps}
+                      items={laneItems}
+                      dropIndex={markerIndex}
+                    />
                   ) : (
-                    <p className={styles.caption}>No courses yet</p>
+                    <p className={styles.emptyLane}>No courses yet</p>
                   )}
                 </div>
                 {courseId ? (
@@ -412,11 +683,14 @@ export function Timeline({
                 {residency &&
                   ` · ${semester.total == null ? 'Estimate unavailable' : `Estimated ${money(semester.total)}`}`}
               </p>
-              <CourseRows semester={semester} {...editor} />
+              <CourseRows {...boardProps} items={semester.items} />
             </div>
           ))}
         </section>
       )}
+      <p className={styles.feedback} aria-live='polite'>
+        {notice}
+      </p>
       <div className={styles.printOnly} aria-hidden='true'>
         {estimate.semesters.map(({ term, items, total, credits }) => (
           <section key={term}>

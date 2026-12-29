@@ -44,25 +44,26 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
         and can change. Totals exclude courses without an average.
       </p>
       <dl>
-        {Object.entries(terms).map(([term, items]) => {
-          items.sort((a, b) => a.courseId.localeCompare(b.courseId));
-          const { known, label } = studyLoad(items, workloads);
-          return (
-            <div key={term} className={styles.semester}>
-              <dt>{getTermLabel(term)}</dt>
-              <dd>
-                <b>{label}</b> · Averages: {known} of {items.length}{' '}
-                {items.length === 1 ? 'course' : 'courses'}
-              </dd>
-              {items.map(({ courseId: id }) => (
-                <dd key={id}>
-                  <strong translate='no'>{catalog[id].code}</strong>{' '}
-                  {catalog[id].title} · {courseHours(workloads[id])}
+        {Object.entries(terms)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([term, items]) => {
+            const { known, label } = studyLoad(items, workloads);
+            return (
+              <div key={term} className={styles.semester}>
+                <dt>{getTermLabel(term)}</dt>
+                <dd>
+                  <b>{label}</b> · Averages: {known} of {items.length}{' '}
+                  {items.length === 1 ? 'course' : 'courses'}
                 </dd>
-              ))}
-            </div>
-          );
-        })}
+                {items.map(({ courseId: id }) => (
+                  <dd key={id}>
+                    <strong translate='no'>{catalog[id].code}</strong>{' '}
+                    {catalog[id].title} · {courseHours(workloads[id])}
+                  </dd>
+                ))}
+              </div>
+            );
+          })}
       </dl>
     </div>
   );

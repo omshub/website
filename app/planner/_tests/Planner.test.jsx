@@ -1,5 +1,5 @@
 import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { syntheticSchedule } from '../../../test/fixtures/syntheticSchedule';
 import { programs } from '../_lib';
 import Planner from '../Planner';
@@ -70,6 +70,86 @@ function progress() {
   return within(screen.getByRole('region', { name: 'Degree progress' }))
     .getAllByRole('listitem')
     .map((el) => el.textContent);
+}
+
+function tileOrder(region) {
+  return within(region)
+    .queryAllByRole('button', { name: /^Move / })
+    .map((button) => button.getAttribute('aria-label').replace(/^Move /, ''));
+}
+
+function layoutBoard({ laneHeight = 200, scrollOffset = () => 0 } = {}) {
+  const rect = (top, height) => ({
+    top,
+    bottom: top + height,
+    left: 0,
+    right: 640,
+    width: 640,
+    height,
+    x: 0,
+    y: top,
+    toJSON: () => ({}),
+  });
+  const spring = screen.getByRole('region', { name: 'Spring 2032' });
+  const summer = screen.getByRole('region', { name: 'Summer 2032' });
+  const fall = screen.getByRole('region', { name: 'Fall 2032' });
+  const regionTops = [
+    [spring, 0],
+    [summer, laneHeight],
+    [fall, laneHeight * 2],
+  ];
+  const rects = new Map(
+    regionTops.map(([region, top]) => [region, rect(top, laneHeight)]),
+  );
+  for (const [region, top] of regionTops) {
+    Array.from(region.querySelectorAll('[data-course-id]')).forEach(
+      (tile, index) => {
+        rects.set(tile, rect(top + 40 + index * 60, 50));
+      },
+    );
+  }
+  jest
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function getRect() {
+      const base = rects.get(this) ?? rect(0, 0);
+      const offset = scrollOffset();
+      if (!offset) return base;
+      return {
+        ...base,
+        top: base.top - offset,
+        bottom: base.bottom - offset,
+        y: base.y - offset,
+      };
+    });
+  return { spring, summer, fall, rects };
+}
+
+function startPointerDrag(handle, x, y) {
+  fireEvent.pointerDown(handle, {
+    pointerId: 1,
+    pointerType: 'mouse',
+    button: 0,
+    clientX: x,
+    clientY: y,
+  });
+}
+
+function movePointer(x, y) {
+  fireEvent.pointerMove(window, {
+    pointerId: 1,
+    pointerType: 'mouse',
+    clientX: x,
+    clientY: y,
+  });
+}
+
+function endPointerDrag(x, y) {
+  fireEvent.pointerUp(window, {
+    pointerId: 1,
+    pointerType: 'mouse',
+    clientX: x,
+    clientY: y,
+  });
 }
 
 test('search, add, edit and undo by keyboard without publishing a course or adding it twice', () => {
@@ -668,6 +748,293 @@ test('unknown or incomplete workloads never claim a fit and target changes stay 
   expect(screen.getByRole('region', { name: 'Spring 2032' })).toHaveTextContent(
     'CS 6515',
   );
+});
+
+test('dragging a tile previews only source and destination lanes, restores focus and undoes in one step', () => {
+  planner(syntheticSchedule, { 'CS-6515': 16, 'CS-6210': 18 });
+  add('6210', '203208');
+  add('6515');
+  const { spring, summer, fall } = layoutBoard();
+  expect(
+    screen.getByText('Drag the handle or select a course to move it.'),
+  ).toBeVisible();
+  expect(tileOrder(spring)).toEqual(['CS 6515']);
+  expect(tileOrder(fall)).toEqual(['CS 6210']);
+  const handle = within(spring).getByRole('button', { name: 'Move CS 6515' });
+  startPointerDrag(handle, 80, 60);
+  movePointer(80, 260);
+  expect(summer).toHaveAttribute('data-drop-target', 'true');
+  expect(summer).toHaveTextContent('Drop CS 6515 here');
+  expect(within(summer).getByText('No courses yet')).toBeVisible();
+  expect(summer).toHaveTextContent('16 h/week');
+  expect(summer).toHaveTextContent('9 h free');
+  expect(within(spring).getByText('0 h/week')).toBeVisible();
+  expect(within(spring).queryByText('16 h/week')).toBeNull();
+  expect(within(fall).getByText('18 h/week')).toBeVisible();
+  expect(within(fall).queryByText('34 h/week')).toBeNull();
+  expect(fall).toHaveTextContent('7 h free');
+  endPointerDrag(80, 260);
+  expect(tileOrder(spring)).toEqual([]);
+  expect(tileOrder(summer)).toEqual(['CS 6515']);
+  expect(tileOrder(fall)).toEqual(['CS 6210']);
+  expect(summer).not.toHaveAttribute('data-drop-target');
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Moved CS 6515 to Summer 2032.',
+  );
+  expect(
+    within(summer).getByRole('button', { name: 'Move CS 6515' }),
+  ).toHaveFocus();
+  click('Undo');
+  expect(tileOrder(spring)).toEqual(['CS 6515']);
+  expect(tileOrder(summer)).toEqual([]);
+  expect(tileOrder(fall)).toEqual(['CS 6210']);
+  expect(screen.getByRole('status')).toHaveTextContent('Last change undone.');
+});
+
+test('dragging within a semester orders tiles and keyboard arrows reorder and persist across reload', () => {
+  const first = planner();
+  add('6515');
+  add('6601');
+  const { spring } = layoutBoard();
+  expect(tileOrder(spring)).toEqual(['CS 6515', 'CS 6601']);
+  const second = within(spring).getByRole('button', { name: 'Move CS 6601' });
+  startPointerDrag(second, 80, 130);
+  movePointer(80, 50);
+  expect(spring).toHaveTextContent('Drop CS 6601 here');
+  endPointerDrag(80, 50);
+  expect(tileOrder(spring)).toEqual(['CS 6601', 'CS 6515']);
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Moved CS 6601 within Spring 2032.',
+  );
+  expect(
+    within(spring).getByRole('button', { name: 'Move CS 6601' }),
+  ).toHaveFocus();
+  fireEvent.keyDown(
+    within(spring).getByRole('button', { name: 'Move CS 6515' }),
+    { key: 'ArrowUp' },
+  );
+  expect(tileOrder(spring)).toEqual(['CS 6515', 'CS 6601']);
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Moved CS 6515 up in Spring 2032.',
+  );
+  expect(
+    within(spring).getByRole('button', { name: 'Move CS 6515' }),
+  ).toHaveFocus();
+  first.unmount();
+  planner();
+  expect(
+    tileOrder(screen.getByRole('region', { name: 'Spring 2032' })),
+  ).toEqual(['CS 6515', 'CS 6601']);
+});
+
+test('cancels same-place, final outside release and Escape drops without creating an undo step', () => {
+  const first = planner();
+  add('6515');
+  const { spring } = layoutBoard();
+  const handle = () =>
+    within(spring).getByRole('button', { name: 'Move CS 6515' });
+  startPointerDrag(handle(), 80, 60);
+  movePointer(80, 80);
+  expect(spring).toHaveTextContent('Same place');
+  endPointerDrag(80, 80);
+  expect(tileOrder(spring)).toEqual(['CS 6515']);
+  expect(
+    screen.getByText('No change: CS 6515 stays in Spring 2032.'),
+  ).toBeInTheDocument();
+  expect(
+    within(spring).getByRole('button', { name: 'Move CS 6515' }),
+  ).toHaveFocus();
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Added CS 6515 to Spring 2032.',
+  );
+  click('Undo');
+  expect(tileOrder(spring)).toEqual([]);
+  expect(screen.getByRole('status')).toHaveTextContent('Last change undone.');
+  first.unmount();
+  jest.restoreAllMocks();
+
+  const second = planner();
+  add('6515');
+  const outside = layoutBoard();
+  startPointerDrag(
+    within(outside.spring).getByRole('button', { name: 'Move CS 6515' }),
+    80,
+    60,
+  );
+  movePointer(80, 260);
+  expect(outside.summer).toHaveAttribute('data-drop-target', 'true');
+  endPointerDrag(80, 700);
+  expect(tileOrder(outside.spring)).toEqual(['CS 6515']);
+  expect(tileOrder(outside.summer)).toEqual([]);
+  expect(outside.summer).not.toHaveAttribute('data-drop-target');
+  expect(screen.getByText('Move cancelled.')).toBeInTheDocument();
+  expect(
+    within(outside.spring).getByRole('button', { name: 'Move CS 6515' }),
+  ).toHaveFocus();
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Added CS 6515 to Spring 2032.',
+  );
+  click('Undo');
+  expect(tileOrder(outside.spring)).toEqual([]);
+  second.unmount();
+  jest.restoreAllMocks();
+
+  planner();
+  add('6515');
+  const escapeBoard = layoutBoard();
+  startPointerDrag(
+    within(escapeBoard.spring).getByRole('button', { name: 'Move CS 6515' }),
+    80,
+    60,
+  );
+  movePointer(80, 260);
+  expect(escapeBoard.summer).toHaveAttribute('data-drop-target', 'true');
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(escapeBoard.summer).not.toHaveAttribute('data-drop-target');
+  expect(screen.getByText('Move cancelled.')).toBeInTheDocument();
+  expect(tileOrder(escapeBoard.spring)).toEqual(['CS 6515']);
+  expect(
+    within(escapeBoard.spring).getByRole('button', { name: 'Move CS 6515' }),
+  ).toHaveFocus();
+  click('Undo');
+  expect(tileOrder(escapeBoard.spring)).toEqual([]);
+});
+
+test('cancels pointercancel and window blur without leaving a drag active', () => {
+  planner();
+  add('6515');
+  const { spring, summer } = layoutBoard();
+  const handle = () =>
+    within(spring).getByRole('button', { name: 'Move CS 6515' });
+  startPointerDrag(handle(), 80, 60);
+  movePointer(80, 260);
+  expect(summer).toHaveAttribute('data-drop-target', 'true');
+  fireEvent.pointerCancel(window, { pointerId: 1 });
+  expect(summer).not.toHaveAttribute('data-drop-target');
+  expect(screen.getByText('Move cancelled.')).toBeInTheDocument();
+  expect(tileOrder(spring)).toEqual(['CS 6515']);
+  expect(handle()).toHaveFocus();
+
+  startPointerDrag(handle(), 80, 60);
+  movePointer(80, 260);
+  expect(summer).toHaveAttribute('data-drop-target', 'true');
+  fireEvent.blur(window);
+  expect(summer).not.toHaveAttribute('data-drop-target');
+  expect(screen.getByText('Move cancelled.')).toBeInTheDocument();
+  expect(tileOrder(spring)).toEqual(['CS 6515']);
+  expect(handle()).toHaveFocus();
+});
+
+test('auto-scrolls bounded at the viewport edge on a tall mobile board and cleans up frames', () => {
+  planner(syntheticSchedule, { 'CS-6515': 16 });
+  add('6515');
+  let scrollY = 0;
+  const board = layoutBoard({
+    laneHeight: 800,
+    scrollOffset: () => scrollY,
+  });
+  const scrollDescriptor = Object.getOwnPropertyDescriptor(window, 'scrollY');
+  Object.defineProperty(window, 'scrollY', {
+    configurable: true,
+    get: () => scrollY,
+  });
+  const scrollBy = jest
+    .spyOn(window, 'scrollBy')
+    .mockImplementation((_x, value) => {
+      scrollY = Math.max(0, Math.min(800, scrollY + Number(value)));
+    });
+  const originalRaf = window.requestAnimationFrame;
+  const originalCancel = window.cancelAnimationFrame;
+  const frames = [];
+  const cancelFrame = jest.fn();
+  window.requestAnimationFrame = (callback) => {
+    frames.push(callback);
+    return frames.length;
+  };
+  window.cancelAnimationFrame = cancelFrame;
+  try {
+    const handle = within(board.spring).getByRole('button', {
+      name: 'Move CS 6515',
+    });
+    startPointerDrag(handle, 80, 60);
+    movePointer(80, 740);
+    expect(frames.length).toBeGreaterThan(0);
+    for (let step = 0; step < 100 && frames.length; step += 1) {
+      const frame = frames.shift();
+      act(() => frame(0));
+      if (board.summer.getAttribute('data-drop-target') === 'true') break;
+    }
+    expect(
+      scrollBy.mock.calls.every(([, value]) => value > 0 && value <= 18),
+    ).toBe(true);
+    expect(scrollY).toBeGreaterThan(0);
+    expect(board.summer).toHaveAttribute('data-drop-target', 'true');
+    endPointerDrag(80, 740);
+    expect(cancelFrame).toHaveBeenCalled();
+    expect(tileOrder(board.summer)).toEqual(['CS 6515']);
+    expect(
+      within(board.summer).getByRole('button', { name: 'Move CS 6515' }),
+    ).toHaveFocus();
+  } finally {
+    window.requestAnimationFrame = originalRaf;
+    window.cancelAnimationFrame = originalCancel;
+    if (scrollDescriptor)
+      Object.defineProperty(window, 'scrollY', scrollDescriptor);
+    else delete window.scrollY;
+  }
+});
+
+test('shows the move cue only when there are tiles to move', () => {
+  planner();
+  expect(
+    screen.queryByText('Drag the handle or select a course to move it.'),
+  ).toBeNull();
+  add('6515');
+  expect(
+    screen.getByText('Drag the handle or select a course to move it.'),
+  ).toBeVisible();
+  click('Move CS 6515');
+  expect(
+    screen.queryByText('Drag the handle or select a course to move it.'),
+  ).toBeNull();
+});
+
+test('tap and keyboard selection support non-drag placement and within-term reorder', () => {
+  planner();
+  add('6515');
+  add('6601');
+  const spring = () => screen.getByRole('region', { name: 'Spring 2032' });
+  fireEvent.click(within(spring()).getByRole('button', { name: /^CS 6601/ }));
+  expect(
+    screen.getByRole('heading', { name: /Compare CS 6601/ }),
+  ).toHaveFocus();
+  expect(
+    screen.getByRole('button', { name: 'Move to Summer 2032' }),
+  ).toBeVisible();
+  click('Move CS 6601 up in Spring 2032');
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Moved CS 6601 up in Spring 2032.',
+  );
+  expect(
+    screen.getByRole('heading', { name: /Compare CS 6601/ }),
+  ).toHaveFocus();
+  expect(
+    screen.getByRole('button', { name: 'Move CS 6601 up in Spring 2032' }),
+  ).toBeDisabled();
+  click('Cancel comparison');
+  expect(tileOrder(spring())).toEqual(['CS 6601', 'CS 6515']);
+  click('Move CS 6515');
+  expect(
+    screen.getByRole('heading', { name: /Compare CS 6515/ }),
+  ).toHaveFocus();
+  click('Move to Summer 2032');
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Moved CS 6515 to Summer 2032.',
+  );
+  expect(tileOrder(spring())).toEqual(['CS 6601']);
+  expect(
+    tileOrder(screen.getByRole('region', { name: 'Summer 2032' })),
+  ).toEqual(['CS 6515']);
 });
 
 test('route retry resets without exposing exception data', () => {
