@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import type { TuitionSchedule } from '@/lib/studentResources';
@@ -156,6 +157,11 @@ export function place(
       };
 }
 
+function meterWidth(value: number, maximum: number) {
+  if (!(maximum > 0)) return 0;
+  return Math.max(0, Math.min(100, (100 * value) / maximum));
+}
+
 function dropMarkerIndex(
   items: readonly PlanItem[],
   draggedId: string,
@@ -219,7 +225,10 @@ type CourseRowsProps = Pick<
     event: ReactPointerEvent<HTMLButtonElement>,
     item: PlanItem,
   ) => void;
-  onGripClick: (item: PlanItem) => void;
+  onGripClick: (
+    item: PlanItem,
+    event: ReactMouseEvent<HTMLButtonElement>,
+  ) => void;
   onGripKeyDown: (
     event: ReactKeyboardEvent<HTMLButtonElement>,
     item: PlanItem,
@@ -268,7 +277,7 @@ function CourseRows({
               aria-label={`Move ${code}`}
               ref={registerGrip(item.courseId)}
               onPointerDown={(event) => onPointerDown(event, item)}
-              onClick={() => onGripClick(item)}
+              onClick={(event) => onGripClick(item, event)}
               onKeyDown={(event) => onGripKeyDown(event, item)}
             >
               <IconGripVertical size={18} aria-hidden />
@@ -435,7 +444,8 @@ export function Timeline({
       event: ReactPointerEvent<HTMLButtonElement>,
       item: PlanItem,
     ) => startPointer(event, item.courseId),
-    onGripClick: (item: PlanItem) => gripClick(item.courseId, select),
+    onGripClick: (item: PlanItem, event: ReactMouseEvent<HTMLButtonElement>) =>
+      gripClick(item.courseId, select, event),
     onGripKeyDown: gripKeyDown,
   };
 
@@ -470,6 +480,7 @@ export function Timeline({
     const semester = projection.semesters.find((entry) => entry.term === term);
     const items = semester?.items ?? [];
     const dropTarget = !!dragging && dragging.target?.term === term;
+    const actualItems = actualSemester?.items ?? [];
     return {
       term,
       code,
@@ -482,15 +493,21 @@ export function Timeline({
       actual: actualSemester,
       dropTarget,
       samePlace: dropTarget && dragPlan === plan,
+      actualHours: studyLoad(actualItems, workloads).hours,
+      actualTotal: actualSemester?.total ?? 0,
       ...studyLoad(items, workloads),
     };
   });
   const scale = Math.max(
     target * 1.2,
-    ...summaries.map(({ hours }) => hours ?? 0),
+    ...summaries.map(({ hours, actualHours }) =>
+      dragging ? (actualHours ?? 0) : (hours ?? 0),
+    ),
   );
   const costScale = Math.max(
-    ...summaries.map(({ semester }) => semester?.total ?? 0),
+    ...summaries.map(({ semester, actualTotal }) =>
+      dragging ? actualTotal : (semester?.total ?? 0),
+    ),
   );
   const other = estimate.semesters.filter(({ term }) => !term.startsWith(year));
   const dragged = dragging ? catalog[dragging.courseId] : undefined;
@@ -539,6 +556,10 @@ export function Timeline({
             const room =
               hours === null ? null : Math.round((target - hours) * 10) / 10;
             const price = semester?.total;
+            const workloadOverflow =
+              hours !== null && scale > 0 && hours > scale;
+            const costOverflow =
+              price != null && costScale > 0 && price > costScale;
             const chosen = preferred === term;
             const laneItems = actual?.items ?? [];
             const markerIndex =
@@ -596,9 +617,21 @@ export function Timeline({
                       </span>
                     </div>
                     {hours !== null && (
-                      <div className={styles.meter} aria-hidden='true'>
-                        <span style={{ width: `${(100 * hours) / scale}%` }} />
-                        <i style={{ left: `${(100 * target) / scale}%` }} />
+                      <div
+                        className={styles.meter}
+                        data-overflow={workloadOverflow ? 'true' : undefined}
+                        aria-hidden='true'
+                      >
+                        <span
+                          style={{
+                            width: `${meterWidth(hours, scale)}%`,
+                          }}
+                        />
+                        <i
+                          style={{
+                            left: `${meterWidth(target, scale)}%`,
+                          }}
+                        />
                       </div>
                     )}
                     {residency && (
@@ -613,10 +646,16 @@ export function Timeline({
                                 : `Estimated ${money(price)}`}
                           </strong>
                         </div>
-                        <div className={styles.meter} aria-hidden='true'>
+                        <div
+                          className={styles.meter}
+                          data-overflow={costOverflow ? 'true' : undefined}
+                          aria-hidden='true'
+                        >
                           {price != null && costScale > 0 && (
                             <span
-                              style={{ width: `${(100 * price) / costScale}%` }}
+                              style={{
+                                width: `${meterWidth(price, costScale)}%`,
+                              }}
                             />
                           )}
                         </div>

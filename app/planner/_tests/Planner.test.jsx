@@ -152,6 +152,58 @@ function endPointerDrag(x, y) {
   });
 }
 
+function setViewportSize(width, height) {
+  const widthDescriptor = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+  const heightDescriptor = Object.getOwnPropertyDescriptor(
+    window,
+    'innerHeight',
+  );
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    value: width,
+  });
+  Object.defineProperty(window, 'innerHeight', {
+    configurable: true,
+    value: height,
+  });
+  return () => {
+    if (widthDescriptor) {
+      Object.defineProperty(window, 'innerWidth', widthDescriptor);
+    } else {
+      delete window.innerWidth;
+    }
+    if (heightDescriptor) {
+      Object.defineProperty(window, 'innerHeight', heightDescriptor);
+    } else {
+      delete window.innerHeight;
+    }
+  };
+}
+
+function pointerClick(element, { pointerId = 1, x = 0, y = 0 } = {}) {
+  const event = new MouseEvent('click', {
+    bubbles: true,
+    cancelable: true,
+    detail: 1,
+    clientX: x,
+    clientY: y,
+  });
+  if (pointerId != null) {
+    Object.defineProperty(event, 'pointerId', { value: pointerId });
+  }
+  fireEvent(element, event);
+}
+
+function workloadMeter(region, hours) {
+  const metric = within(region).getByText(hours);
+  return metric.parentElement.nextElementSibling;
+}
+
+function costMeter(region) {
+  const metric = within(region).getByText('Term cost');
+  return metric.parentElement.nextElementSibling;
+}
+
 test('search, add, edit and undo by keyboard without publishing a course or adding it twice', () => {
   const network = jest.fn();
   const original = window.fetch;
@@ -1035,6 +1087,284 @@ test('tap and keyboard selection support non-drag placement and within-term reor
   expect(
     tileOrder(screen.getByRole('region', { name: 'Summer 2032' })),
   ).toEqual(['CS 6515']);
+});
+
+test('rejects pointer preview and release outside every viewport edge', () => {
+  planner(syntheticSchedule, { 'CS-6515': 16 });
+  add('6515');
+  const { spring, summer, fall } = layoutBoard({ laneHeight: 400 });
+  const restoreViewport = setViewportSize(640, 600);
+  try {
+    const handle = within(spring).getByRole('button', {
+      name: 'Move CS 6515',
+    });
+    for (const [x, y] of [
+      [-1, 450],
+      [640, 450],
+      [80, -1],
+      [80, 600],
+    ]) {
+      startPointerDrag(handle, 80, 60);
+      movePointer(80, 450);
+      expect(summer).toHaveAttribute('data-drop-target', 'true');
+      movePointer(x, y);
+      expect(summer).not.toHaveAttribute('data-drop-target');
+      expect(spring).not.toHaveAttribute('data-drop-target');
+      expect(fall).not.toHaveAttribute('data-drop-target');
+      expect(within(spring).getByText('16 h/week')).toBeVisible();
+      endPointerDrag(x, y);
+      expect(tileOrder(spring)).toEqual(['CS 6515']);
+      expect(tileOrder(summer)).toEqual([]);
+      expect(tileOrder(fall)).toEqual([]);
+    }
+    startPointerDrag(handle, 80, 60);
+    movePointer(80, 450);
+    expect(summer).toHaveAttribute('data-drop-target', 'true');
+    endPointerDrag(80, 830);
+    expect(tileOrder(spring)).toEqual(['CS 6515']);
+    expect(tileOrder(summer)).toEqual([]);
+    expect(tileOrder(fall)).toEqual([]);
+    expect(screen.getByText('Move cancelled.')).toBeInTheDocument();
+  } finally {
+    restoreViewport();
+  }
+});
+
+test('clears hover and edge scrolling when the pointer exits the viewport and retargets on reentry', () => {
+  planner(syntheticSchedule, { 'CS-6515': 16 });
+  add('6515');
+  const board = layoutBoard({ laneHeight: 400 });
+  const restoreViewport = setViewportSize(640, 600);
+  const originalRaf = window.requestAnimationFrame;
+  const originalCancel = window.cancelAnimationFrame;
+  const frames = new Map();
+  let nextFrame = 1;
+  window.requestAnimationFrame = (callback) => {
+    const id = nextFrame;
+    nextFrame += 1;
+    frames.set(id, callback);
+    return id;
+  };
+  const cancelFrame = jest.fn((id) => frames.delete(id));
+  window.cancelAnimationFrame = cancelFrame;
+  try {
+    const handle = within(board.spring).getByRole('button', {
+      name: 'Move CS 6515',
+    });
+    startPointerDrag(handle, 80, 60);
+    movePointer(80, 560);
+    expect(board.summer).toHaveAttribute('data-drop-target', 'true');
+    expect(frames.size).toBe(1);
+    movePointer(80, 600);
+    expect(board.summer).not.toHaveAttribute('data-drop-target');
+    expect(cancelFrame).toHaveBeenCalled();
+    expect(frames.size).toBe(0);
+    movePointer(80, 560);
+    expect(board.summer).toHaveAttribute('data-drop-target', 'true');
+    expect(frames.size).toBe(1);
+    endPointerDrag(80, 600);
+    expect(board.summer).not.toHaveAttribute('data-drop-target');
+    expect(frames.size).toBe(0);
+  } finally {
+    window.requestAnimationFrame = originalRaf;
+    window.cancelAnimationFrame = originalCancel;
+    restoreViewport();
+  }
+});
+
+test('Escape while pressed ignores the trailing grip click after a timer turn and keeps Undo', () => {
+  planner();
+  add('6515');
+  const { spring, summer } = layoutBoard();
+  const handle = within(spring).getByRole('button', { name: 'Move CS 6515' });
+  jest.useFakeTimers();
+  try {
+    startPointerDrag(handle, 80, 60);
+    movePointer(80, 260);
+    expect(summer).toHaveAttribute('data-drop-target', 'true');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(summer).not.toHaveAttribute('data-drop-target');
+    act(() => {
+      jest.advanceTimersByTime(100);
+    });
+    endPointerDrag(80, 260);
+    pointerClick(handle, { pointerId: 1, x: 80, y: 260 });
+    expect(screen.queryByRole('heading', { name: /^Compare / })).toBeNull();
+    expect(tileOrder(spring)).toEqual(['CS 6515']);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Added CS 6515 to Spring 2032.',
+    );
+    click('Undo');
+    expect(tileOrder(spring)).toEqual([]);
+    expect(screen.getByRole('status')).toHaveTextContent('Last change undone.');
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('later intentional grip click works after an Escape release without a click', () => {
+  planner();
+  add('6515');
+  const { spring } = layoutBoard();
+  const handle = within(spring).getByRole('button', { name: 'Move CS 6515' });
+  startPointerDrag(handle, 80, 60);
+  movePointer(80, 260);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  endPointerDrag(80, 260);
+  startPointerDrag(handle, 80, 60);
+  endPointerDrag(80, 60);
+  pointerClick(handle, { pointerId: 1, x: 80, y: 60 });
+  expect(
+    screen.getByRole('heading', { name: /Compare CS 6515/ }),
+  ).toHaveFocus();
+});
+
+test('matches a trailing no-ID mouse click without swallowing a later intentional grip click', () => {
+  planner();
+  add('6515');
+  const { spring } = layoutBoard();
+  const handle = within(spring).getByRole('button', { name: 'Move CS 6515' });
+  startPointerDrag(handle, 80, 60);
+  movePointer(80, 260);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  endPointerDrag(80, 260);
+  pointerClick(handle, { pointerId: null, x: 80, y: 260 });
+  expect(screen.queryByRole('heading', { name: /^Compare / })).toBeNull();
+  startPointerDrag(handle, 80, 60);
+  endPointerDrag(80, 60);
+  pointerClick(handle, { pointerId: null, x: 80, y: 60 });
+  expect(
+    screen.getByRole('heading', { name: /Compare CS 6515/ }),
+  ).toHaveFocus();
+});
+
+test('another pointer click works while a cancelled pointer waits for its trailing click', () => {
+  planner();
+  add('6515');
+  const { spring } = layoutBoard();
+  const handle = within(spring).getByRole('button', { name: 'Move CS 6515' });
+  startPointerDrag(handle, 80, 60);
+  movePointer(80, 260);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  endPointerDrag(80, 260);
+  pointerClick(handle, { pointerId: 2, x: 80, y: 260 });
+  expect(
+    screen.getByRole('heading', { name: /Compare CS 6515/ }),
+  ).toHaveFocus();
+});
+
+test('keyboard activation is not swallowed by a pending cancelled pointer release', () => {
+  planner();
+  add('6515');
+  const { spring } = layoutBoard();
+  const handle = within(spring).getByRole('button', { name: 'Move CS 6515' });
+  startPointerDrag(handle, 80, 60);
+  movePointer(80, 260);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  endPointerDrag(80, 260);
+  fireEvent.click(handle);
+  expect(
+    screen.getByRole('heading', { name: /Compare CS 6515/ }),
+  ).toHaveFocus();
+});
+
+test('pointercancel, blur and unmount clear gesture state without stuck suppression', () => {
+  const view = planner();
+  add('6515');
+  const { spring, summer } = layoutBoard();
+  const handle = () =>
+    within(spring).getByRole('button', { name: 'Move CS 6515' });
+  startPointerDrag(handle(), 80, 60);
+  movePointer(80, 260);
+  fireEvent.pointerCancel(window, { pointerId: 1 });
+  expect(summer).not.toHaveAttribute('data-drop-target');
+  pointerClick(handle(), { pointerId: 1, x: 423, y: 362 });
+  expect(
+    screen.getByRole('heading', { name: /Compare CS 6515/ }),
+  ).toHaveFocus();
+  click('Cancel comparison');
+
+  startPointerDrag(handle(), 80, 60);
+  movePointer(80, 260);
+  fireEvent.blur(window);
+  expect(summer).not.toHaveAttribute('data-drop-target');
+  pointerClick(handle(), { pointerId: 2, x: 423, y: 362 });
+  expect(
+    screen.getByRole('heading', { name: /Compare CS 6515/ }),
+  ).toHaveFocus();
+  click('Cancel comparison');
+
+  startPointerDrag(handle(), 80, 60);
+  movePointer(80, 260);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  view.unmount();
+  expect(() => endPointerDrag(80, 260)).not.toThrow();
+});
+
+test('freezes workload meter scale while dragging and marks target overflow', () => {
+  planner(syntheticSchedule, {
+    'CS-6515': 16,
+    'CS-7641': 22,
+    'CS-6601': 15,
+  });
+  add('7641', '203205');
+  add('6601', '203208');
+  add('6515');
+  const { spring, summer, fall } = layoutBoard();
+  expect(
+    workloadMeter(fall, '15 h/week').querySelector('span').style.width,
+  ).toBe('50%');
+  const handle = within(spring).getByRole('button', { name: 'Move CS 6515' });
+  startPointerDrag(handle, 80, 60);
+  movePointer(80, 260);
+  expect(summer).toHaveTextContent('38 h/week');
+  expect(summer).toHaveTextContent('13 h over target');
+  expect(fall).toHaveTextContent('15 h/week');
+  expect(fall).toHaveTextContent('10 h free');
+  expect(
+    workloadMeter(fall, '15 h/week').querySelector('span').style.width,
+  ).toBe('50%');
+  const targetMeter = workloadMeter(summer, '38 h/week');
+  expect(targetMeter.querySelector('span').style.width).toBe('100%');
+  expect(targetMeter).toHaveAttribute('data-overflow', 'true');
+  expect(parseFloat(targetMeter.querySelector('i').style.left)).toBeCloseTo(
+    83.3333,
+    2,
+  );
+  endPointerDrag(80, 700);
+  expect(tileOrder(spring)).toEqual(['CS 6515']);
+  expect(tileOrder(summer)).toEqual(['CS 7641']);
+});
+
+test('freezes cost meter denominator while dragging and marks projected overflow', () => {
+  const fallTerm = {
+    ...syntheticSchedule.terms.find(({ term }) => term === '203205'),
+    term: '203208',
+  };
+  const schedule = {
+    ...syntheticSchedule,
+    terms: [...syntheticSchedule.terms, fallTerm],
+  };
+  planner(schedule);
+  change('Residency for estimates', 'inState');
+  add('6601');
+  add('6515', '203205');
+  add('7641', '203208');
+  const { spring, summer, fall } = layoutBoard();
+  const fallCost = costMeter(fall);
+  const fallCostWidth = fallCost.querySelector('span').style.width;
+  expect(fallCostWidth).not.toBe('');
+  const handle = within(summer).getByRole('button', { name: 'Move CS 6515' });
+  startPointerDrag(handle, 80, 260);
+  movePointer(80, 150);
+  expect(spring).toHaveTextContent('Estimated $627.53');
+  expect(fall).toHaveTextContent('Estimated $279.33');
+  expect(costMeter(fall).querySelector('span').style.width).toBe(fallCostWidth);
+  const targetCost = costMeter(spring);
+  expect(targetCost.querySelector('span').style.width).toBe('100%');
+  expect(targetCost).toHaveAttribute('data-overflow', 'true');
+  expect(document.body).not.toHaveTextContent('NaN');
+  endPointerDrag(80, 700);
 });
 
 test('route retry resets without exposing exception data', () => {

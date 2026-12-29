@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
@@ -22,8 +23,18 @@ type Options = {
   onStart: () => void;
 };
 
+type PendingClick = {
+  pointerId: number;
+  courseId: string;
+  released: boolean;
+};
+
 function sameTarget(a: DropTarget | null, b: DropTarget | null) {
   return a === b || (!!a && !!b && a.term === b.term && a.index === b.index);
+}
+
+function pointInViewport(x: number, y: number) {
+  return x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
 }
 
 function targetForPoint(
@@ -32,7 +43,7 @@ function targetForPoint(
   y: number,
   courseId: string,
 ): DropTarget | null {
-  if (!container) return null;
+  if (!container || !pointInViewport(x, y)) return null;
   const lanes = Array.from(
     container.querySelectorAll<HTMLElement>('[data-term]'),
   );
@@ -72,7 +83,7 @@ export function useCourseDrag({
     x: number;
     y: number;
   } | null>(null);
-  const suppressed = useRef(false);
+  const pendingClick = useRef<PendingClick | null>(null);
   const setDrag = useCallback((next: MoveDrag | null) => {
     dragRef.current = next;
     setDragState(next);
@@ -80,6 +91,23 @@ export function useCourseDrag({
   const actions = useRef({ onMove, onCancel, onStart });
   actions.current = { onMove, onCancel, onStart };
   const dragCourseId = drag?.courseId;
+
+  useEffect(() => {
+    function onPointerRelease(event: PointerEvent) {
+      const pending = pendingClick.current;
+      if (!pending || pending.released || event.pointerId !== pending.pointerId)
+        return;
+      pendingClick.current =
+        event.type === 'pointerup' ? { ...pending, released: true } : null;
+    }
+    window.addEventListener('pointerup', onPointerRelease);
+    window.addEventListener('pointercancel', onPointerRelease);
+    return () => {
+      window.removeEventListener('pointerup', onPointerRelease);
+      window.removeEventListener('pointercancel', onPointerRelease);
+      pendingClick.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (!dragCourseId) return;
@@ -90,7 +118,8 @@ export function useCourseDrag({
     function matchesPointer(event: PointerEvent) {
       return event.pointerId === pointerId;
     }
-    function edgeSpeed(y: number) {
+    function edgeSpeed(x: number, y: number) {
+      if (!pointInViewport(x, y)) return 0;
       if (y < edge)
         return -Math.min(maxStep, Math.ceil(((edge - y) / edge) * maxStep));
       const bottom = window.innerHeight - edge;
@@ -102,12 +131,6 @@ export function useCourseDrag({
       if (frame === undefined) return;
       window.cancelAnimationFrame(frame);
       frame = undefined;
-    }
-    function suppressClickBriefly() {
-      suppressed.current = true;
-      window.setTimeout(() => {
-        suppressed.current = false;
-      }, 0);
     }
     function syncTarget(x: number, y: number) {
       const current = dragRef.current;
@@ -127,7 +150,7 @@ export function useCourseDrag({
       const current = dragRef.current;
       const activePointer = pointer.current;
       if (!current?.active || !activePointer) return;
-      const speed = edgeSpeed(activePointer.y);
+      const speed = edgeSpeed(activePointer.x, activePointer.y);
       if (!speed) return;
       const before = window.scrollY;
       window.scrollBy(0, speed);
@@ -135,8 +158,8 @@ export function useCourseDrag({
       syncTarget(activePointer.x, activePointer.y);
       frame = window.requestAnimationFrame(tick);
     }
-    function scheduleScroll(y: number) {
-      if (edgeSpeed(y) !== 0) {
+    function scheduleScroll(x: number, y: number) {
+      if (edgeSpeed(x, y) !== 0) {
         if (frame === undefined) frame = window.requestAnimationFrame(tick);
       } else {
         stopFrame();
@@ -163,7 +186,7 @@ export function useCourseDrag({
       if (!current.active || !sameTarget(current.target, nextTarget)) {
         setDrag({ ...current, active: true, target: nextTarget });
       }
-      scheduleScroll(y);
+      scheduleScroll(x, y);
     }
     function release() {
       stopFrame();
@@ -178,7 +201,15 @@ export function useCourseDrag({
         release();
         return;
       }
-      suppressClickBriefly();
+      if (event.type === 'pointerup') {
+        pendingClick.current = {
+          pointerId: event.pointerId,
+          courseId: current.courseId,
+          released: true,
+        };
+      } else if (pendingClick.current?.pointerId === event.pointerId) {
+        pendingClick.current = null;
+      }
       release();
       if (event.type === 'pointerup') {
         const finalTarget = targetForPoint(
@@ -195,8 +226,15 @@ export function useCourseDrag({
     }
     function cancelActive() {
       const current = dragRef.current;
+      const activePointer = pointer.current;
       if (!current) return;
-      if (current.active) suppressClickBriefly();
+      if (activePointer) {
+        pendingClick.current = {
+          pointerId: activePointer.pointerId,
+          courseId: current.courseId,
+          released: false,
+        };
+      }
       release();
       if (current.active) actions.current.onCancel(current.courseId);
     }
@@ -228,8 +266,8 @@ export function useCourseDrag({
   ) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     if (dragRef.current) return;
+    pendingClick.current = null;
     actions.current.onStart();
-    suppressed.current = false;
     pointer.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -241,10 +279,24 @@ export function useCourseDrag({
     setDrag({ courseId, active: false, target: null });
   }
 
-  function gripClick(courseId: string, select: (id: string) => void) {
-    if (suppressed.current) {
-      suppressed.current = false;
-      return;
+  function gripClick(
+    courseId: string,
+    select: (id: string) => void,
+    event: ReactMouseEvent<HTMLButtonElement>,
+  ) {
+    if (event.detail > 0) {
+      const pending = pendingClick.current;
+      const clickPointerId = (
+        event.nativeEvent as MouseEvent & { pointerId?: number }
+      ).pointerId;
+      if (
+        pending?.released &&
+        pending.courseId === courseId &&
+        (clickPointerId == null || clickPointerId === pending.pointerId)
+      ) {
+        pendingClick.current = null;
+        return;
+      }
     }
     select(courseId);
   }

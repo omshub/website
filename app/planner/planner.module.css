@@ -452,9 +452,25 @@
 .meter {
   position: relative;
   height: 0.375rem;
+  overflow: hidden;
   background: var(--st-subtle);
   border-radius: 0.5rem;
   margin-block: 0.375rem 0.75rem;
+}
+.meter[data-overflow='true']::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 0.55rem;
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 2px,
+    var(--st-ink) 2px 4px
+  );
+  content: '';
+  opacity: 0.75;
+  pointer-events: none;
 }
 .meter span {
   display: block;
