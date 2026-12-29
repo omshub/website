@@ -149,8 +149,9 @@ it('shows only the requested section, separate from review statistics and metada
 });
 
 it('preserves zero and singular counts and never serializes the input or another course', async () => {
-  const html = renderToStaticMarkup(await historicalWorkload(first[0]));
-  const text = html.replace(/<[^>]*>/g, '');
+  const survey = await historicalWorkload(first[0]);
+  const html = renderToStaticMarkup(survey);
+  const text = render(survey).container.textContent;
   expect(text).toContain('0 hours per week');
   expect(text).toContain('Fall 2014');
   expect(text).toContain('Section O07, 1 response');
