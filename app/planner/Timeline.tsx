@@ -1,12 +1,5 @@
 import { IconCalendar, IconCheck, IconGripVertical } from '@tabler/icons-react';
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { TuitionSchedule } from '@/lib/studentResources';
 import { money } from '../costs/format';
 import type { Residency } from '../costs/pricing';
@@ -20,7 +13,9 @@ import { type Plan, type PlanItem, type Progress } from './_lib';
 import { courseHours, studyLoad, type Workloads } from './_lib/workload';
 import { pricePlan, type Estimate } from './PlanCost';
 import { catalog } from './storage';
-import { useCourseDrag, type DropTarget } from './useCourseDrag';
+import { place } from './_lib/placement';
+import type { Placement } from './usePlacement';
+import SelectionBar from './SelectionBar';
 import styles from './planner.module.css';
 
 export function semesterChoices(now: Date, schedule: TuitionSchedule | null) {
@@ -54,6 +49,7 @@ export type Editor = {
   preferred: string;
   workloads: Workloads;
   select: (id: string) => void;
+  placement: Placement;
 };
 
 const seasons = [
@@ -108,55 +104,6 @@ function SeasonArt({ code }: { code: string }) {
   );
 }
 
-// Plan.items keeps its existing courseId, term, completed shape and order.
-// A position is an index among the destination term's other courses.
-export function place(
-  plan: Plan,
-  courseId: string,
-  term: string,
-  index?: number,
-): Plan {
-  const current = plan.items.find((item) => item.courseId === courseId);
-  if (current && current.term === term && index === undefined) return plan;
-  const remaining = current
-    ? plan.items.filter((item) => item !== current)
-    : plan.items;
-  const destination = remaining.filter((item) => item.term === term);
-  const position = Math.min(
-    Math.max(index ?? destination.length, 0),
-    destination.length,
-  );
-  if (current && current.term === term) {
-    const currentPosition = plan.items
-      .filter((item) => item.term === term)
-      .indexOf(current);
-    if (currentPosition === position) return plan;
-  }
-  const nextItem: PlanItem = current
-    ? { ...current, term }
-    : { courseId, term, completed: false };
-  let insertAt: number;
-  if (position < destination.length) {
-    insertAt = remaining.indexOf(destination[position]);
-  } else if (destination.length) {
-    insertAt = remaining.indexOf(destination[destination.length - 1]) + 1;
-  } else {
-    insertAt = remaining.length;
-  }
-  const items = [
-    ...remaining.slice(0, insertAt),
-    nextItem,
-    ...remaining.slice(insertAt),
-  ];
-  return current
-    ? { ...plan, items }
-    : {
-        ...plan,
-        items,
-        shortlist: (plan.shortlist ?? []).filter((id) => id !== courseId),
-      };
-}
-
 function meterWidth(value: number, maximum: number) {
   if (!(maximum > 0)) return 0;
   return Math.max(0, Math.min(100, (100 * value) / maximum));
@@ -164,12 +111,12 @@ function meterWidth(value: number, maximum: number) {
 
 function dropMarkerIndex(
   items: readonly PlanItem[],
-  draggedId: string,
+  ids: ReadonlySet<string>,
   index: number,
 ) {
   let seen = 0;
   for (let position = 0; position < items.length; position += 1) {
-    if (items[position].courseId === draggedId) continue;
+    if (ids.has(items[position].courseId)) continue;
     if (seen === index) return position;
     seen += 1;
   }
@@ -215,20 +162,10 @@ function PlanImpact({
 
 type CourseRowsProps = Pick<
   Editor,
-  'plan' | 'progress' | 'change' | 'select' | 'workloads'
+  'plan' | 'progress' | 'change' | 'select' | 'workloads' | 'placement'
 > & {
   items: readonly PlanItem[];
   dropIndex?: number | null;
-  draggingId?: string;
-  registerGrip: (courseId: string) => (node: HTMLButtonElement | null) => void;
-  onPointerDown: (
-    event: ReactPointerEvent<HTMLButtonElement>,
-    item: PlanItem,
-  ) => void;
-  onGripClick: (
-    item: PlanItem,
-    event: ReactMouseEvent<HTMLButtonElement>,
-  ) => void;
   onGripKeyDown: (
     event: ReactKeyboardEvent<HTMLButtonElement>,
     item: PlanItem,
@@ -243,10 +180,7 @@ function CourseRows({
   select,
   workloads,
   dropIndex = null,
-  draggingId,
-  registerGrip,
-  onPointerDown,
-  onGripClick,
+  placement,
   onGripKeyDown,
 }: CourseRowsProps) {
   return (
@@ -257,6 +191,8 @@ function CourseRows({
           matched.includes(item.courseId),
         );
         const action = item.completed ? 'Undo completion' : 'Mark complete';
+        const { selection, dragging } = placement;
+        const picked = selection?.has(item.courseId);
         const dropBefore = dropIndex === index;
         const dropAfter =
           dropIndex != null &&
@@ -267,26 +203,38 @@ function CourseRows({
             key={item.courseId}
             className={styles.row}
             data-course-id={item.courseId}
-            data-dragging={draggingId === item.courseId ? 'true' : undefined}
+            data-dragging={dragging?.ids.has(item.courseId) || undefined}
+            data-picked={picked}
             data-drop-before={dropBefore ? 'true' : undefined}
             data-drop-after={dropAfter ? 'true' : undefined}
           >
-            <button
-              type='button'
-              className={styles.grip}
-              aria-label={`Move ${code}`}
-              ref={registerGrip(item.courseId)}
-              onPointerDown={(event) => onPointerDown(event, item)}
-              onClick={(event) => onGripClick(item, event)}
-              onKeyDown={(event) => onGripKeyDown(event, item)}
-            >
-              <IconGripVertical size={18} aria-hidden />
-            </button>
+            {(!selection || picked) && (
+              <button
+                type='button'
+                className={styles.grip}
+                id={`move-${item.courseId}`}
+                aria-label={
+                  selection
+                    ? `Move ${selection.size} selected with ${code}`
+                    : `Move ${code}`
+                }
+                {...placement.grip(item.courseId)}
+                onKeyDown={(event) => onGripKeyDown(event, item)}
+              >
+                <IconGripVertical size={18} aria-hidden />
+              </button>
+            )}
             <button
               type='button'
               className={styles.course}
+              aria-pressed={picked}
               onClick={() => select(item.courseId)}
             >
+              {selection && (
+                <span className={styles.check} aria-hidden>
+                  {picked && <IconCheck size={16} />}
+                </span>
+              )}
               <strong>{code}</strong>
               <span className={item.completed ? styles.done : styles.pending}>
                 {item.completed ? (
@@ -302,35 +250,37 @@ function CourseRows({
                 {group?.label ?? 'Not counted toward this track'}
               </span>
             </button>
-            <div className={styles.actions}>
-              <button
-                type='button'
-                aria-label={`${action}: ${code}`}
-                onClick={() =>
-                  change(
-                    {
-                      ...plan,
-                      items: plan.items.map((entry) =>
-                        entry === item
-                          ? { ...item, completed: !item.completed }
-                          : entry,
-                      ),
-                    },
-                    `${code} marked ${item.completed ? 'planned' : 'complete'}.`,
-                  )
-                }
-              >
-                {action}
-              </button>
-              <button
-                type='button'
-                id={`edit-${item.courseId}`}
-                aria-label={`Edit: ${code}`}
-                onClick={() => select(item.courseId)}
-              >
-                Edit
-              </button>
-            </div>
+            {!selection && (
+              <div className={styles.actions}>
+                <button
+                  type='button'
+                  aria-label={`${action}: ${code}`}
+                  onClick={() =>
+                    change(
+                      {
+                        ...plan,
+                        items: plan.items.map((entry) =>
+                          entry === item
+                            ? { ...item, completed: !item.completed }
+                            : entry,
+                        ),
+                      },
+                      `${code} marked ${item.completed ? 'planned' : 'complete'}.`,
+                    )
+                  }
+                >
+                  {action}
+                </button>
+                <button
+                  type='button'
+                  id={`edit-${item.courseId}`}
+                  aria-label={`Edit: ${code}`}
+                  onClick={() => select(item.courseId)}
+                >
+                  Edit
+                </button>
+              </div>
+            )}
           </li>
         );
       })}
@@ -360,59 +310,15 @@ export function Timeline({
 }: Props) {
   const { courseId, preferred, plan, workloads, progress, change, select } =
     editor;
-  const timeline = useRef<HTMLDivElement>(null);
-  const grips = useRef(new Map<string, HTMLButtonElement>());
-  const [focusCourse, setFocusCourse] = useState('');
-  const [notice, setNotice] = useState('');
+  const { placement } = editor;
+  const { timeline, selection, drag, dragging, notice, setNotice } = placement;
   const moving = plan.items.some((item) => item.courseId === courseId);
-
-  function commitMove(courseIdToMove: string, targetDrop: DropTarget) {
-    const entry = plan.items.find((item) => item.courseId === courseIdToMove);
-    if (!entry) return;
-    const next = place(plan, courseIdToMove, targetDrop.term, targetDrop.index);
-    const code = catalog[courseIdToMove].code;
-    const label = getTermLabel(targetDrop.term);
-    if (next === plan) {
-      setNotice(`No change: ${code} stays in ${label}.`);
-      grips.current.get(courseIdToMove)?.focus();
-      return;
-    }
-    setNotice('');
-    setFocusCourse(courseIdToMove);
-    change(
-      next,
-      entry.term === targetDrop.term
-        ? `Moved ${code} within ${label}.`
-        : `Moved ${code} to ${label}.`,
-    );
-  }
-
-  function cancelMove(courseIdToCancel: string) {
-    setNotice('Move cancelled.');
-    grips.current.get(courseIdToCancel)?.focus();
-  }
-
-  const { drag, dragging, startPointer, gripClick } = useCourseDrag({
-    timeline,
-    onMove: commitMove,
-    onCancel: cancelMove,
-    onStart: () => setNotice(''),
-  });
-  const movingId = dragging?.courseId ?? '';
-
-  useEffect(() => {
-    if (!focusCourse) return;
-    const handle = grips.current.get(focusCourse);
-    if (!handle) return;
-    handle.focus();
-    setFocusCourse('');
-  }, [focusCourse, plan]);
 
   function gripKeyDown(
     event: ReactKeyboardEvent<HTMLButtonElement>,
     item: PlanItem,
   ) {
-    if (drag) return;
+    if (drag || selection) return;
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
     const termItems = plan.items.filter((entry) => entry.term === item.term);
@@ -421,62 +327,38 @@ export function Timeline({
     );
     const nextIndex = event.key === 'ArrowUp' ? index - 1 : index + 1;
     if (index < 0 || nextIndex < 0 || nextIndex >= termItems.length) return;
-    const next = place(plan, item.courseId, item.term, nextIndex);
+    const next = place(
+      plan,
+      new Set([item.courseId]),
+      { term: item.term, index: nextIndex },
+      year,
+    );
     if (next === plan) return;
     setNotice('');
-    setFocusCourse(item.courseId);
+    event.currentTarget.focus();
     change(
       next,
       `Moved ${catalog[item.courseId].code} ${event.key === 'ArrowUp' ? 'up' : 'down'} in ${getTermLabel(item.term)}.`,
     );
   }
 
-  function registerGrip(courseIdToRegister: string) {
-    return (node: HTMLButtonElement | null) => {
-      if (node) grips.current.set(courseIdToRegister, node);
-      else grips.current.delete(courseIdToRegister);
-    };
-  }
-
-  const tileControls = {
-    registerGrip,
-    onPointerDown: (
-      event: ReactPointerEvent<HTMLButtonElement>,
-      item: PlanItem,
-    ) => startPointer(event, item.courseId),
-    onGripClick: (item: PlanItem, event: ReactMouseEvent<HTMLButtonElement>) =>
-      gripClick(item.courseId, select, event),
-    onGripKeyDown: gripKeyDown,
-  };
-
-  const draggedItem = dragging
-    ? plan.items.find((item) => item.courseId === dragging.courseId)
-    : undefined;
   const dragPlan = dragging?.target
-    ? place(
-        plan,
-        dragging.courseId,
-        dragging.target.term,
-        dragging.target.index,
-      )
+    ? place(plan, dragging.ids, dragging.target, year)
     : plan;
-  const dragTerms = dragging?.target
-    ? new Set([dragging.target.term, draggedItem?.term])
-    : null;
+  const dragEstimate =
+    dragPlan === plan ? estimate : pricePlan(dragPlan, schedule, residency);
   const summaries = seasons.map(({ code, starts, theme }) => {
     const term = year + code;
     const actualSemester = estimate.semesters.find(
       (entry) => entry.term === term,
     );
-    const proposed = dragging
-      ? dragTerms?.has(term)
-        ? dragPlan
-        : plan
-      : courseId
-        ? place(plan, courseId, term)
-        : plan;
+    const proposed = courseId
+      ? place(plan, new Set([courseId]), { term }, year)
+      : dragPlan;
     const projection =
-      proposed === plan ? estimate : pricePlan(proposed, schedule, residency);
+      proposed === dragPlan
+        ? dragEstimate
+        : pricePlan(proposed, schedule, residency);
     const semester = projection.semesters.find((entry) => entry.term === term);
     const items = semester?.items ?? [];
     const dropTarget = !!dragging && dragging.target?.term === term;
@@ -517,16 +399,23 @@ export function Timeline({
     change,
     select,
     workloads,
-    draggingId: movingId || undefined,
-    ...tileControls,
+    placement,
+    onGripKeyDown: gripKeyDown,
   };
 
   return (
     <>
-      {!courseId && plan.items.length > 0 && (
+      {selection ? (
         <p className={styles.moveCue}>
-          Drag the handle or select a course to move it.
+          Select courses here or in Explore. Drag a handle or choose Place.
         </p>
+      ) : (
+        !courseId &&
+        plan.items.length > 0 && (
+          <p className={styles.moveCue}>
+            Drag the handle or select a course to move it.
+          </p>
+        )
       )}
       <div
         ref={timeline}
@@ -566,7 +455,7 @@ export function Timeline({
               dragging && dropTarget && !samePlace
                 ? dropMarkerIndex(
                     laneItems,
-                    dragging.courseId,
+                    dragging.ids,
                     dragging.target?.index ?? 0,
                   )
                 : null;
@@ -598,7 +487,9 @@ export function Timeline({
                     {dropTarget && dragging
                       ? samePlace
                         ? 'Same place'
-                        : `Drop ${dragged?.code ?? 'course'} here`
+                        : selection
+                          ? `Drop ${selection.size} here · Position ${1 + (dragging.target?.index ?? 0)}`
+                          : `Drop ${dragged?.code ?? 'course'} here`
                       : ''}
                   </span>
                   <div className={styles.laneMetrics}>
@@ -711,25 +602,72 @@ export function Timeline({
             );
           },
         )}
+        {!courseId && other.length > 0 && (
+          <section
+            className={styles.other}
+            aria-label='Other planned semesters'
+          >
+            {other.map(({ term, items }) => {
+              const projected = dragEstimate.semesters.find(
+                (entry) => entry.term === term,
+              );
+              const drop = dragging?.target?.term === term;
+              return (
+                <div
+                  key={term}
+                  data-term={term}
+                  data-drop-target={drop || undefined}
+                >
+                  <h3>{getTermLabel(term)}</h3>
+                  <p>
+                    {projected?.credits ?? 0} credits ·{' '}
+                    {studyLoad(projected?.items ?? [], workloads).label}
+                    {residency &&
+                      ` · ${!projected ? 'No courses' : projected.total == null ? 'Estimate unavailable' : `Estimated ${money(projected.total)}`}`}
+                  </p>
+                  <CourseRows
+                    {...boardProps}
+                    items={items}
+                    dropIndex={
+                      drop && dragging?.target && plan !== dragPlan
+                        ? dropMarkerIndex(
+                            items,
+                            dragging.ids,
+                            dragging.target.index,
+                          )
+                        : null
+                    }
+                  />
+                </div>
+              );
+            })}
+          </section>
+        )}
       </div>
-      {!courseId && other.length > 0 && (
-        <section className={styles.other} aria-label='Other planned semesters'>
-          {other.map((semester) => (
-            <div key={semester.term}>
-              <h3>{getTermLabel(semester.term)}</h3>
-              <p>
-                {semester.credits} credits
-                {residency &&
-                  ` · ${semester.total == null ? 'Estimate unavailable' : `Estimated ${money(semester.total)}`}`}
-              </p>
-              <CourseRows {...boardProps} items={semester.items} />
-            </div>
-          ))}
-        </section>
+      {selection && (
+        <SelectionBar
+          {...{
+            placement,
+            plan,
+            year,
+            preferred,
+            schedule,
+            residency,
+            workloads,
+          }}
+          ids={selection}
+          samePlace={dragPlan === plan}
+          terms={[
+            ...summaries.map(({ term }) => term),
+            ...other.map(({ term }) => term),
+          ]}
+        />
       )}
-      <p className={styles.feedback} aria-live='polite'>
-        {notice}
-      </p>
+      {!selection && (
+        <p className={styles.feedback} aria-live='polite'>
+          {notice}
+        </p>
+      )}
       <div className={styles.printOnly} aria-hidden='true'>
         {estimate.semesters.map(({ term, items, total, credits }) => (
           <section key={term}>

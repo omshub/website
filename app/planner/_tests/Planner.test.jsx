@@ -1367,6 +1367,225 @@ test('freezes cost meter denominator while dragging and marks projected overflow
   endPointerDrag(80, 700);
 });
 
+function selectCourses(region = 'Semester plan') {
+  const button = within(screen.getByRole('region', { name: region })).getByRole(
+    'button',
+    { name: 'Select courses' },
+  );
+  fireEvent.click(button);
+  return button;
+}
+
+test('mixes nonadjacent tiles with hidden picks, previews each lane and commits the release gap once', () => {
+  planner(syntheticSchedule, {
+    'CS-6515': 16,
+    'CS-6601': 12,
+    'CS-6210': 18,
+    'CS-6250': 9,
+    'CS-6300': 10,
+  });
+  change('Residency for estimates', 'inState');
+  add('6210', '203208');
+  add('6515');
+  click('Mark complete: CS 6515');
+  add('CS 6250');
+  add('6601');
+  add('6300', '203205');
+  const { spring, summer, fall } = layoutBoard();
+  const before = localStorage.getItem(guestKey);
+  selectCourses();
+  for (const [region, name] of [
+    [fall, /^CS 6210/],
+    [spring, /^CS 6601/],
+    [spring, /^CS 6515/],
+  ]) {
+    fireEvent.click(within(region).getByRole('button', { name }));
+  }
+  compare('7641');
+  change('Search courses', 'no results');
+  const handle = screen.getByRole('button', {
+    name: 'Move 4 selected with CS 6601',
+  });
+  startPointerDrag(handle, 80, 180);
+  movePointer(80, 320);
+  expect(spring).toHaveTextContent('9 h/week');
+  expect(fall).toHaveTextContent('0 h/week');
+  expect(summer).toHaveTextContent('15 credits');
+  expect(summer).toHaveTextContent('At least 56 h/week');
+  expect(summer).toHaveTextContent('Missing 1 average');
+  expect(summer).toHaveTextContent('Estimated $1,385.65');
+  expect(summer.querySelector('[data-drop-after]')).toHaveTextContent(
+    'CS 6300',
+  );
+  expect(localStorage.getItem(guestKey)).toBe(before);
+  endPointerDrag(80, 225);
+  endPointerDrag(80, 320);
+  expect(tileOrder(spring)).toEqual(['CS 6250']);
+  expect(tileOrder(summer)).toEqual([
+    'CS 6515',
+    'CS 6601',
+    'CS 6210',
+    'CS 7641',
+    'CS 6300',
+  ]);
+  expect(tileOrder(fall)).toEqual([]);
+  expect(screen.getByRole('button', { name: 'Move CS 6601' })).toHaveFocus();
+  expect(
+    within(summer).getByRole('button', { name: 'Undo completion: CS 6515' }),
+  ).toBeVisible();
+  click('Undo');
+  expect(localStorage.getItem(guestKey)).toBe(before);
+});
+
+test('drags hidden Shortlist and Explore picks onto an empty board without losing bookmarks on Undo', () => {
+  planner();
+  change('Plan year', '2032');
+  change('Search courses', '6515');
+  click('Shortlist CS 6515');
+  click('Shortlist (1)');
+  selectCourses('Explore courses');
+  compare('6515');
+  click('Shortlist (1)');
+  compare('CS 6250');
+  change('Missing requirement', 'algorithms');
+  change('Search courses', 'no match');
+  const { summer } = layoutBoard();
+  const grip = screen.getByRole('button', { name: 'Drag 2 selected courses' });
+  startPointerDrag(grip, 85, 600);
+  movePointer(85, 240);
+  expect(summer).toHaveTextContent('Hours unknown');
+  expect(summer).toHaveTextContent('Drop 2 here');
+  endPointerDrag(85, 240);
+  expect(tileOrder(summer)).toEqual(['CS 6515', 'CS 6250']);
+  expect(screen.getByRole('button', { name: 'Shortlist (0)' })).toBeVisible();
+  click('Undo');
+  expect(tileOrder(summer)).toEqual([]);
+  expect(screen.getByRole('button', { name: 'Shortlist (1)' })).toBeVisible();
+});
+
+test('chooses an exact remaining gap without dragging and resets picks on reload', async () => {
+  const view = planner();
+  add('CS 6250');
+  add('6210');
+  selectCourses('Explore courses');
+  compare('6515');
+  compare('6601');
+  click('Place');
+  await screen.findByRole('dialog', { name: 'Place selected courses' });
+  click('Cancel');
+  expect(screen.getByRole('button', { name: 'Place' })).toHaveFocus();
+  click('Place');
+  await screen.findByRole('dialog', { name: 'Place selected courses' });
+  change('Destination semester', '203202');
+  change('Position', 'CS-6210');
+  click('Place in Spring 2032');
+  const { spring } = layoutBoard();
+  expect(tileOrder(spring)).toEqual([
+    'CS 6250',
+    'CS 6515',
+    'CS 6601',
+    'CS 6210',
+  ]);
+  expect(screen.getByRole('button', { name: 'Move CS 6515' })).toHaveFocus();
+  selectCourses();
+  compare('7641');
+  view.unmount();
+  planner();
+  expect(screen.queryByRole('button', { name: 'Place' })).toBeNull();
+  expect(
+    tileOrder(screen.getByRole('region', { name: 'Spring 2032' })),
+  ).toEqual(['CS 6250', 'CS 6515', 'CS 6601', 'CS 6210']);
+});
+
+test('rejects cancelled, unchanged and stale group drops without replacing Undo', () => {
+  const view = planner();
+  add('6515');
+  add('6601');
+  const { summer } = layoutBoard();
+  const before = localStorage.getItem(guestKey);
+  const opener = selectCourses();
+  compare('6601');
+  compare('6515');
+  const grip = screen.getByRole('button', { name: 'Drag 2 selected courses' });
+  startPointerDrag(grip, 80, 600);
+  movePointer(80, 75);
+  endPointerDrag(80, 75);
+  expect(screen.getByText('No change in Spring 2032.')).toBeVisible();
+  for (const cancel of [
+    () => fireEvent.keyDown(grip, { key: 'Escape' }),
+    () => fireEvent.blur(window),
+    () => fireEvent.pointerCancel(window, { pointerId: 1 }),
+    () => fireEvent.pointerDown(grip, { pointerId: 2, button: 0 }),
+  ]) {
+    startPointerDrag(grip, 80, 600);
+    movePointer(80, 260);
+    expect(summer).toHaveAttribute('data-drop-target');
+    cancel();
+    endPointerDrag(80, 260);
+    expect(summer).not.toHaveAttribute('data-drop-target');
+    expect(localStorage.getItem(guestKey)).toBe(before);
+  }
+  startPointerDrag(grip, 80, 600);
+  movePointer(80, 260);
+  endPointerDrag(-1, 260);
+  expect(localStorage.getItem(guestKey)).toBe(before);
+  click('Clear');
+  expect(opener).toHaveFocus();
+  selectCourses();
+  compare('6515');
+  compare('6601');
+  startPointerDrag(
+    screen.getByRole('button', { name: 'Drag 2 selected courses' }),
+    80,
+    600,
+  );
+  movePointer(80, 260);
+  click('Next year');
+  endPointerDrag(80, 260);
+  expect(localStorage.getItem(guestKey)).toBe(before);
+  expect(screen.queryByRole('button', { name: 'Place' })).toBeNull();
+  click('Previous year');
+  click('Undo');
+  expect(
+    tileOrder(screen.getByRole('region', { name: 'Spring 2032' })),
+  ).toEqual(['CS 6515']);
+  selectCourses();
+  compare('6515');
+  compare('6210');
+  startPointerDrag(
+    screen.getByRole('button', { name: 'Drag 2 selected courses' }),
+    80,
+    600,
+  );
+  movePointer(80, 260);
+  const prior = localStorage.getItem(guestKey);
+  view.unmount();
+  endPointerDrag(80, 260);
+  expect(localStorage.getItem(guestKey)).toBe(prior);
+});
+
+test('an interrupted pick does not cross a program change or a read-only link', () => {
+  planner();
+  selectCourses();
+  compare('6515');
+  change('Program', 'a');
+  expect(screen.queryByRole('button', { name: 'Place' })).toBeNull();
+  change('Program', 'cs');
+  selectCourses();
+  compare('6515');
+  window.history.replaceState(
+    null,
+    '',
+    '/planner#plan=v1.cs.ai.1.202702~CS-6515',
+  );
+  fireEvent(window, new HashChangeEvent('hashchange'));
+  expect(screen.queryByRole('button', { name: 'Place' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Select courses' })).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Make a copy on this device' }),
+  ).toBeVisible();
+});
+
 test('route retry resets without exposing exception data', () => {
   const reset = jest.fn();
   render(

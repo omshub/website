@@ -1,0 +1,190 @@
+import { Modal } from '@mantine/core';
+import { IconGripVertical } from '@tabler/icons-react';
+import { useState } from 'react';
+import tools from '@/components/StudentTools.module.css';
+import type { TuitionSchedule } from '@/lib/studentResources';
+import { money } from '../costs/format';
+import type { Residency } from '../costs/pricing';
+import { getTermLabel } from '../schedule/_lib/semesters';
+import type { Plan } from './_lib';
+import { gaps, place } from './_lib/placement';
+import { studyLoad, type Workloads } from './_lib/workload';
+import { pricePlan } from './PlanCost';
+import { catalog } from './storage';
+import type { Placement } from './usePlacement';
+import styles from './planner.module.css';
+
+type Props = {
+  placement: Placement;
+  ids: ReadonlySet<string>;
+  plan: Plan;
+  year: string;
+  terms: string[];
+  preferred: string;
+  schedule: TuitionSchedule | null;
+  residency?: Residency;
+  workloads: Workloads;
+  samePlace: boolean;
+};
+
+function ChooseSpot({
+  placement,
+  ids,
+  plan,
+  year,
+  terms,
+  preferred,
+  schedule,
+  residency,
+  workloads,
+  first,
+}: Props & { first: string }) {
+  const [term, setTerm] = useState(preferred || terms[0]);
+  const [before, setBefore] = useState('');
+  const others = gaps(plan, ids, term);
+  const index = before
+    ? others.findIndex(({ courseId }) => courseId === before)
+    : others.length;
+  const next = place(plan, ids, { term, index }, year);
+  const projected = pricePlan(next, schedule, residency).semesters.find(
+    (entry) => entry.term === term,
+  );
+  const selected = next.items.filter((item) => ids.has(item.courseId));
+  function close() {
+    placement.setChoosing(null);
+    placement.choosing?.focus();
+  }
+  return (
+    <Modal
+      opened
+      onClose={close}
+      title='Place selected courses'
+      centered
+      closeButtonProps={{ 'aria-label': 'Close placement' }}
+      classNames={{
+        content: tools.drawer,
+        title: tools.drawerTitle,
+        header: tools.drawerHeader,
+        close: tools.close,
+      }}
+    >
+      <div
+        className={`${styles.page} ${styles.spot}`}
+        data-clarity-mask='true'
+        data-nosnippet=''
+      >
+        <p>
+          {selected.map(({ courseId }) => catalog[courseId].code).join(', ')}
+        </p>
+        <label>
+          Destination semester
+          <select
+            data-autofocus
+            value={term}
+            onChange={(event) => {
+              setTerm(event.currentTarget.value);
+              setBefore('');
+            }}
+          >
+            {terms.map((value) => (
+              <option key={value} value={value}>
+                {getTermLabel(value)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Position
+          <select
+            value={before}
+            onChange={(event) => setBefore(event.currentTarget.value)}
+          >
+            {others.map(({ courseId }) => (
+              <option key={courseId} value={courseId}>
+                Before {catalog[courseId].code} · {catalog[courseId].title}
+              </option>
+            ))}
+            <option value=''>
+              {others.length ? 'At the end' : 'First in semester'}
+            </option>
+          </select>
+        </label>
+        <p aria-live='polite'>
+          {next === plan
+            ? 'Already in this position.'
+            : projected && (
+                <>
+                  {projected.credits} credits ·{' '}
+                  {studyLoad(projected.items, workloads).label}
+                  {residency &&
+                    (projected.total == null
+                      ? ' · Estimate unavailable'
+                      : ` · Estimated ${money(projected.total)}`)}
+                </>
+              )}
+        </p>
+        <div className={styles.actions}>
+          <button
+            type='button'
+            className={styles.primary}
+            disabled={next === plan}
+            onClick={() => placement.commit(first, ids, { term, index })}
+          >
+            Place in {getTermLabel(term)}
+          </button>
+          <button type='button' onClick={close}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export default function SelectionBar(props: Props) {
+  const { ids, placement, plan, samePlace } = props;
+  const { dragging, notice } = placement;
+  const first = ids.values().next().value;
+  const target = dragging?.target;
+  const before = target && gaps(plan, ids, target.term)[target.index];
+  return (
+    <>
+      <div className={styles.selection} data-moving={!!dragging}>
+        {first && (
+          <button
+            className={styles.grip}
+            type='button'
+            aria-label={`Drag ${ids.size} selected ${ids.size === 1 ? 'course' : 'courses'}`}
+            {...placement.grip(first)}
+          >
+            <IconGripVertical aria-hidden size={21} />
+          </button>
+        )}
+        <strong aria-live='polite' aria-atomic='true'>
+          {ids.size} selected
+          {dragging && (
+            <span>
+              {target
+                ? `${getTermLabel(target.term)} · ${samePlace ? 'Same place' : before ? `Before ${catalog[before.courseId].code}` : 'At end'}`
+                : 'Drag to a semester'}
+            </span>
+          )}
+        </strong>
+        <button type='button' onClick={placement.exit}>
+          {ids.size ? 'Clear' : 'Cancel'}
+        </button>
+        <button
+          type='button'
+          aria-haspopup='dialog'
+          className={styles.primary}
+          disabled={!first}
+          onClick={(event) => placement.setChoosing(event.currentTarget)}
+        >
+          Place
+        </button>
+        {notice && <span aria-live='polite'>{notice}</span>}
+      </div>
+      {placement.choosing && first && <ChooseSpot {...props} first={first} />}
+    </>
+  );
+}

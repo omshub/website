@@ -9,7 +9,9 @@ import { getProgress, programs, type Plan } from './_lib';
 import { courseHours, type Workloads } from './_lib/workload';
 import { catalog } from './storage';
 import { CreditKey, Requirements } from './Requirements';
-import { Timeline, place, semesterChoices } from './Timeline';
+import { Timeline, semesterChoices } from './Timeline';
+import { place } from './_lib/placement';
+import { usePlacement } from './usePlacement';
 import CoursePicker from './CoursePicker';
 import PlanCost, { pricePlan } from './PlanCost';
 import styles from './planner.module.css';
@@ -114,6 +116,19 @@ function ProgramPlan({
     if (id === courseId) focusAtTop(heading.current);
   }
 
+  const placement = usePlacement(plan, year, change, select);
+  const choose = placement.selection ? placement.toggle : select;
+
+  function selectCourses(button: HTMLButtonElement) {
+    if (placement.selection) {
+      placement.clear();
+      return;
+    }
+    setCourseId('');
+    setMessage('');
+    placement.start(button);
+  }
+
   function browse(term = '') {
     setPreferred(term);
     focusAtTop(search.current);
@@ -130,6 +145,7 @@ function ProgramPlan({
   }
 
   function changeYear(next: string) {
+    placement.clear();
     setYear(next);
     setPreferred('');
   }
@@ -146,9 +162,9 @@ function ProgramPlan({
     if (!existing || !course) return;
     const next = place(
       plan,
-      existing.courseId,
-      existing.term,
-      position + direction,
+      new Set([existing.courseId]),
+      { term: existing.term, index: position + direction },
+      year,
     );
     if (next === plan) return;
     change(
@@ -241,6 +257,7 @@ function ProgramPlan({
               onClick={() => {
                 if (!previous) return;
                 close(heading.current);
+                placement.clear();
                 update(previous);
                 setPrevious(undefined);
                 setMessage('Last change undone.');
@@ -412,9 +429,18 @@ function ProgramPlan({
               </div>
             </>
           ) : (
-            <button type='button' onClick={() => browse()}>
-              Explore courses
-            </button>
+            <div className={styles.actions}>
+              <button
+                type='button'
+                aria-pressed={!!placement.selection}
+                onClick={(event) => selectCourses(event.currentTarget)}
+              >
+                Select courses
+              </button>
+              <button type='button' onClick={() => browse()}>
+                Explore courses
+              </button>
+            </div>
           )}
         </div>
         <Timeline
@@ -430,7 +456,8 @@ function ProgramPlan({
             workloads,
             target,
             change,
-            select,
+            select: choose,
+            placement,
           }}
           browse={browse}
           apply={(next, term) => {
@@ -486,14 +513,16 @@ function ProgramPlan({
           progress,
           change,
           search,
-          select,
+          select: choose,
+          placement,
+          selectCourses,
           courseId,
           preferred,
           workloads,
         }}
         clearPreferred={() => setPreferred('')}
       />
-      <Requirements plan={plan} progress={progress} choose={select} />
+      <Requirements plan={plan} progress={progress} choose={choose} />
     </>
   );
 }

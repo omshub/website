@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -8,17 +9,26 @@ import {
   type RefObject,
 } from 'react';
 
-export type DropTarget = { term: string; index: number };
+import type { Plan } from './_lib';
+import type { DropTarget } from './_lib/placement';
 
 export type MoveDrag = {
   courseId: string;
+  ids: ReadonlySet<string>;
   active: boolean;
   target: DropTarget | null;
 };
 
 type Options = {
   timeline: RefObject<HTMLDivElement | null>;
-  onMove: (courseId: string, target: DropTarget) => void;
+  plan: Plan;
+  year: string;
+  selection: ReadonlySet<string> | null;
+  onMove: (
+    courseId: string,
+    ids: ReadonlySet<string>,
+    target: DropTarget,
+  ) => void;
   onCancel: (courseId: string) => void;
   onStart: () => void;
 };
@@ -41,7 +51,7 @@ function targetForPoint(
   container: HTMLElement | null,
   x: number,
   y: number,
-  courseId: string,
+  ids: ReadonlySet<string>,
 ): DropTarget | null {
   if (!container || !pointInViewport(x, y)) return null;
   const lanes = Array.from(
@@ -57,11 +67,10 @@ function targetForPoint(
   if (!lane) return null;
   const term = lane.dataset.term;
   if (!term) return null;
-  const tiles = Array.from(
-    lane.querySelectorAll<HTMLElement>('[data-course-id]'),
-  ).filter((element) => element.dataset.courseId !== courseId);
+  const tiles = lane.querySelectorAll<HTMLElement>('[data-course-id]');
   let index = 0;
   for (const tile of tiles) {
+    if (ids.has(tile.dataset.courseId ?? '')) continue;
     const rect = tile.getBoundingClientRect();
     if (y > rect.top + rect.height / 2) index += 1;
   }
@@ -70,6 +79,9 @@ function targetForPoint(
 
 export function useCourseDrag({
   timeline,
+  plan,
+  year,
+  selection,
   onMove,
   onCancel,
   onStart,
@@ -109,7 +121,7 @@ export function useCourseDrag({
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!dragCourseId) return;
     const pointerId = pointer.current?.pointerId;
     let frame: number | undefined;
@@ -135,12 +147,7 @@ export function useCourseDrag({
     function syncTarget(x: number, y: number) {
       const current = dragRef.current;
       if (!current?.active) return;
-      const nextTarget = targetForPoint(
-        timeline.current,
-        x,
-        y,
-        current.courseId,
-      );
+      const nextTarget = targetForPoint(timeline.current, x, y, current.ids);
       if (!sameTarget(current.target, nextTarget)) {
         setDrag({ ...current, target: nextTarget });
       }
@@ -177,12 +184,7 @@ export function useCourseDrag({
       const distance = Math.hypot(x - start.startX, y - start.startY);
       if (!current.active && distance < 6) return;
       if (current.active && event.cancelable) event.preventDefault();
-      const nextTarget = targetForPoint(
-        timeline.current,
-        x,
-        y,
-        current.courseId,
-      );
+      const nextTarget = targetForPoint(timeline.current, x, y, current.ids);
       if (!current.active || !sameTarget(current.target, nextTarget)) {
         setDrag({ ...current, active: true, target: nextTarget });
       }
@@ -216,9 +218,10 @@ export function useCourseDrag({
           timeline.current,
           event.clientX,
           event.clientY,
-          current.courseId,
+          current.ids,
         );
-        if (finalTarget) actions.current.onMove(current.courseId, finalTarget);
+        if (finalTarget)
+          actions.current.onMove(current.courseId, current.ids, finalTarget);
         else actions.current.onCancel(current.courseId);
       } else {
         actions.current.onCancel(current.courseId);
@@ -245,27 +248,54 @@ export function useCourseDrag({
       event.stopPropagation();
       cancelActive();
     }
+    function onSecondPointer(event: PointerEvent) {
+      if (matchesPointer(event)) return;
+      event.preventDefault();
+      cancelActive();
+    }
+    function onScroll() {
+      const point = pointer.current;
+      if (point) syncTarget(point.x, point.y);
+    }
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('pointerdown', onSecondPointer, true);
     window.addEventListener('pointermove', onPointerMove, { passive: false });
     window.addEventListener('pointerup', finish);
     window.addEventListener('pointercancel', finish);
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('blur', cancelActive);
     return () => {
       stopFrame();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', finish);
       window.removeEventListener('pointercancel', finish);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('pointerdown', onSecondPointer, true);
+      window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('blur', cancelActive);
     };
   }, [dragCourseId, setDrag, timeline]);
+
+  useLayoutEffect(() => {
+    if (!dragRef.current) return;
+    const active = pointer.current;
+    if (active) {
+      pendingClick.current = {
+        pointerId: active.pointerId,
+        courseId: dragRef.current.courseId,
+        released: false,
+      };
+    }
+    pointer.current = null;
+    setDrag(null);
+  }, [plan, year, selection, setDrag]);
 
   function startPointer(
     event: ReactPointerEvent<HTMLButtonElement>,
     courseId: string,
   ) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    if (dragRef.current) return;
+    if (event.defaultPrevented || dragRef.current) return;
     pendingClick.current = null;
     actions.current.onStart();
     pointer.current = {
@@ -276,7 +306,12 @@ export function useCourseDrag({
       y: event.clientY,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    setDrag({ courseId, active: false, target: null });
+    setDrag({
+      courseId,
+      ids: selection ?? new Set([courseId]),
+      active: false,
+      target: null,
+    });
   }
 
   function gripClick(
