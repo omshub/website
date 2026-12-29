@@ -283,6 +283,10 @@
   color: var(--st-brand);
   font-weight: 700;
 }
+.page .mapRow button[data-forecast] span {
+  font-weight: 500;
+  color: var(--st-muted);
+}
 .page .mapRow button[data-state='off'] {
   background: repeating-linear-gradient(
     135deg,
@@ -309,6 +313,14 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
+}
+@media (max-width: 42em) {
+  .page .mapRow button[data-forecast] {
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.35;
+    padding-inline: 0.125rem;
+  }
 }
 @media (max-width: 32em) {
   .mapControls {

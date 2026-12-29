@@ -1,7 +1,7 @@
 import { IconListCheck } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import ProgramMap from './ProgramMap';
-import { studySettings, years, type Study } from './_lib/study';
+import { firstPlacement, studySettings, years, type Study } from './_lib/study';
 import tools from '@/components/StudentTools.module.css';
 import type { TuitionSchedule } from '@/lib/studentResources';
 import { programs as labels, residencies } from '../costs/format';
@@ -74,7 +74,9 @@ function ProgramPlan({
     () => studySettings(plan, calendar.initial),
     [plan, calendar],
   );
-  const [year, setYear] = useState(() => study.start.slice(0, 4));
+  const [year, setYear] = useState(() =>
+    (firstPlacement(plan) || study.start).slice(0, 4),
+  );
   const [jumpTo, setJumpTo] = useState('');
   useEffect(() => {
     if (jumpTo) {
@@ -111,7 +113,12 @@ function ProgramPlan({
     if (next === plan) return;
     if (next.study?.breaks.includes(preferred)) setPreferred('');
     setPrevious(plan);
-    update(next);
+    const preserveStart =
+      browserPlan &&
+      !next.study &&
+      next.items !== plan.items &&
+      studySettings(next, calendar.initial).start !== study.start;
+    update(preserveStart ? { ...next, study } : next);
     setMessage(announcement);
   }
 

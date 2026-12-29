@@ -12,13 +12,21 @@ export const terms = years.flatMap((year) =>
   seasons.map((code) => year + code),
 );
 
-export function studySettings(plan: Plan, initial: string): Study {
-  if (plan.study) return plan.study;
-  const first = plan.items.reduce(
+export function firstPlacement(plan: Plan) {
+  return plan.items.reduce(
     (term, item) => (!term || item.term < term ? item.term : term),
     '',
   );
-  return { start: first || initial, pace: 1, breaks: [] };
+}
+
+export function studySettings(plan: Plan, initial: string): Study {
+  return (
+    plan.study ?? {
+      start: firstPlacement(plan) || initial,
+      pace: 1,
+      breaks: [],
+    }
+  );
 }
 
 export function toggleBreak(plan: Plan, study: Study, term: string): Plan {
@@ -68,8 +76,11 @@ export function project(
     (d) => d.id === 'practicum' && !d.matched.length,
   );
   const loads = new Map<string, number>();
-  for (const { term } of plan.items)
+  const unavailable = new Set(breaks);
+  for (const { term, completed } of plan.items) {
     loads.set(term, (loads.get(term) ?? 0) + 1);
+    if (completed) unavailable.add(term);
+  }
   const occupied = [...loads.keys()].sort();
   const first = occupied[0] && occupied[0] < start ? occupied[0] : start;
   const fixed = coveredThrough(plan, matched, occupied);
@@ -80,14 +91,18 @@ export function project(
         : last,
     '',
   );
-  const off = new Set(breaks);
   const projected = new Map<string, number>();
   let left = remaining - Number(practicum);
   let needsPracticum = practicum;
   let finish = fixed;
   for (const term of terms) {
     if (!left && !needsPracticum) break;
-    if (term < start || term < current || term <= lastDone || off.has(term))
+    if (
+      term < start ||
+      term < current ||
+      term <= lastDone ||
+      unavailable.has(term)
+    )
       continue;
     if (!left) {
       if (term <= fixed || loads.has(term)) continue;
@@ -104,16 +119,18 @@ export function project(
   }
   const beyond = left > 0 || needsPracticum;
   const end = beyond ? terms[terms.length - 1] : finish;
-  const active = new Set(
-    plan.items
-      .filter((item) => !item.completed && item.term <= end)
-      .map((item) => item.term),
-  );
-  for (const term of projected.keys()) active.add(term);
+  const active = new Set(projected.keys());
+  if (matched > completed) {
+    const counted = new Set(decisions.flatMap((decision) => decision.matched));
+    for (const item of plan.items) {
+      if (!item.completed && item.term <= end && counted.has(item.courseId))
+        active.add(item.term);
+    }
+  }
   const span = terms.slice(terms.indexOf(first), terms.indexOf(end) + 1);
   let streak = 0;
   const longBreak = span.some((term) => {
-    streak = off.has(term) ? streak + 1 : 0;
+    streak = breaks.includes(term) ? streak + 1 : 0;
     return streak === 3;
   });
   return {

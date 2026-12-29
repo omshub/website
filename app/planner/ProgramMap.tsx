@@ -179,15 +179,18 @@ export default function ProgramMap({
               const planned = items.length - done;
               const off = breaks.includes(term);
               const forecast = projected.get(term);
-              const status = off
-                ? 'Off'
-                : items.length
-                  ? [done && `${done} done`, planned && `${planned} planned`]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : forecast
-                    ? `${forecast} open`
-                    : 'Open';
+              const placed = [
+                done && `${done} done`,
+                planned && `${planned} planned`,
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              const unfilled = forecast ? `${forecast} to place` : '';
+              const status =
+                placed ||
+                unfilled ||
+                (off ? 'Off' : term < start ? 'Before start' : 'Open');
+              const mixed = placed && unfilled;
               const action =
                 editing && edit
                   ? off
@@ -205,7 +208,7 @@ export default function ProgramMap({
                   data-drop-target={drop || undefined}
                   data-state={off ? 'off' : items.length ? 'occupied' : 'open'}
                   data-forecast={forecast}
-                  aria-label={`${action} ${label}: ${status}${forecast ? `, ${forecast} projected` : ''}`}
+                  aria-label={`${action} ${label}: ${status}${mixed ? `, ${unfilled}` : ''}`}
                   onClick={() => {
                     if (!edit || !editing || items.length) return jump(term);
                     const next = toggleBreak(plan, study, term);
@@ -219,6 +222,7 @@ export default function ProgramMap({
                   {drop && additions
                     ? `Drop · ${studyLoad(additions, workloads).label}`
                     : status}
+                  {mixed && <span>{unfilled}</span>}
                 </button>
               );
             })}
@@ -226,7 +230,7 @@ export default function ProgramMap({
         ))}
       </div>
       <p className={styles.caption}>
-        Dashed terms include projected work. No courses added. Estimates cover
+        “To place” shows projected spots, not scheduled courses. Estimates cover
         requirements, not graduation or registration.
       </p>
       {plan.items.some((item) => item.term < current && !item.completed) && (

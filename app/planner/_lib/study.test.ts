@@ -80,19 +80,76 @@ it('counts past completions, reserves future work exactly once and never backfil
   ).toBe(1);
 });
 
+const electives = ['CS-6150', 'CS-6200', 'CS-6262', 'CS-6340', 'CS-8803-O15'];
+const full = [
+  'CS-6300',
+  'CS-6476',
+  'CS-7650',
+  'CS-6515',
+  'CS-6795',
+  ...electives,
+];
+
+it('counts no study terms for a completed degree with an earlier unmatched plan', () => {
+  const source = {
+    ...plan,
+    items: [
+      item('CS-6250', '203102'),
+      ...full.map((id) => item(id, '203108', true)),
+    ],
+  };
+  expect(getProgress(source)).toMatchObject({
+    completedCredits: 30,
+    plannedCredits: 0,
+  });
+  expect(estimate(source)).toMatchObject({
+    finish: '203108',
+    completed: 10,
+    remaining: 0,
+    active: 0,
+  });
+});
+
+it('does not project into completed terms even when the completion adds no coverage', () => {
+  const source = {
+    ...plan,
+    items: [
+      ...electives.map((id) => item(id, '203108', true)),
+      item('CS-6250', '203202', true),
+    ],
+  };
+  const settings: Study = { ...study, pace: 2 };
+  const result = estimate(source, settings);
+  expect([...result.projected]).toEqual([
+    ['203205', 2],
+    ['203208', 2],
+    ['203302', 1],
+  ]);
+  expect(result).toMatchObject({
+    completed: 5,
+    remaining: 5,
+    finish: '203302',
+    active: 3,
+  });
+  expect(estimate(source, { ...settings, breaks: ['203205'] })).toMatchObject({
+    finish: '203305',
+    active: 3,
+  });
+});
+
+it('retains unmatched planned workload without treating it as required study', () => {
+  const extra = item('ISYE-6748', '203108');
+  const source = { ...plan, items: [extra, item('CS-6200', '203502')] };
+  const result = estimate(source);
+  expect(result.projected.has('203108')).toBe(false);
+  expect(result).toMatchObject({ active: 10, remaining: 9, finish: '203502' });
+  expect(estimate(source, { ...study, pace: 2 }).projected.get('203108')).toBe(
+    1,
+  );
+  expect(source.items[0]).toEqual(extra);
+});
+
 it('finds earliest coverage even when later completed work supplants an earlier elective', () => {
-  const full = [
-    'CS-6300',
-    'CS-6476',
-    'CS-7650',
-    'CS-6515',
-    'CS-6795',
-    'CS-6150',
-    'CS-6200',
-    'CS-6262',
-    'CS-6340',
-    'CS-8803-O15',
-  ];
   const source = {
     ...plan,
     items: [

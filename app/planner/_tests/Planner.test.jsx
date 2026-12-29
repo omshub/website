@@ -1603,6 +1603,104 @@ test('an interrupted pick does not cross a program change or a read-only link', 
   ).toBeVisible();
 });
 
+test('working backward from the last semester preserves the start through moves, Undo and reload', () => {
+  jest.useFakeTimers().setSystemTime(new Date('2026-10-01T12:00Z'));
+  try {
+    const view = planner(null);
+    const start = () => screen.getByLabelText('Starting semester');
+    const overview = () =>
+      screen.getByRole('region', { name: 'Program timeline' });
+    expect(start()).toHaveValue('202608');
+    expect(overview()).toHaveTextContent('Estimated finish: Fall 2029');
+    expect(localStorage.getItem(guestKey)).toBeNull();
+    click('View Fall 2029: 1 to place');
+    compare('6515');
+    click('Add to Fall 2029');
+    expect(start()).toHaveValue('202608');
+    expect(overview()).toHaveTextContent('Estimated finish: Fall 2029');
+    click('Edit: CS 6515');
+    place('202805', 'Move');
+    expect(start()).toHaveValue('202608');
+    click('Undo');
+    expect(start()).toHaveValue('202608');
+    view.unmount();
+    planner(null);
+    expect(start()).toHaveValue('202608');
+    expect(overview()).toHaveTextContent('Estimated finish: Fall 2029');
+    expect(
+      screen.getByRole('button', { name: 'View Fall 2029: 1 planned' }),
+    ).toBeEnabled();
+    click('Edit: CS 6515');
+    place('202702', 'Move');
+    expect(start()).toHaveValue('202608');
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('infers the earliest legacy semester without writing, then preserves it when moving the first course', () => {
+  const legacy = JSON.stringify({
+    active: 'cs',
+    plans: {
+      cs: {
+        program: 'cs',
+        track: 'ai',
+        items: [
+          { courseId: 'CS-6200', term: '203308', completed: false },
+          { courseId: 'CS-6250', term: '203205', completed: false },
+        ],
+      },
+      a: { program: 'a', track: 'tools', items: [] },
+      cy: { program: 'cy', track: 'security', items: [] },
+    },
+  });
+  localStorage.setItem(guestKey, legacy);
+  const view = planner();
+  expect(screen.getByLabelText('Starting semester')).toHaveValue('203205');
+  expect(localStorage.getItem(guestKey)).toBe(legacy);
+  click('Edit: CS 6250');
+  place('203402', 'Move');
+  expect(screen.getByLabelText('Starting semester')).toHaveValue('203205');
+  click('Undo');
+  expect(localStorage.getItem(guestKey)).toBe(legacy);
+  click('Edit: CS 6250');
+  place('203402', 'Move');
+  view.unmount();
+  planner();
+  expect(screen.getByLabelText('Starting semester')).toHaveValue('203205');
+  change('Starting semester', '203108');
+  click('Edit: CS 6200');
+  place('203505', 'Move');
+  expect(screen.getByLabelText('Starting semester')).toHaveValue('203108');
+});
+
+test('shows projected spots beside placements but not before the start or beyond coverage', () => {
+  planner();
+  change('Starting semester', '203108');
+  change('Study pace', '2');
+  add('CS 6200', '203108');
+  add('CS 6210', '203108');
+  add('CS 6250', '203202');
+  click('Take Summer 2032 off');
+  const map = screen.getByRole('region', { name: 'Program timeline' });
+  const cell = (term) =>
+    within(map).getByRole('button', { name: new RegExp(`^View ${term}:`) });
+  expect(map).toHaveTextContent('7 to place');
+  expect(cell('Spring 2031')).toHaveTextContent('Before start');
+  expect(cell('Summer 2031')).toHaveTextContent('Before start');
+  expect(cell('Fall 2031')).toHaveTextContent('2 planned');
+  const mixed = cell('Spring 2032');
+  expect(mixed).toHaveTextContent(/1 planned.*1 to place/);
+  expect(mixed).toHaveAccessibleName(/1 planned.*1 to place/);
+  expect(cell('Summer 2032')).toHaveTextContent('Off');
+  for (const term of ['Fall 2032', 'Spring 2033', 'Summer 2033'])
+    expect(cell(term)).toHaveTextContent('2 to place');
+  expect(cell('Fall 2033')).toHaveTextContent('Open');
+  click('Reopen Summer 2032');
+  expect(cell('Summer 2032')).toHaveTextContent('2 to place');
+  expect(cell('Summer 2033')).toHaveTextContent('Open');
+});
+
 test('an explicit summer off rejects a group drop and a single add but allows exact placement next year', async () => {
   const view = planner(syntheticSchedule, { 'CS-6200': 14, 'CS-6210': 18 });
   change('Starting semester', '203108');
