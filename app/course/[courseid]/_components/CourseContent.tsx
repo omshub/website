@@ -396,7 +396,7 @@ export default function CourseContent({
       {/* Main Content */}
       <Container size='lg' py='xl'>
         {/* Course Stats - Single consolidated section */}
-        {hasStats &&
+        {(hasStats &&
           courseAvgWorkload &&
           courseAvgDifficulty &&
           courseAvgOverall && (
@@ -472,6 +472,8 @@ export default function CourseContent({
                     Based on {courseNumReviews} student reports
                   </Text>
                 </Box>
+
+                {historicalWorkload}
 
                 {/* Difficulty */}
                 <Box
@@ -629,9 +631,8 @@ export default function CourseContent({
                 </Box>
               </SimpleGrid>
             </Paper>
-          )}
-
-        {historicalWorkload}
+          )) ||
+          (historicalWorkload && <Box mb='xl'>{historicalWorkload}</Box>)}
 
         {hasReviews && (
           <ReviewSearch

@@ -1,20 +1,103 @@
 .workload {
-  margin-bottom: var(--mantine-spacing-xl);
-  padding-inline-start: var(--mantine-spacing-md);
-  border-inline-start: 3px solid var(--stat-color-yellow);
+  --ink: var(--mantine-color-navy-5);
+  grid-column: 1 / -1;
+  display: grid;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  padding: 1rem var(--mantine-spacing-xl) 0.375rem;
+  background: #eff6fa;
+  color: #28546c;
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-mantine-color-scheme='dark'] .workload {
+  --ink: #eef5fa;
+  background: #132c3d;
+  color: #c4dce9;
+}
+
+.workload h2,
+.workload p {
+  margin: 0;
 }
 
 .workload h2 {
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.625rem;
+  font-size: var(--mantine-font-size-md);
+  color: var(--ink);
+}
+
+.workload h2 span {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+}
+
+.time {
+  color: var(--ink);
   font-size: var(--mantine-font-size-md);
 }
 
-.workload p {
-  margin: 0.25rem 0 0;
+.time strong {
+  font-size: clamp(1.5rem, 3vw, 1.75rem);
+  line-height: 1.25;
+}
+
+.workload summary {
+  width: fit-content;
+  padding-block: 0.75rem;
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  color: var(--ink);
+}
+
+.workload summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.workload details p {
+  max-width: 55ch;
+  margin-bottom: 0.625rem;
   text-wrap: pretty;
 }
 
-.workload p:last-child {
-  font-size: var(--mantine-font-size-sm);
-  color: var(--mantine-color-dimmed);
+@media (min-width: 40em) {
+  .workload {
+    grid-template-columns: max-content 1fr;
+    padding-block: 1rem 0.375rem;
+  }
+
+  .workload h2 {
+    display: block;
+    padding-inline-end: 1.5rem;
+    border-inline-end: 2px solid var(--mantine-color-techGold-5);
+    font-size: var(--mantine-font-size-lg);
+  }
+
+  .workload h2 span {
+    display: block;
+  }
+
+  .workload details {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 62em) {
+  .workload {
+    order: 1;
+    grid-template-columns: max-content max-content 1fr;
+    align-items: start;
+    padding-block: 1rem;
+  }
+
+  .workload details {
+    grid-column: auto;
+  }
 }

@@ -90,23 +90,32 @@ export async function historicalWorkload(courseId: string) {
   return (
     <section
       className={styles.workload}
-      aria-labelledby='cios-heading'
+      aria-label='Historical CIOS workload'
       data-clarity-mask='true'
       data-nosnippet=''
     >
-      <h2 id='cios-heading'>Historical CIOS workload</h2>
-      <p>
-        <strong>
-          {hoursPerWeek} {hoursPerWeek === 1 ? 'hour' : 'hours'} per week
-        </strong>{' '}
-        in {term}, section {section} ({responses}{' '}
-        {responses === 1 ? 'response' : 'responses'}).
-      </p>
-      <p>
-        Georgia Tech CIOS via SGA Course Critique. These self-reported hours are
-        separate from OMSHub reviews. The source does not specify how it
-        summarizes hours.
-      </p>
+      <h2>
+        {term} <span>CIOS survey</span>
+      </h2>
+      <div>
+        <p className={styles.time}>
+          <strong>{hoursPerWeek}</strong>{' '}
+          {hoursPerWeek === 1 ? 'hour' : 'hours'} per week
+        </p>
+        <p>
+          Section {section} · {responses}{' '}
+          {responses === 1 ? 'response' : 'responses'}
+        </p>
+      </div>
+      <details>
+        <summary>About CIOS</summary>
+        <p>
+          Students reported time spent in class and on coursework. This survey
+          is separate from OMSHub reviews. The source does not specify how it
+          summarizes these hours.
+        </p>
+        <p>Source: Georgia Tech CIOS via SGA Course Critique.</p>
+      </details>
     </section>
   );
 }

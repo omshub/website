@@ -130,7 +130,11 @@ export async function generateMetadata({ params }: CoursePageProps): Promise<Met
   };
 }
 
-export async function generateStaticParams() {
+// Returning [] would still statically generate a preview course on first visit.
+export const generateStaticParams =
+  process.env.VERCEL_ENV === 'preview' ? undefined : staticCourseParams;
+
+async function staticCourseParams() {
   if (process.env.VERCEL_ENV !== 'production') return [];
   const coursesDataStatic = await getCoursesDataStatic();
   return Object.entries(coursesDataStatic)

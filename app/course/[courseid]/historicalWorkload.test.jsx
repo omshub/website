@@ -96,9 +96,14 @@ it('shows only the requested section, separate from review statistics and metada
   const note = await screen.findByRole('region', {
     name: 'Historical CIOS workload',
   });
-  expect(note).toHaveTextContent(
-    '12.375 hours per week in Spring 2024, section O09 (67 responses)',
-  );
+  expect(note).toHaveTextContent('Spring 2024 CIOS survey');
+  expect(note).toHaveTextContent('12.375 hours per week');
+  expect(note).toHaveTextContent('Section O09 · 67 responses');
+  const source = screen.getByText(/Source: Georgia Tech CIOS/);
+  expect(source).not.toBeVisible();
+  screen.getByText('About CIOS').click();
+  expect(source).toBeVisible();
+  expect(note).toHaveTextContent('in class and on coursework');
   expect(note).toHaveTextContent('Georgia Tech CIOS via SGA Course Critique');
   expect(note).toHaveTextContent('separate from OMSHub reviews');
   expect(note).not.toHaveTextContent(
@@ -112,7 +117,9 @@ it('shows only the requested section, separate from review statistics and metada
   const metadata = await generateMetadata(route);
   delete process.env.OMSHUB_CIOS_PREVIEW;
   view.rerender(await show());
-  expect(screen.queryByText('Historical CIOS workload')).toBeNull();
+  expect(
+    screen.queryByRole('region', { name: 'Historical CIOS workload' }),
+  ).toBeNull();
   expect(
     screen.getByLabelText('Workload: 18.0 hours per week'),
   ).toBeInTheDocument();
@@ -121,12 +128,28 @@ it('shows only the requested section, separate from review statistics and metada
 
 it('preserves zero and singular counts and never serializes the input or another course', async () => {
   const html = renderToStaticMarkup(await historicalWorkload(first[0]));
-  expect(html).toContain('0 hours per week');
-  expect(html).toContain('Fall 2014, section O07 (1 response)');
+  const text = html.replace(/<[^>]*>/g, '');
+  expect(text).toContain('0 hours per week');
+  expect(text).toContain('Fall 2014');
+  expect(text).toContain('Section O07 · 1 response');
+  expect(text).not.toContain('1 responses');
   expect(html).not.toMatch(
     /CS-6250|Spring 2024|12\.375|course-critique|prj_example/,
   );
   expect(await historicalWorkload('CS-6210')).toBeNull();
+});
+
+it.each([
+  [1, '1 hour per week'],
+  [21, '21 hours per week'],
+  [21.75, '21.75 hours per week'],
+])('preserves the reported weekly hours for %s', async (hours, label) => {
+  process.env.OMSHUB_CIOS_PREVIEW = JSON.stringify({
+    ...input,
+    sections: [['CS-6200', 'Summer 2023', 'O01', hours, 15]],
+  });
+  render(await historicalWorkload('CS-6200'));
+  expect(screen.getByRole('region')).toHaveTextContent(label);
 });
 
 it.each([

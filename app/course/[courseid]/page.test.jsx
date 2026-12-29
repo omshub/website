@@ -55,7 +55,9 @@ test.each(['CS-9999', 'CS-0000', 'constructor'])(
 test('preview canonical uses the direct course path without prerendering the catalog', async () => {
   process.env.VERCEL_ENV = 'preview';
   process.env.browserCourseData = 'true';
-  expect(await generateStaticParams()).toEqual([]);
+  jest.isolateModules(() => {
+    expect(require('./page').generateStaticParams).toBeUndefined();
+  });
   const metadata = await generateMetadata(route('CS-6200'));
   expect(metadata.title).toBe('CS-6200');
   expect(metadata.alternates.canonical).toBe(
