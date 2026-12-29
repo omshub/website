@@ -49,22 +49,7 @@ export const PoorReview: Story = {
     overall: 2,
     difficulty: 5,
     workload: 25,
-    isGTVerifiedReviewer: false,
     body: 'I needed more practice with proofs before taking this course. The weekly problem sets took most of my weekend.',
-  },
-};
-export const LegacyReview: Story = {
-  args: {
-    courseId: 'CS-7641',
-    courseName: 'Machine Learning',
-    year: 2019,
-    semesterId: 'sm',
-    created: Date.UTC(2019, 7, 15),
-    isLegacy: true,
-    isGTVerifiedReviewer: false,
-    difficulty: 4,
-    workload: 20,
-    body: 'The projects took longer than I expected, especially the reports.',
   },
 };
 export const OwnerView: Story = { parameters: { student } };
@@ -99,7 +84,6 @@ export const SummerSemester: Story = {
     semesterId: 'sm',
     difficulty: 2,
     workload: 18,
-    isGTVerifiedReviewer: false,
     body: 'The shorter term meant two deadlines in some weeks. I blocked out extra time for labs.',
   },
 };
@@ -126,7 +110,6 @@ export const ReviewsGrid: Story = {
         body='I learned the most from comparing models on the same data set.'
         difficulty={4}
         workload={20}
-        isGTVerifiedReviewer={false}
       />
     </SimpleGrid>
   ),
