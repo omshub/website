@@ -526,8 +526,10 @@ export function filterAndSortScheduleSections(
     .map((item) => item.section);
 }
 
+const emptyStats: TCourseStats = {};
+
 export default function ScheduleContent({
-  courseStats = {},
+  courseStats = emptyStats,
   initialData,
 }: ScheduleContentProps) {
   const pastSemesters = useMemo(() => getPastSemesters(), []);
@@ -601,6 +603,7 @@ export default function ScheduleContent({
   const [indexNotice, setIndexNotice] = useState<ScheduleNotice | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const userSelectedSemesterRef = useRef(false);
+  const filtersRef = useRef<HTMLDivElement>(null);
   const publishedTermsRef = useRef<ScheduleIndexState | null>(
     initialPublishedTerms
       ? { status: 'fresh', index: initialPublishedTerms }
@@ -830,17 +833,53 @@ export default function ScheduleContent({
   }, [activeSemester, reloadToken, initialSnapshot, initialTerm]);
 
   useEffect(() => {
-    if (isDiscoveringSemester || schedule?.snapshot.term !== activeSemester)
+    if (
+      !activeSemester ||
+      isDiscoveringSemester ||
+      loading ||
+      (schedule && schedule.snapshot.term !== activeSemester)
+    )
       return;
 
     return watchSchedule({
-      snapshot: schedule.snapshot,
+      snapshot: schedule?.snapshot ?? { term: activeSemester },
       currentOrUpcoming: activeSemester >= initialActiveSemester,
+      initialFilters: schedule?.snapshot === initialSnapshot ? filtersRef.current : null,
       onStale: () => setStale(true),
-      onFresh(index, snapshot) {
+      async onFresh(index, snapshot, signal) {
+        const current = snapshot ?? schedule?.snapshot;
+        if (!current) return;
+        const previous = schedule?.metadata;
+        const needsCatalog =
+          !previous ||
+          (activeSemester >= initialActiveSemester &&
+            Object.keys(current.courses).some(
+              (id) =>
+                !Object.hasOwn(previous, id) &&
+                !EXCLUDED_COURSE_NUMBERS[id.split('-')[1]],
+            ));
+        const catalog = needsCatalog
+          ? await getCourseCatalog().catch(() => null)
+          : previous;
+        if (signal.aborted) return;
+        const metadata = catalog ?? previous;
+        if (!metadata) throw new Error('Course catalog unavailable');
+        if (metadata !== previous) catalogPromiseRef.current = Promise.resolve(metadata);
+        if (snapshot || metadata !== previous) {
+          const statsByCourse =
+            schedule?.statsByCourse ??
+            (process.env.browserCourseData === 'true'
+              ? await getCourseStats()
+              : courseStats);
+          if (signal.aborted) return;
+          setSchedule({ metadata, snapshot: current, statsByCourse });
+          setDataState('ready');
+          setError(null);
+        }
+
         publishedTermsRef.current = { status: 'fresh', index };
         setIndexNotice(null);
-        setStale(false);
+        setStale(!catalog);
         setSemesters((previous) => {
           if (
             previous.length === index.terms.length &&
@@ -853,10 +892,17 @@ export default function ScheduleContent({
           }));
         });
         setLatestAvailableSemester(index.terms[0].term);
-        if (snapshot) setSchedule({ ...schedule, snapshot });
       },
     });
-  }, [activeSemester, initialActiveSemester, isDiscoveringSemester, schedule]);
+  }, [
+    activeSemester,
+    initialActiveSemester,
+    initialSnapshot,
+    isDiscoveringSemester,
+    loading,
+    schedule,
+    courseStats,
+  ]);
 
   // Build specialization options for dropdown (flat list with program prefix)
   const specializationOptions = useMemo(() => {
@@ -1419,7 +1465,7 @@ export default function ScheduleContent({
         )}
 
         {/* Filters */}
-        <Paper p='md' mb='xl' radius='lg' withBorder>
+        <Paper ref={filtersRef} p='md' mb='xl' radius='lg' withBorder>
           <SimpleGrid cols={{ base: 1, sm: 3 }} spacing='md'>
             <Stack gap={4}>
               <Select

@@ -6,7 +6,6 @@ import {
 } from '@/lib/courseData';
 import {
   discoverRegistration,
-  fetchRegistrationSnapshot,
   getCourseRegistrationSections,
 } from './registration';
 
@@ -253,25 +252,21 @@ describe('registration data', () => {
     ).rejects.toThrow('Registration data unavailable for the fallback term Spring 2027');
 
     fetchMock.mockReset();
-    fetchMock.mockRejectedValueOnce(new Error('offline'));
-    await expect(
-      fetchRegistrationSnapshot('202702', new AbortController().signal),
-    ).rejects.toThrow('offline');
+    fetchMock
+      .mockResolvedValueOnce(response(200, index))
+      .mockRejectedValueOnce(new Error('offline'));
+    await expect(discoverRegistration(new AbortController().signal)).rejects.toThrow('offline');
   });
 
-  it('rejects a different term or invalid payload', async () => {
-    fetchMock.mockResolvedValueOnce(
-      response(200, { ...snapshot, term: '202608' }),
+  it.each([
+    { ...snapshot, term: '202608' },
+    { term: '202702', courses: [] },
+  ])('rejects a different term or invalid payload', async (invalid) => {
+    fetchMock
+      .mockResolvedValueOnce(response(200, index))
+      .mockResolvedValueOnce(response(200, invalid));
+    await expect(discoverRegistration(new AbortController().signal)).rejects.toThrow(
+      'Invalid course data',
     );
-    await expect(
-      fetchRegistrationSnapshot('202702', new AbortController().signal),
-    ).rejects.toThrow();
-
-    fetchMock.mockResolvedValueOnce(
-      response(200, { term: '202702', courses: [] }),
-    );
-    await expect(
-      fetchRegistrationSnapshot('202702', new AbortController().signal),
-    ).rejects.toThrow();
   });
 });

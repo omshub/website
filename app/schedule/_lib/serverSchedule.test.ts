@@ -64,6 +64,7 @@ const snapshot = {
     'CS-6200': { courseId: 'CS-6200', sections: [] },
     'CS-9999': { courseId: 'CS-9999', sections: [] },
     'CS-8888': { courseId: 'CS-8888', sections: [] },
+    'CS-7777': { courseId: 'CS-7777', sections: [{ crn: '12345' }] },
   },
 };
 
@@ -91,7 +92,10 @@ describe('getInitialScheduleData', () => {
       publishedTerms,
       snapshot: {
         ...snapshot,
-        courses: { 'CS-6200': { courseId: 'CS-6200', sections: [] } },
+        courses: {
+          'CS-6200': { courseId: 'CS-6200', sections: [] },
+          'CS-7777': snapshot.courses['CS-7777'],
+        },
       },
     });
     expect(mockedRead.mock.calls.map(([path]) => path)).toEqual([

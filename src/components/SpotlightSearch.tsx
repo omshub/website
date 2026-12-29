@@ -248,34 +248,28 @@ export default function SpotlightSearch({ courses: initialCourses }: SpotlightSe
   const [loadState, setLoadState] = useState<'idle' | 'loading' | 'ready' | 'error'>(
     hasInitialCourses ? 'ready' : 'idle'
   );
-  const loadedRef = useRef(hasInitialCourses);
   const requestInFlightRef = useRef(false);
 
   useEffect(() => {
     if (initialCourses && Object.keys(initialCourses).length > 0) {
-      loadedRef.current = true;
       setSimpleCourses(mapInitialCourses(initialCourses));
       setLoadState('ready');
     }
   }, [initialCourses]);
 
   const ensureCoursesLoaded = () => {
-    if (initialCourses && Object.keys(initialCourses).length > 0) return;
-    if (loadedRef.current || requestInFlightRef.current) return;
+    if (hasInitialCourses || requestInFlightRef.current) return;
 
     requestInFlightRef.current = true;
-    setLoadState('loading');
+    if (!simpleCourses.length) setLoadState('loading');
     void fetchSimpleCourses()
       .then((courses) => {
-        requestInFlightRef.current = false;
-        loadedRef.current = true;
         setSimpleCourses(courses);
         setLoadState('ready');
       })
-      .catch((error) => {
+      .catch(() => setLoadState('error'))
+      .finally(() => {
         requestInFlightRef.current = false;
-        console.error('Error fetching courses:', error);
-        setLoadState('error');
       });
   };
 

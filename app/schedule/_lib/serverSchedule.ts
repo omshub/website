@@ -64,9 +64,13 @@ export async function getInitialScheduleData(): Promise<
   const activeSnapshot: TermSnapshot = {
     ...snapshot,
     courses: Object.fromEntries(
-      Object.entries(snapshot.courses).filter(([courseId]) =>
-        Object.hasOwn(activeCatalog, courseId),
-      ),
+      Object.entries(snapshot.courses).filter(([courseId, course]) => {
+        if (Object.hasOwn(catalog, courseId))
+          return Object.hasOwn(activeCatalog, courseId);
+        // A published offering can precede its catalog entry in the shared cache.
+        return course && typeof course === 'object' && 'sections' in course &&
+          Array.isArray(course.sections) && course.sections.length > 0;
+      }),
     ),
   };
 

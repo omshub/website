@@ -296,6 +296,52 @@ describe('ScheduleContent published changes', () => {
     jest.useFakeTimers();
   });
 
+  it('checks hydrated data on filter intent and recovers a lagging catalog without fetching the same term again', async () => {
+    const offering = {
+      courseId: 'CS-6250',
+      sections: [section('22444', 'New Instructor', 10, 10)],
+    };
+    const catalog = {
+      ...metadata,
+      'CS-6250': { ...metadata['CS-6200'], courseId: 'CS-6250', name: 'Networks' },
+    };
+    const { fetchMock, counts } = createFetch({
+      [paths.catalog]: (count) => count === 1 ? response(503) : response(200, catalog),
+      [paths.index]: () => response(200, updatedIndex),
+      [paths.term(futureTerm)]: () => response(200, {
+        ...updated, courses: { ...updated.courses, 'CS-6250': offering },
+      }),
+    });
+    mountSchedule(fetchMock, seeded);
+    expect(row().getByText('90 / 100')).toBeVisible();
+    const search = screen.getByLabelText('Search');
+    search.focus();
+    fireEvent(window, new Event('focus'));
+    await advance(0);
+    expect(counts.get(paths.index)).toBe(1);
+    expect(row().getByText('0 seats left')).toBeVisible();
+    fireEvent.change(search, { target: { value: '22444' } });
+    expect(screen.queryByText('22444')).toBeNull();
+    await advance(5);
+    expect(search).toHaveFocus();
+    expect(screen.getByText('22444')).toBeVisible();
+    expect(counts.get(paths.term(futureTerm))).toBe(1);
+    expect(counts.get(paths.catalog)).toBe(2);
+  });
+
+  it('recovers a missing first snapshot in place without scanning history', async () => {
+    const { fetchMock, counts } = createFetch({
+      [paths.term(futureTerm)]: (count) => count === 1 ? response(404) : response(200, futureData),
+    });
+    mountSchedule(fetchMock);
+    await screen.findByText('No data available');
+    await advance(5);
+    expect(row().getByText('90 / 100')).toBeVisible();
+    expect(counts.get(paths.term(futureTerm))).toBe(2);
+    expect(counts.has(paths.term(pastTerm))).toBe(false);
+    expect(counts.has(paths.term(activeTerm))).toBe(false);
+  });
+
   it('checks only the index until the selected revision advances, keeping filters and focus', async () => {
     const siblingChange = {
       ...publishedTermsIndex,
@@ -312,7 +358,7 @@ describe('ScheduleContent published changes', () => {
     fireEvent.change(search, { target: { value: 'SAT' } });
     fireEvent.click(screen.getByLabelText('Foundational courses only'));
     search.focus();
-    await advance(5);
+    await advance(0);
     expect(counts.get(paths.index)).toBe(1);
     expect(counts.has(paths.term(futureTerm))).toBe(false);
     expect(row().getByText('90 / 100')).toBeVisible();
