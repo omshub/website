@@ -286,6 +286,43 @@ it('keeps browser work local across sign-in until a named private copy is submit
   expect(sessionStorage.length).toBe(0);
 });
 
+it('shows course goals read-only, copies them independently and blocks incompatible private saves', async () => {
+  const initial = openSession();
+  save(initial, editPlan(initial.book, plan));
+  const before = localStorage.getItem(guestKey);
+  const hash =
+    '#plan=v3.203202.1.1.203205.3.203202~2,203205~1,203208~3.cs.ai.1.203202~CS-6200';
+  window.history.replaceState(null, '', `/planner${hash}`);
+  const reader = render(page());
+  expect(screen.getByText('Course goal: 2')).toBeVisible();
+  expect(screen.getByText('Saved course goal: 1')).toBeVisible();
+  expect(screen.getByText('Course goal: 3')).toBeVisible();
+  expect(screen.getByText('No courses placed')).toBeVisible();
+  expect(screen.queryByText('Edit course loads')).toBeNull();
+  expect(localStorage.getItem(guestKey)).toBe(before);
+  click('Make a copy on this device');
+  expect(
+    screen.getByRole('button', { name: 'Save a private copy' }),
+  ).toBeDisabled();
+  click('Edit course loads');
+  change('Course count for Spring 2032', '3');
+  reader.unmount();
+  const copied = render(page());
+  expect(currentPlan(openSession().book).study.targets).toEqual({
+    203202: 3,
+    203205: 1,
+    203208: 3,
+  });
+  expect(openSession().book.plans.cs).toEqual(plan);
+  expect(window.fetch).not.toHaveBeenCalled();
+  await openPrivate();
+  expect(screen.queryByText('Edit course loads')).toBeNull();
+  copied.unmount();
+  window.history.replaceState(null, '', `/planner${hash}`);
+  render(page(false));
+  expect(screen.getByText('Course goal: 2')).toBeVisible();
+});
+
 it('preserves a scheduled browser copy on reload and refuses a lossy private copy', async () => {
   const initial = openSession();
   save(initial, editPlan(initial.book, plan));

@@ -1,4 +1,5 @@
 import { courses, programs } from '../_lib';
+import { terms, type Study } from '../_lib/study';
 import { readPlanLink, shareSnapshot } from '../planLink';
 
 const item = { term: '202702', courseId: 'CS-6515', completed: false };
@@ -91,6 +92,52 @@ test('moving a course to another semester changes the link and the recovered tim
   expect(readPlanLink(moved?.hash ?? '')?.items).toEqual([
     { ...item, term: '202705' },
   ]);
+});
+
+test('shares dated goals, including paused and empty semesters, without private state', () => {
+  const study: Study = {
+    start: '202702',
+    pace: 1,
+    breaks: ['202705'],
+    targets: { 202702: 2, 202705: 1, 202802: 3 },
+  };
+  const link = shareSnapshot({
+    ...plan,
+    study,
+    items: [{ ...item, completed: true }],
+    target: 42,
+    shortlist: ['CS-6200'],
+  });
+  expect(link?.hash).toBe(
+    '#plan=v3.202702.1.1.202705.3.202702~2,202705~1,202802~3.cs.ai.1.202702~CS-6515',
+  );
+  expect(readPlanLink(link?.hash ?? '')).toEqual({ ...plan, study });
+  const all = {
+    ...plan,
+    items: [],
+    study: {
+      ...study,
+      targets: Object.fromEntries(terms.map((term) => [term, 2 as const])),
+    },
+  };
+  expect(readPlanLink(shareSnapshot(all)?.hash ?? '')).toEqual(all);
+  expect(
+    shareSnapshot({ ...all, study: { ...all.study, breaks: terms } }),
+  ).toBeNull();
+  for (const field of [
+    '0.',
+    '1.',
+    '2.202702~2',
+    '2.202702~2,202702~3',
+    '1.202705~2,202802~3',
+    '1.202712~1',
+    '1.202702~2~owner',
+    '1.202702~01',
+    '1.202702~4',
+    '1.__proto__~1',
+  ]) {
+    expect(readPlanLink(`#plan=v3.202702.1.0..${field}.cs.ai.0`)).toBeNull();
+  }
 });
 
 test('shares intentional breaks and pace without private state or partial imports', () => {

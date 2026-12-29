@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import type { Plan, Progress } from './_lib';
 import { project, seasons, terms, toggleBreak, type Study } from './_lib/study';
+import CoursePattern from './CoursePattern';
 import { studyLoad, type Workloads } from './_lib/workload';
 import type { Estimate } from './PlanCost';
 import type { Placement } from './usePlacement';
@@ -36,8 +37,9 @@ export default function ProgramMap({
   jump: (term: string) => void;
   edit?: (study: Study, message: string) => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const { start, pace, breaks } = study;
+  const [mode, setMode] = useState<'view' | 'breaks' | 'loads'>('view');
+  const { start, pace, breaks, targets } = study;
+  const targetTerms = Object.keys(targets ?? {});
   const result = useMemo(
     () => project(plan, progress, study, current),
     [plan, progress, study, current],
@@ -48,9 +50,28 @@ export default function ProgramMap({
     estimate.semesters.map((semester) => [semester.term, semester]),
   );
   const shown = new Set([year, start.slice(0, 4)]);
-  for (const term of [...semesters.keys(), ...projected.keys(), ...breaks])
+  for (const term of [
+    ...semesters.keys(),
+    ...projected.keys(),
+    ...breaks,
+    ...targetTerms,
+  ])
     shown.add(term.slice(0, 4));
   const rows = [...shown].sort();
+
+  function setCount(term: string, value: number) {
+    if (!edit) return;
+    const counts = { ...targets };
+    if (value === 1 || value === 2 || value === 3) counts[term] = value;
+    else delete counts[term];
+    const next = { ...study };
+    if (Object.keys(counts).length) next.targets = counts;
+    else delete next.targets;
+    edit(
+      next,
+      `${getTermLabel(term)} course goal: ${value || `Auto (${pace})`}. Courses kept.`,
+    );
+  }
   const { dragging } = placement;
   const additions =
     dragging && Array.from(dragging.ids, (courseId) => ({ courseId }));
@@ -117,6 +138,18 @@ export default function ProgramMap({
       <p className={edit ? styles.printOnly : styles.caption}>
         Start: {getTermLabel(start)} · Pace: {pace}{' '}
         {pace === 1 ? 'course' : 'courses'} per term
+        {targets && (
+          <>
+            <br />
+            Course goals:{' '}
+            {targetTerms
+              .map(
+                (term) =>
+                  `${getTermLabel(term)}: ${targets[term]}${breaks.includes(term) ? ' (off)' : ''}`,
+              )
+              .join(' · ')}
+          </>
+        )}
       </p>
       {!edit && (
         <p className={styles.caption}>
@@ -125,20 +158,32 @@ export default function ProgramMap({
       )}
       <div className={styles.mapBar}>
         <p className={styles.caption}>
-          {editing
-            ? 'Select an open term to take it off, or an off term to reopen it. Move courses first.'
-            : 'Choose a semester to view it. Open terms are available, not breaks.'}
+          {mode === 'breaks' &&
+            'Select an open term to take it off, or an off term to reopen it. Move courses first.'}
+          {mode === 'view' &&
+            'Choose a semester to view it. Open terms are available, not breaks.'}
+          {mode === 'loads' &&
+            `Choose counts in the grid or apply a pattern. Auto follows your study pace (${pace}). Other counts stay fixed.`}
         </p>
         {edit && (
           <button
             type='button'
-            aria-pressed={editing}
-            onClick={() => setEditing(!editing)}
+            aria-pressed={mode === 'loads'}
+            onClick={() => setMode(mode === 'loads' ? 'view' : 'loads')}
           >
-            {editing ? 'Done editing breaks' : 'Edit breaks'}
+            {mode === 'loads' ? 'Done editing loads' : 'Edit course loads'}
           </button>
         )}
-        {edit && editing && available.length > 0 && (
+        {edit && (
+          <button
+            type='button'
+            aria-pressed={mode === 'breaks'}
+            onClick={() => setMode(mode === 'breaks' ? 'view' : 'breaks')}
+          >
+            {mode === 'breaks' ? 'Done editing breaks' : 'Edit breaks'}
+          </button>
+        )}
+        {edit && mode === 'breaks' && available.length > 0 && (
           <button
             type='button'
             onClick={() =>
@@ -152,6 +197,14 @@ export default function ProgramMap({
           </button>
         )}
       </div>
+      {edit && mode === 'loads' && (
+        <CoursePattern
+          key={start}
+          study={study}
+          calendar={result}
+          edit={edit}
+        />
+      )}
       <div className={styles.grid}>
         <div className={styles.mapRow}>
           <span />
@@ -191,8 +244,42 @@ export default function ProgramMap({
                 unfilled ||
                 (off ? 'Off' : term < start ? 'Before start' : 'Open');
               const mixed = placed && unfilled;
+              const custom = targets?.[term];
+              const excess = -result.capacity(term);
+              const load =
+                custom || excess > 0
+                  ? `${custom && (off || done) ? 'Saved' : 'Goal'} ${custom ?? pace}`
+                  : '';
+              const over = excess > 0 ? `Over by ${excess}` : '';
+              const summary = [status, mixed && unfilled, load, over]
+                .filter(Boolean)
+                .join(', ');
+              if (edit && mode === 'loads' && !off && !done && !dragging) {
+                return (
+                  <label key={term} className={styles.courseLoad}>
+                    <select
+                      aria-label={`Course count for ${label}`}
+                      aria-describedby={`load-${term}`}
+                      value={custom ?? ''}
+                      onChange={(event) =>
+                        setCount(term, Number(event.currentTarget.value))
+                      }
+                    >
+                      <option value=''>Auto</option>
+                      <option value='1'>1</option>
+                      <option value='2'>2</option>
+                      <option value='3'>3</option>
+                    </select>
+                    <span id={`load-${term}`}>
+                      {status}
+                      {mixed && ` · ${unfilled}`}
+                      {over && ` · ${over}`}
+                    </span>
+                  </label>
+                );
+              }
               const action =
-                editing && edit
+                mode === 'breaks' && edit
                   ? off
                     ? 'Reopen'
                     : items.length
@@ -208,9 +295,10 @@ export default function ProgramMap({
                   data-drop-target={drop || undefined}
                   data-state={off ? 'off' : items.length ? 'occupied' : 'open'}
                   data-forecast={forecast}
-                  aria-label={`${action} ${label}: ${status}${mixed ? `, ${unfilled}` : ''}`}
+                  aria-label={`${action} ${label}: ${summary}`}
                   onClick={() => {
-                    if (!edit || !editing || items.length) return jump(term);
+                    if (!edit || mode !== 'breaks' || items.length)
+                      return jump(term);
                     const next = toggleBreak(plan, study, term);
                     if (next.study)
                       edit(
@@ -223,6 +311,8 @@ export default function ProgramMap({
                     ? `Drop · ${studyLoad(additions, workloads).label}`
                     : status}
                   {mixed && <span>{unfilled}</span>}
+                  {load && <strong className={styles.goal}>{load}</strong>}
+                  {over && <span>{over}</span>}
                 </button>
               );
             })}
@@ -271,8 +361,10 @@ export default function ProgramMap({
           Each matched course fills one requirement slot, regardless of credits.
           Planned courses count once. We fill remaining slots at your pace from
           the later of your start or the current semester, after completed
-          terms. Placed courses use capacity. Off terms stay empty. The estimate
-          stops when requirements are covered, even if you have later extras.
+          terms. A course goal replaces the pace for that semester. Placed
+          courses use those spots, even if you go over the goal. Off terms stay
+          empty. The estimate stops when requirements are covered, even if you
+          have later extras.
         </p>
         {result.practicum && (
           <p>

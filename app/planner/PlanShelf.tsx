@@ -280,8 +280,8 @@ export default function PlanShelf({
             </button>
             {plan.study && (
               <span>
-                Private copies don’t support start, pace or breaks. Keep this
-                plan in your browser or share a snapshot.
+                Private copies don’t support start, pace, course goals or
+                breaks. Keep this plan in your browser or share a snapshot.
               </span>
             )}
             {active && (
