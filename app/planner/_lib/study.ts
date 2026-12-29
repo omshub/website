@@ -1,9 +1,12 @@
 import { getProgress, type Plan, type Progress } from './index';
 
+export type Pace = 1 | 2 | 3;
+
 export type Study = {
   start: string;
-  pace: 1 | 2 | 3;
+  pace: Pace;
   breaks: string[];
+  targets?: Record<string, Pace>;
 };
 
 export const years = Array.from({ length: 100 }, (_, i) => String(2000 + i));
@@ -11,6 +14,41 @@ export const seasons = ['02', '05', '08'];
 export const terms = years.flatMap((year) =>
   seasons.map((code) => year + code),
 );
+
+export const patternLimit = 18;
+
+export type StudyWindow = {
+  from: string;
+  skip: (term: string) => string | undefined;
+};
+
+export function previewPattern(input: string, { from, skip }: StudyWindow) {
+  const text = input.replace(/\s/g, '');
+  if (!/^[123]+(?:[,;/–-][123]+)*$/.test(text))
+    return { error: 'Enter 1, 2 or 3 per semester. Try 2112 or 2, 1, 1, 2.' };
+  const digits = text.replace(/[^123]/g, '');
+  if (digits.length > patternLimit)
+    return { error: `Use at most ${patternLimit} semesters per pattern.` };
+  const targets: Record<string, Pace> = {};
+  const preview = [];
+  let index = 0;
+  for (const term of terms) {
+    if (term < from) continue;
+    const reason = skip(term);
+    if (reason) {
+      preview.push({ term, reason });
+      continue;
+    }
+    const digit = digits[index++];
+    const load: Pace = digit === '1' ? 1 : digit === '2' ? 2 : 3;
+    targets[term] = load;
+    preview.push({ term, load });
+    if (index === digits.length) return { targets, preview };
+  }
+  return {
+    error: 'Not enough open semesters through Fall 2099. Shorten the pattern.',
+  };
+}
 
 export function firstPlacement(plan: Plan) {
   return plan.items.reduce(
@@ -66,7 +104,7 @@ export function project(
   study: Study,
   current: string,
 ) {
-  const { start, pace, breaks } = study;
+  const { start, pace, breaks, targets } = study;
   const { decisions } = progress;
   const total = decisions.reduce((n, d) => n + d.required, 0);
   const completed = decisions.reduce((n, d) => n + d.completed.length, 0);
@@ -76,10 +114,11 @@ export function project(
     (d) => d.id === 'practicum' && !d.matched.length,
   );
   const loads = new Map<string, number>();
-  const unavailable = new Set(breaks);
+  const unavailable = new Map<string, 'Off' | 'Completed'>();
+  for (const term of breaks) unavailable.set(term, 'Off');
   for (const { term, completed } of plan.items) {
     loads.set(term, (loads.get(term) ?? 0) + 1);
-    if (completed) unavailable.add(term);
+    if (completed) unavailable.set(term, 'Completed');
   }
   const occupied = [...loads.keys()].sort();
   const first = occupied[0] && occupied[0] < start ? occupied[0] : start;
@@ -91,19 +130,23 @@ export function project(
         : last,
     '',
   );
+  const from = start > current ? start : current;
+  function skip(term: string) {
+    return (
+      unavailable.get(term) ??
+      (term <= lastDone ? 'Before completion' : undefined)
+    );
+  }
+  function capacity(term: string) {
+    return (targets?.[term] ?? pace) - (loads.get(term) ?? 0);
+  }
   const projected = new Map<string, number>();
   let left = remaining - Number(practicum);
   let needsPracticum = practicum;
   let finish = fixed;
   for (const term of terms) {
     if (!left && !needsPracticum) break;
-    if (
-      term < start ||
-      term < current ||
-      term <= lastDone ||
-      unavailable.has(term)
-    )
-      continue;
+    if (term < from || skip(term)) continue;
     if (!left) {
       if (term <= fixed || loads.has(term)) continue;
       projected.set(term, 1);
@@ -111,7 +154,7 @@ export function project(
       needsPracticum = false;
       break;
     }
-    const slots = Math.min(left, pace - (loads.get(term) ?? 0));
+    const slots = Math.min(left, capacity(term));
     if (slots <= 0) continue;
     projected.set(term, slots);
     left -= slots;
@@ -123,7 +166,11 @@ export function project(
   if (matched > completed) {
     const counted = new Set(decisions.flatMap((decision) => decision.matched));
     for (const item of plan.items) {
-      if (!item.completed && item.term <= end && counted.has(item.courseId))
+      if (
+        !unavailable.has(item.term) &&
+        item.term <= end &&
+        counted.has(item.courseId)
+      )
         active.add(item.term);
     }
   }
@@ -140,6 +187,9 @@ export function project(
     remaining,
     practicum,
     projected,
+    from,
+    skip,
+    capacity,
     finish: beyond || !total ? null : finish,
     active: active.size,
     longBreak,

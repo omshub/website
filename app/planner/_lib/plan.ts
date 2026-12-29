@@ -1,7 +1,7 @@
 import { courses, formerIds } from './courses';
 import { programs, type ProgramId } from './curriculum';
 import type { Plan, PlanItem } from './index';
-import { terms } from './study';
+import { terms, type Pace, type Study } from './study';
 
 const ids = new Set(courses.map(({ id }) => id));
 const fields = ['program', 'track', 'items', 'shortlist', 'target', 'study'];
@@ -85,9 +85,9 @@ export function recoverPlan(value: unknown, program: ProgramId) {
   if ('study' in saved) {
     const study = saved.study;
     if (!record(study)) return { plan, valid: false };
-    const { start, pace, breaks } = study;
+    const { start, pace, breaks, targets } = study;
     if (
-      Object.keys(study).length !== 3 ||
+      Object.keys(study).length !== ('targets' in study ? 4 : 3) ||
       typeof start !== 'string' ||
       !terms.includes(start) ||
       (pace !== 1 && pace !== 2 && pace !== 3) ||
@@ -98,7 +98,25 @@ export function recoverPlan(value: unknown, program: ProgramId) {
       plan.items.some((item) => breaks.includes(item.term))
     )
       return { plan, valid: false };
-    plan.study = { start, pace, breaks: [...breaks].sort() };
+    const settings: Study = { start, pace, breaks: [...breaks].sort() };
+    if ('targets' in study) {
+      const parsed: Record<string, Pace> = {};
+      if (!record(targets)) return { plan, valid: false };
+      const keys = Object.keys(targets);
+      if (!keys.length || keys.length > terms.length)
+        return { plan, valid: false };
+      for (const term of keys) {
+        const value = targets[term];
+        if (
+          !terms.includes(term) ||
+          (value !== 1 && value !== 2 && value !== 3)
+        )
+          return { plan, valid: false };
+        parsed[term] = value;
+      }
+      settings.targets = parsed;
+    }
+    plan.study = settings;
   }
   return { plan, valid };
 }

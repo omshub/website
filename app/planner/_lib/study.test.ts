@@ -2,6 +2,7 @@ import { getProgress, programs, type Plan } from './index';
 import { place } from './placement';
 import { parseBrowserPlan, parsePlan, recoverPlan } from './plan';
 import {
+  previewPattern,
   project,
   studySettings,
   terms,
@@ -19,6 +20,149 @@ const item = (courseId: string, term: string, completed = false) => ({
 function estimate(source: Plan, settings = study) {
   return project(source, getProgress(source), settings, '203102');
 }
+
+it('applies four calendar targets once, even when a count matches the original default', () => {
+  const spring = { ...study, start: '203102' };
+  const calendar = estimate(plan, spring);
+  for (const input of ['2112', '2 1 1 2', '2, 1, 1, 2', '2/1-1;2']) {
+    const { targets } = previewPattern(input, calendar);
+    expect(targets).toEqual({ 203102: 2, 203105: 1, 203108: 1, 203202: 2 });
+    const settings = { ...spring, targets };
+    const result = estimate(plan, settings);
+    expect([...result.projected]).toEqual([
+      ['203102', 2],
+      ['203105', 1],
+      ['203108', 1],
+      ['203202', 2],
+      ['203205', 1],
+      ['203208', 1],
+      ['203302', 1],
+      ['203305', 1],
+    ]);
+    expect(result).toMatchObject({
+      active: 8,
+      finish: '203305',
+      remaining: 10,
+    });
+    expect(estimate(plan, { ...settings, pace: 2 })).toMatchObject({
+      active: 6,
+      finish: '203208',
+    });
+    expect(estimate(plan, { ...settings, start: '203205' })).toMatchObject({
+      active: 10,
+      finish: '203505',
+    });
+  }
+});
+
+it('skips completed and off semesters without shifting stored targets or counting closed terms', () => {
+  const source = {
+    ...plan,
+    items: [item('CS-6200', '203108', true), item('CS-6210', '203108')],
+  };
+  const settings = {
+    ...study,
+    breaks: ['203205'],
+    targets: { 203108: 3, 203205: 2 },
+  } satisfies Study;
+  const result = estimate(source, settings);
+  expect(result.active).toBe(8);
+  expect(result.projected.has('203108')).toBe(false);
+  expect(result.projected.has('203205')).toBe(false);
+  expect(previewPattern('2112', result)).toMatchObject({
+    targets: { 203202: 2, 203208: 1, 203302: 1, 203305: 2 },
+    preview: [
+      { term: '203108', reason: 'Completed' },
+      { term: '203202', load: 2 },
+      { term: '203205', reason: 'Off' },
+      { term: '203208', load: 1 },
+      { term: '203302', load: 1 },
+      { term: '203305', load: 2 },
+    ],
+  });
+  expect(
+    estimate(source, { ...settings, breaks: [] }).projected.get('203205'),
+  ).toBe(2);
+  const almostFull = estimate(plan, {
+    ...study,
+    start: '209905',
+    breaks: ['209905'],
+  });
+  expect(previewPattern('2', almostFull).targets).toEqual({ 209908: 2 });
+  expect(previewPattern('21', almostFull).targets).toBeUndefined();
+});
+
+it('counts placed courses against capacity and ignores trailing targets for coverage and practicum', () => {
+  const source = {
+    ...plan,
+    items: [
+      item('CS-6200', '203108'),
+      item('CS-6210', '203108'),
+      item('CS-6250', '203202'),
+    ],
+  };
+  const settings: Study = {
+    ...study,
+    targets: { 203108: 1, 203202: 3, 209908: 3 },
+  };
+  const result = estimate(source, settings);
+  expect(result.capacity('203108')).toBe(-1);
+  expect(result.projected.has('203108')).toBe(false);
+  expect(result.projected.get('203202')).toBe(2);
+  expect(result).toMatchObject({
+    active: 7,
+    matched: 3,
+    finish: '203308',
+    longSpan: false,
+  });
+  const dense: Study = {
+    ...study,
+    targets: {
+      203108: 3,
+      203202: 3,
+      203205: 3,
+      203208: 3,
+      203302: 3,
+      209908: 3,
+    },
+  };
+  for (const [program, track, finish] of [
+    ['cy', 'security', '203208'],
+    ['a', 'tools', '203302'],
+  ] as const) {
+    const forecast = estimate({ ...plan, program, track }, dense);
+    expect(forecast.finish).toBe(finish);
+    expect(forecast.projected.get(finish)).toBe(1);
+    expect(forecast.projected.has('209908')).toBe(false);
+  }
+});
+
+it('keeps invalid target maps out of drafts and private storage', () => {
+  const local = {
+    ...plan,
+    study: { ...study, targets: { 203108: 2 } },
+  } satisfies Plan;
+  expect(parseBrowserPlan(local)).toEqual(local);
+  expect(parsePlan(local)).toBeNull();
+  for (const targets of [
+    null,
+    {},
+    [],
+    [2],
+    { 203108: '1' },
+    { 203108: 0 },
+    { 203108: 4 },
+    { 203108: 1.5 },
+    { 203108: 2, 210002: 1 },
+    { 203107: 1 },
+    { owner: 1 },
+    { constructor: 1 },
+  ]) {
+    const bad = { ...plan, study: { ...study, targets } };
+    expect(parseBrowserPlan(bad)).toBeNull();
+    expect(recoverPlan(bad, 'cs').valid).toBe(false);
+  }
+});
 
 it('uses real slots for every track, reserving the unplaced practicum for a separate semester', () => {
   for (const { id, tracks, credits } of Object.values(programs)) {

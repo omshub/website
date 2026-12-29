@@ -25,6 +25,7 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
   const track = program.tracks.find(({ id }) => id === plan.track);
   const terms: Record<string, PlanItem[]> = {};
   for (const term of plan.study?.breaks ?? []) terms[term] = [];
+  for (const term of Object.keys(plan.study?.targets ?? {})) terms[term] = [];
   for (const item of plan.items) {
     (terms[item.term] ??= []).push(item);
   }
@@ -55,17 +56,26 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
         {Object.entries(terms)
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([term, items]) => {
+            const target = plan.study?.targets?.[term];
+            const off = plan.study?.breaks.includes(term);
+            const goal = target && (
+              <dd>
+                {off ? 'Saved course goal' : 'Course goal'}: {target}
+              </dd>
+            );
             if (!items.length)
               return (
                 <div key={term} className={styles.semester}>
                   <dt>{getTermLabel(term)}</dt>
-                  <dd>Semester off</dd>
+                  <dd>{off ? 'Semester off' : 'No courses placed'}</dd>
+                  {goal}
                 </div>
               );
             const { known, label } = studyLoad(items, workloads);
             return (
               <div key={term} className={styles.semester}>
                 <dt>{getTermLabel(term)}</dt>
+                {goal}
                 <dd>
                   <b>{label}</b> · Averages: {known} of {items.length}{' '}
                   {items.length === 1 ? 'course' : 'courses'}
@@ -182,7 +192,8 @@ export function SharePlan({ plan, workloads }: SnapshotProps) {
                 <p>
                   Only the program,{' '}
                   {plan.program === 'cs' ? 'specialization' : 'track'},
-                  {plan.study && ' start, pace, breaks,'} semesters and course
+                  {plan.study && ' start, pace, breaks,'}
+                  {plan.study?.targets && ' course goals,'} semesters and course
                   codes below are in the link. Completed courses appear without
                   their status.
                 </p>
