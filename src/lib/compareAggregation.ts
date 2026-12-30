@@ -1,13 +1,13 @@
 import {
   COMPARE_MAX_COURSES,
+  parseCompareCatalog,
   parseCompareSelection,
+  readCompareCatalogEntry,
   type CompareCatalog,
-  type CompareCatalogEntry,
   type CompareSelection,
 } from './compareSelection';
 import {
   isCompareSemester,
-  type CompareCourseOption,
   type CompareCourseRow,
   type CompareLogistics,
   type ComparePayload,
@@ -34,13 +34,6 @@ export interface CompareServiceDeps {
   ): Promise<CompareReviewRow[] | CompareReviewReadResult>;
 }
 
-export interface ComparePageData {
-  catalog: CompareCourseOption[];
-  selection: CompareSelection;
-  compare: ComparePayload | null;
-  catalogAvailable: boolean;
-}
-
 export type CompareStrictResult =
   | { ok: true; payload: ComparePayload }
   | { ok: false; status: 400 | 503; error: string };
@@ -52,67 +45,19 @@ const SEMESTER_RANK: Record<CompareSemester, number> = {
 };
 const PUBLISHED_TERM_PATTERN = /^\d{4}(?:02|05|08)$/;
 
-function readEntry(
-  value: unknown,
-  key: string,
-): CompareCatalogEntry | undefined {
-  if (!isRecord(value)) return undefined;
-  const entry = value[key];
-  if (!isRecord(entry)) return undefined;
-  return {
-    courseId: typeof entry.courseId === 'string' ? entry.courseId : undefined,
-    name: typeof entry.name === 'string' ? entry.name : undefined,
-    isDeprecated:
-      typeof entry.isDeprecated === 'boolean' ? entry.isDeprecated : undefined,
-    url: typeof entry.url === 'string' ? entry.url : null,
-    isFoundational: entry.isFoundational === true,
-  };
-}
-
-function parseCatalog(value: unknown): CompareCatalog | null {
-  if (!isRecord(value)) return null;
-  const catalog: CompareCatalog = {};
-  let count = 0;
-  for (const key of Object.keys(value)) {
-    const entry = readEntry(value, key);
-    if (!entry) continue;
-    catalog[key] = entry;
-    count += 1;
-  }
-  return count > 0 ? catalog : null;
-}
-
-function buildCatalogOptions(catalog: CompareCatalog): CompareCourseOption[] {
-  const options: CompareCourseOption[] = [];
-  for (const [key, entry] of Object.entries(catalog)) {
-    if (
-      !entry ||
-      entry.isDeprecated !== false ||
-      entry.courseId !== key ||
-      typeof entry.name !== 'string' ||
-      entry.name.trim() === ''
-    ) {
-      continue;
-    }
-    options.push({ courseId: key, name: entry.name });
-  }
-  options.sort(
-    (a, b) =>
-      a.name.localeCompare(b.name) || a.courseId.localeCompare(b.courseId),
-  );
-  return options;
-}
-
-interface StatsEntry {
+export interface CompareStatsEntry {
   numReviews: number | null;
   avgWorkload: number | null;
   avgDifficulty: number | null;
   avgOverall: number | null;
 }
 
-function parseStats(value: unknown): Record<string, StatsEntry> {
+export type CompareStats = Record<string, CompareStatsEntry>;
+
+/** Parse public stats while retaining null/unknown values separately from 0. */
+export function parseCompareStats(value: unknown): CompareStats {
   if (!isRecord(value)) return {};
-  const stats: Record<string, StatsEntry> = {};
+  const stats: CompareStats = {};
   for (const [key, raw] of Object.entries(value)) {
     if (!isRecord(raw)) continue;
     const numReviews =
@@ -245,7 +190,7 @@ export function aggregateCompareLogistics(
 export function buildComparePayload(input: {
   ids: readonly string[];
   catalog: CompareCatalog;
-  stats: Record<string, StatsEntry>;
+  stats: CompareStats;
   statsAvailable: boolean;
   reviewRows: readonly CompareReviewRow[];
   reviewDataAvailable: boolean;
@@ -277,7 +222,7 @@ export function buildComparePayload(input: {
   }
 
   const courses: CompareCourseRow[] = ids.map((courseId) => {
-    const entry = readEntry(catalog, courseId);
+    const entry = readCompareCatalogEntry(catalog, courseId);
     const stat = statsAvailable ? stats[courseId] : undefined;
     const courseRows = reviewDataAvailable
       ? (rowsByCourse.get(courseId) ?? [])
@@ -322,7 +267,7 @@ export function buildComparePayload(input: {
 
 /**
  * Create the compare data service with injectable readers so the same compact
- * batch flow serves the server-rendered page and the client API.
+ * batch flow serves the legacy redirect and the client API.
  */
 export function createCompareService(deps: CompareServiceDeps) {
   async function safeRead(path: string) {
@@ -336,7 +281,7 @@ export function createCompareService(deps: CompareServiceDeps) {
   async function readCatalog(): Promise<CompareCatalog | null> {
     const result = await safeRead('static/courses.json');
     if (result?.status !== 200) return null;
-    return parseCatalog(result.data);
+    return parseCompareCatalog(result.data);
   }
 
   async function readReviews(ids: string[]) {
@@ -374,7 +319,7 @@ export function createCompareService(deps: CompareServiceDeps) {
     ]);
 
     const statsAvailable = statsResult?.status === 200;
-    const stats = statsAvailable ? parseStats(statsResult?.data) : {};
+    const stats = statsAvailable ? parseCompareStats(statsResult?.data) : {};
 
     let schedule: { term: string; termName: string } | null = null;
     let snapshot: unknown = null;
@@ -400,34 +345,6 @@ export function createCompareService(deps: CompareServiceDeps) {
       schedule,
       snapshot,
     });
-  }
-
-  async function loadPage(
-    coursesParam: string | string[] | null | undefined,
-  ): Promise<ComparePageData> {
-    const catalog = await readCatalog();
-    if (!catalog) {
-      return {
-        catalog: [],
-        selection: { ids: [], issues: [] },
-        compare: null,
-        catalogAvailable: false,
-      };
-    }
-    const selection = parseCompareSelection(coursesParam ?? null, catalog);
-    const options = buildCatalogOptions(catalog);
-
-    if (selection.ids.length === 0) {
-      return {
-        catalog: options,
-        selection,
-        compare: null,
-        catalogAvailable: true,
-      };
-    }
-
-    const compare = await loadSelection(selection.ids, catalog);
-    return { catalog: options, selection, compare, catalogAvailable: true };
   }
 
   async function loadStrict(raw: string): Promise<CompareStrictResult> {
@@ -464,5 +381,13 @@ export function createCompareService(deps: CompareServiceDeps) {
     return { ok: true, payload };
   }
 
-  return { loadPage, loadStrict };
+  async function loadLegacySelection(
+    coursesParam: string | string[] | null | undefined,
+  ): Promise<CompareSelection | null> {
+    const catalog = await readCatalog();
+    if (!catalog) return null;
+    return parseCompareSelection(coursesParam ?? null, catalog);
+  }
+
+  return { loadStrict, loadLegacySelection };
 }

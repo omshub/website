@@ -12,6 +12,7 @@ import {
   courseUrl,
   pageTitle,
 } from '@/lib/siteMetadata';
+import { COURSE_COMPARE_QUERY_PARAM } from '@/lib/compareSelection';
 import { TCourseId } from '@/lib/types';
 import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
 import { CourseSchema, BreadcrumbSchema } from '@/components/StructuredData';
@@ -28,9 +29,21 @@ interface CoursePageProps {
   params: Promise<{ courseid: string }>;
 }
 
+interface CoursePageMetadataProps extends CoursePageProps {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}
+
 // Generate dynamic metadata for SEO
-export async function generateMetadata({ params }: CoursePageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: CoursePageMetadataProps): Promise<Metadata> {
   const { courseid } = await params;
+  const query = searchParams ? await searchParams : {};
+  const hasCompareQuery = Object.prototype.hasOwnProperty.call(
+    query,
+    COURSE_COMPARE_QUERY_PARAM,
+  );
   if (process.env.browserCourseData === 'true') {
     return {
       title: courseid,
@@ -46,7 +59,7 @@ export async function generateMetadata({ params }: CoursePageProps): Promise<Met
   ]);
   const allCourseData = mapDynamicCoursesDataToCourses(
     allCourseDataDynamic,
-    coursesDataStatic
+    coursesDataStatic,
   );
   const course = allCourseData[courseId];
 
@@ -126,7 +139,7 @@ export async function generateMetadata({ params }: CoursePageProps): Promise<Met
     alternates: {
       canonical,
     },
-    robots: INDEXABLE_ROBOTS,
+    robots: hasCompareQuery ? { index: false, follow: true } : INDEXABLE_ROBOTS,
   };
 }
 
@@ -148,10 +161,12 @@ export default async function CoursePage({ params }: CoursePageProps) {
   const { courseid } = await params;
   const courseId = courseid as TCourseId;
 
-  const reviews = getPublicReviewsPage({ courseId, limit: PAGE_SIZE }).catch((error) => {
-    console.error('Unable to load public course reviews:', error);
-    return EMPTY_PUBLIC_REVIEW_PAGE;
-  });
+  const reviews = getPublicReviewsPage({ courseId, limit: PAGE_SIZE }).catch(
+    (error) => {
+      console.error('Unable to load public course reviews:', error);
+      return EMPTY_PUBLIC_REVIEW_PAGE;
+    },
+  );
   if (process.env.browserCourseData === 'true') {
     const page = await reviews;
     return (
@@ -164,14 +179,11 @@ export default async function CoursePage({ params }: CoursePageProps) {
     );
   }
 
-  const [allCourseDataDynamic, coursesDataStatic, reviewPage] = await Promise.all([
-    getCourseStats(),
-    getCoursesDataStatic(),
-    reviews,
-  ]);
+  const [allCourseDataDynamic, coursesDataStatic, reviewPage] =
+    await Promise.all([getCourseStats(), getCoursesDataStatic(), reviews]);
   const allCourseData = mapDynamicCoursesDataToCourses(
     allCourseDataDynamic,
-    coursesDataStatic
+    coursesDataStatic,
   );
   const currentCourseData = allCourseData[courseId];
 
@@ -181,7 +193,8 @@ export default async function CoursePage({ params }: CoursePageProps) {
 
   // Convert reviews to array format
   const initialReviews = mapSupabaseReviewsToArray(reviewPage.reviews);
-  const totalReviewCount = currentCourseData.numReviews || initialReviews.length;
+  const totalReviewCount =
+    currentCourseData.numReviews || initialReviews.length;
   const initialHasMore = reviewPage.hasMore;
 
   // Breadcrumb data for structured data

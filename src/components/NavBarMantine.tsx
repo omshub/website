@@ -38,7 +38,6 @@ import {
   IconInfoCircle,
   IconUser,
   IconCheck,
-  IconTable,
 } from '@tabler/icons-react';
 import { useAuth } from '@/context/AuthContext';
 import { usePrivatePlanAccess } from '@/context/PrivatePlanAccess';
@@ -50,7 +49,6 @@ import tools from './StudentTools.module.css';
 const navLinks = [
   { label: 'Recents', href: '/recents', icon: IconClock },
   { label: 'Schedule', href: '/schedule', icon: IconCalendar },
-  { label: 'Compare', href: '/compare', icon: IconTable },
   ...studentResourceLinks,
   { label: 'About', href: '/about', icon: IconInfoCircle },
 ];
@@ -361,7 +359,7 @@ export function NavBarMantine() {
                         <Menu.Item
                           leftSection={<IconListCheck size={16} aria-hidden />}
                           component={SiteLink}
-                          href="/planner#saved"
+                          href='/planner#saved'
                         >
                           My Plans
                         </Menu.Item>
@@ -534,13 +532,13 @@ export function NavBarMantine() {
               {privatePlans && !user.is_anonymous && (
                 <Button
                   component={SiteLink}
-                  href="/planner#saved"
-                  variant="light"
-                  c="var(--mantine-color-text)"
+                  href='/planner#saved'
+                  variant='light'
+                  c='var(--mantine-color-text)'
                   h={44}
                   leftSection={<IconListCheck size={18} aria-hidden />}
                   fullWidth
-                  justify="flex-start"
+                  justify='flex-start'
                   onClick={closeDrawer}
                 >
                   My Plans

@@ -168,10 +168,7 @@ it('keeps the same navigation controls when leaving and returning to student too
     expect(
       banner.getByRole('button', { name: 'Search courses' }),
     ).toBeEnabled();
-    expect(banner.getByRole('link', { name: 'Compare' })).toHaveAttribute(
-      'href',
-      '/compare',
-    );
+    expect(banner.queryByRole('link', { name: 'Compare' })).toBeNull();
     expect(banner.queryByRole('button', { name: /GitHub/ })).toBeNull();
     expect(banner.getByRole('link', { current: 'page' })).toHaveAttribute(
       'href',
@@ -193,10 +190,7 @@ it('keeps the same navigation controls when leaving and returning to student too
     await screen.findByRole('dialog', { name: 'Navigation' }),
   );
   expect(drawer.getByRole('button', { name: 'Search courses' })).toBeEnabled();
-  expect(drawer.getByRole('link', { name: 'Compare' })).toHaveAttribute(
-    'href',
-    '/compare',
-  );
+  expect(drawer.queryByRole('link', { name: 'Compare' })).toBeNull();
   expect(drawer.getByRole('link', { current: 'page' })).toHaveAttribute(
     'href',
     '/about',
@@ -222,7 +216,7 @@ it('closes the drawer at the desktop breakpoint and leaves it closed on return',
     burger.focus();
     fireEvent.click(burger);
     const menu = await screen.findByRole('dialog', { name: 'Navigation' });
-    within(menu).getByRole('link', { name: 'Compare' }).focus();
+    within(menu).getByRole('link', { name: 'Schedule' }).focus();
 
     rerender(nav(desktop));
     await waitFor(() => expect(menu).not.toBeInTheDocument());

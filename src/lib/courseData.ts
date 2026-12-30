@@ -150,26 +150,79 @@ export function getStudentResource<T>(file: {
   });
 }
 
-export async function getCourseCatalog(): Promise<TPayloadCoursesDataStatic> {
-  const path = 'static/courses.json';
-  const cached = readStaticCache<TPayloadCoursesDataStatic>(path);
-  if (cached) return cached;
+export interface CourseCatalogOptions {
+  /** Bypass the short-lived cache for an explicit retry. */
+  force?: boolean;
+  signal?: AbortSignal;
+}
 
-  return runDeduped(`static:${path}`, async () => {
-    const existing = readStaticCache<TPayloadCoursesDataStatic>(path);
-    if (existing) return existing;
-    const response = await fetchCourseData(path);
+function abortError() {
+  return Object.assign(new Error('The operation was aborted.'), {
+    name: 'AbortError',
+  });
+}
+
+function withAbortSignal<T>(
+  promise: Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(abortError());
+  const { promise: wrapped, resolve, reject } = Promise.withResolvers<T>();
+  const onAbort = () => {
+    signal.removeEventListener('abort', onAbort);
+    reject(abortError());
+  };
+  signal.addEventListener('abort', onAbort, { once: true });
+  promise.then(
+    (value) => {
+      signal.removeEventListener('abort', onAbort);
+      resolve(value);
+    },
+    (error) => {
+      signal.removeEventListener('abort', onAbort);
+      reject(error);
+    },
+  );
+  return wrapped;
+}
+
+export async function getCourseCatalog(
+  options: CourseCatalogOptions = {},
+): Promise<TPayloadCoursesDataStatic> {
+  const path = 'static/courses.json';
+
+  const load = async (signal?: AbortSignal) => {
+    const response = await fetchCourseData(
+      path,
+      signal ? { signal } : undefined,
+    );
     if (!response.ok) {
       throw new Error(`Failed to fetch courses.json: ${response.status}`);
     }
     const data: unknown = await response.json();
-    if (!isRecord(data) || !Object.keys(data).length) throw new Error('Invalid courses.json');
+    if (!isRecord(data) || !Object.keys(data).length) {
+      throw new Error('Invalid courses.json');
+    }
+    if (signal?.aborted) throw abortError();
     const catalog = (process.env.browserCourseData === 'true'
       ? courseCatalog.project(data)
       : data) as TPayloadCoursesDataStatic;
     writeStaticCache(path, catalog);
     return catalog;
+  };
+
+  if (options.force) return load(options.signal);
+
+  const cached = readStaticCache<TPayloadCoursesDataStatic>(path);
+  if (cached) return withAbortSignal(Promise.resolve(cached), options.signal);
+
+  const shared = runDeduped(`static:${path}`, async () => {
+    const existing = readStaticCache<TPayloadCoursesDataStatic>(path);
+    if (existing) return existing;
+    return load();
   });
+  return withAbortSignal(shared, options.signal);
 }
 
 async function getOptionalStaticRecord<T>(path: string, fallback: T): Promise<T> {

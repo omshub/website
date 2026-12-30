@@ -62,6 +62,18 @@ module.exports = {
   transform: async (config, path) => {
     if (/^\/planner[/?#]/.test(path)) return null;
     if (/^\/compare(?:[/?#]|$)/.test(path)) return null;
+    const queryIndex = path.search(/[?#]/);
+    const pathname = queryIndex < 0 ? path : path.slice(0, queryIndex);
+    const query =
+      queryIndex < 0 ? '' : path.slice(queryIndex + 1).split('#')[0];
+    if (
+      pathname.startsWith('/course/') &&
+      query
+        .split('&')
+        .some((part) => part === 'compare' || part.startsWith('compare='))
+    ) {
+      return null;
+    }
     // Higher priority for individual course pages
     if (path.startsWith('/course/') && path !== '/course') {
       return {

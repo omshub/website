@@ -17,6 +17,7 @@ import {
   IconCalendar,
   IconChevronDown,
   IconUsers,
+  IconTable,
 } from '@tabler/icons-react';
 import {
   Container,
@@ -42,10 +43,11 @@ import {
 } from '@mantine/core';
 import { notifyLinkCopied } from '@/utils/notifications';
 import { hasScheduleReturnState } from '@/lib/scheduleReturn';
+import { useCourseCompareRoute } from '@/lib/useCourseCompareRoute';
 import { useDisclosure } from '@mantine/hooks';
 import Link from 'next/link';
 import { mapSemesterTermToEmoji, mapSemesterTermToName } from '@/utilities';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import PageState from '../../../_components/PageState';
 import {
   ReviewPagination,
@@ -60,6 +62,22 @@ import type { HistoricalWorkload } from './historicalWorkload';
 import styles from './historicalWorkload.module.css';
 
 const WorkloadTimeline = dynamic(() => import('./WorkloadTimeline'));
+const CourseCompare = dynamic(
+  () => import('@/components/CourseCompare/CourseCompare'),
+  {
+    ssr: false,
+    loading: () => (
+      <Box py='md' role='status' aria-live='polite'>
+        <Group gap='xs'>
+          <Loader size='sm' aria-label='Loading comparison' />
+          <Text size='sm' c='dimmed'>
+            Loading comparison…
+          </Text>
+        </Group>
+      </Box>
+    ),
+  },
+);
 
 const ReviewForm = dynamic(() => import('@/components/ReviewForm'), {
   ssr: false,
@@ -199,6 +217,22 @@ export default function CourseContent({
 
   const [selectedYear, setSelectedYear] = useState('all');
   const [selectedSemester, setSelectedSemester] = useState('all');
+  const compareTriggerRef = useRef<HTMLButtonElement>(null);
+  const {
+    open: compareOpen,
+    mounted: compareMounted,
+    selection: compareSelection,
+    issues: compareIssues,
+    catalog: compareCatalog,
+    catalogAvailable: compareCatalogAvailable,
+    catalogLoading: compareCatalogLoading,
+    catalogRevision: compareCatalogRevision,
+    locationVersion: compareLocationVersion,
+    openCompare,
+    closeCompare: handleCloseCompare,
+    onSelectionChange: handleCompareSelectionChange,
+    retryCatalog: handleRetryCompareCatalog,
+  } = useCourseCompareRoute(courseId, compareTriggerRef);
   const search = useReviewSearch({
     initialReviews,
     initialHasMore,
@@ -411,26 +445,71 @@ export default function CourseContent({
               <CourseRegistration key={courseId} courseId={courseId} />
             </Stack>
 
-            {/* Add Review Button */}
-            {user && (
+            <Group
+              gap='sm'
+              wrap='wrap'
+              w={{ base: '100%', md: 'auto' }}
+              style={{ flexShrink: 0 }}
+            >
               <Button
-                leftSection={<IconMessagePlus size={18} />}
+                ref={compareTriggerRef}
+                variant='outline'
                 size='md'
-                onClick={openReviewModal}
+                leftSection={<IconTable size={18} aria-hidden />}
+                aria-expanded={compareOpen}
+                aria-controls='course-compare-panel'
+                onClick={compareOpen ? handleCloseCompare : openCompare}
+                data-compare-trigger
                 style={{
-                  backgroundColor: GT_COLORS.techGold,
-                  color: GT_COLORS.navy,
+                  borderColor: GT_COLORS.techGold,
+                  color: '#ffffff',
+                  backgroundColor: compareOpen
+                    ? 'rgba(216,185,117,0.24)'
+                    : 'rgba(216,185,117,0.1)',
                 }}
               >
-                Add Review
+                Compare courses
               </Button>
-            )}
+              {user && (
+                <Button
+                  leftSection={<IconMessagePlus size={18} />}
+                  size='md'
+                  onClick={openReviewModal}
+                  style={{
+                    backgroundColor: GT_COLORS.techGold,
+                    color: GT_COLORS.navy,
+                  }}
+                >
+                  Add Review
+                </Button>
+              )}
+            </Group>
           </Flex>
         </Container>
       </Box>
 
       {/* Main Content */}
       <Container size='lg' py='xl'>
+        <div id='course-compare-panel' hidden={!compareOpen}>
+          {compareMounted && (
+            <CourseCompare
+              key={courseId}
+              anchorCourseId={courseId}
+              open={compareOpen}
+              locationVersion={compareLocationVersion}
+              catalog={compareCatalog}
+              catalogAvailable={compareCatalogAvailable}
+              catalogLoading={compareCatalogLoading}
+              catalogRevision={compareCatalogRevision}
+              selection={compareSelection}
+              issues={compareIssues}
+              onSelectionChange={handleCompareSelectionChange}
+              onRetryCatalog={handleRetryCompareCatalog}
+              onClose={handleCloseCompare}
+            />
+          )}
+        </div>
+
         {/* Course Stats - Single consolidated section */}
         {(hasStats &&
           (historicalWorkload

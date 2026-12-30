@@ -1,8 +1,14 @@
 import {
-  COMPARE_QUERY_PARAM,
+  COURSE_COMPARE_QUERY_PARAM,
   buildCompareApiPath,
-  buildComparePath,
+  parseProvisionalCourseCompareSelection,
+  buildCompareCatalogOptions,
+  buildCourseComparePath,
+  parseCompareCatalog,
+  parseCourseCompareSelection,
   parseCompareSelection,
+  readCourseCompareQuery,
+  replaceCourseCompareQuery,
 } from '../compareSelection';
 
 const catalog = {
@@ -87,15 +93,134 @@ describe('compare selection parsing', () => {
     ]);
   });
 
-  it('builds strict paths containing only the ordered public IDs', () => {
+  it('parses the public catalog and builds sorted active options', () => {
+    const parsed = parseCompareCatalog({
+      'CS-6200': {
+        courseId: 'CS-6200',
+        name: 'Operating Systems',
+        isDeprecated: false,
+        isFoundational: true,
+      },
+      'CS-6250': {
+        courseId: 'CS-6250',
+        name: 'Computer Networks',
+        isDeprecated: false,
+        isFoundational: false,
+      },
+      'CS-9999': {
+        courseId: 'CS-9999',
+        name: 'Retired Course',
+        isDeprecated: true,
+        isFoundational: false,
+      },
+    });
+
+    expect(parsed).not.toBeNull();
+    expect(buildCompareCatalogOptions(parsed!)).toEqual([
+      { courseId: 'CS-6250', name: 'Computer Networks' },
+      { courseId: 'CS-6200', name: 'Operating Systems' },
+    ]);
+    expect(parseCompareCatalog(null)).toBeNull();
+  });
+
+  it('pins the current course first while preserving the other shared IDs in order', () => {
+    expect(
+      parseCourseCompareSelection(
+        'CS-7641,CS-6200,CS-9999',
+        catalog,
+        'CS-6200',
+      ),
+    ).toEqual({
+      ids: ['CS-6200', 'CS-7641'],
+      issues: [expect.objectContaining({ kind: 'retired', token: 'CS-9999' })],
+    });
+    expect(parseCourseCompareSelection(null, catalog, 'CS-6200')).toEqual({
+      ids: ['CS-6200'],
+      issues: [],
+    });
+    expect(
+      parseCourseCompareSelection(
+        'CS-7641,CS-6250,CS-8803-O04',
+        catalog,
+        'CS-6200',
+      ),
+    ).toEqual({
+      ids: ['CS-6200', 'CS-7641', 'CS-6250'],
+      issues: [expect.objectContaining({ kind: 'too-many' })],
+    });
+  });
+
+  it('keeps ordered provisional IDs pinned to the current course before catalog data', () => {
+    expect(
+      parseProvisionalCourseCompareSelection(
+        'CS-7641,CS-6250,CS-7641,CS-9999,CS-8803-O04',
+        'CS-6200',
+      ),
+    ).toEqual(['CS-6200', 'CS-7641', 'CS-6250']);
+    expect(
+      parseProvisionalCourseCompareSelection('bad,CS-6200', 'CS-6200'),
+    ).toEqual(['CS-6200']);
+    expect(parseProvisionalCourseCompareSelection(null, 'CS-6200')).toEqual([
+      'CS-6200',
+    ]);
+  });
+
+  it('pins the current course even when the catalog is older and lacks it', () => {
+    const olderCatalog = {
+      'CS-7641': catalog['CS-7641'],
+      'CS-6250': catalog['CS-6250'],
+    };
+    expect(
+      parseCourseCompareSelection('CS-6200,CS-7641', olderCatalog, 'CS-6200'),
+    ).toEqual({ ids: ['CS-6200', 'CS-7641'], issues: [] });
+    expect(
+      parseCourseCompareSelection('CS-7641', olderCatalog, 'CS-6200'),
+    ).toEqual({ ids: ['CS-6200', 'CS-7641'], issues: [] });
+    expect(
+      parseCourseCompareSelection(
+        'CS-7641,CS-6250,CS-8803-O04',
+        {
+          ...olderCatalog,
+          'CS-8803-O04': catalog['CS-8803-O04'],
+        },
+        'CS-6200',
+      ),
+    ).toEqual({
+      ids: ['CS-6200', 'CS-7641', 'CS-6250'],
+      issues: [expect.objectContaining({ kind: 'too-many' })],
+    });
+  });
+
+  it('builds strict course-page share paths and updates only compare in place', () => {
     const ids = ['CS-6200', 'CS-7641'];
-    expect(buildComparePath([])).toBe('/compare');
-    expect(buildComparePath(ids)).toBe(
-      `/compare?${COMPARE_QUERY_PARAM}=CS-6200,CS-7641`,
+    expect(buildCourseComparePath('CS-6200', [])).toBe('/course/CS-6200');
+    expect(buildCourseComparePath('CS-6200', ids)).toBe(
+      `/course/CS-6200?${COURSE_COMPARE_QUERY_PARAM}=CS-6200,CS-7641`,
+    );
+    expect(buildCourseComparePath('CS-6200', ids)).not.toMatch(
+      /email|review|session|token/,
     );
     expect(buildCompareApiPath(ids)).toBe(
-      `/api/courses/compare?${COMPARE_QUERY_PARAM}=CS-6200,CS-7641`,
+      '/api/courses/compare?courses=CS-6200,CS-7641',
     );
-    expect(buildComparePath(ids)).not.toMatch(/email|review|session|token/);
+    expect(readCourseCompareQuery('?compare=CS-6200,CS-7641')).toBe(
+      'CS-6200,CS-7641',
+    );
+    expect(readCourseCompareQuery('?compare=CS-6200&compare=CS-7641')).toEqual([
+      'CS-6200',
+      'CS-7641',
+    ]);
+    expect(readCourseCompareQuery('?compare')).toBe('');
+    expect(readCourseCompareQuery('?courses=CS-6200,CS-7641')).toBeNull();
+    expect(
+      replaceCourseCompareQuery(
+        '?utm_source=test&compare=old&email=a%40b',
+        ids,
+        true,
+      ),
+    ).toBe('?utm_source=test&email=a%40b&compare=CS-6200,CS-7641');
+    expect(
+      replaceCourseCompareQuery('?compare=CS-6200&utm_source=test', [], false),
+    ).toBe('?utm_source=test');
   });
 });

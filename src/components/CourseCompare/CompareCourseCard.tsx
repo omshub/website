@@ -8,13 +8,14 @@ import {
   type CompareScheduleTerm,
   type CompareYesNoCounts,
 } from '@/lib/courseCompare';
-import styles from '../compare.module.css';
+import styles from './CourseCompare.module.css';
 
 interface CompareCourseCardProps {
   row: CompareCourseRow;
   statsAvailable: boolean;
   reviewDataAvailable: boolean;
   schedule: CompareScheduleTerm | null;
+  isAnchor: boolean;
   isSaved: boolean;
   onToggleSaved: () => void;
   onRemove: () => void;
@@ -59,6 +60,7 @@ export default function CompareCourseCard({
   statsAvailable,
   reviewDataAvailable,
   schedule,
+  isAnchor,
   isSaved,
   onToggleSaved,
   onRemove,
@@ -105,22 +107,29 @@ export default function CompareCourseCard({
             {row.isFoundational && (
               <span className={styles.badge}>Foundational</span>
             )}
+            {isAnchor && <span className={styles.badge}>This course</span>}
           </div>
           <h3 className={styles.cardTitle} id={titleId}>
-            <Link href={`/course/${row.courseId}`} prefetch={false}>
-              {row.name}
-            </Link>
+            {isAnchor ? (
+              row.name
+            ) : (
+              <Link href={`/course/${row.courseId}`} prefetch={false}>
+                {row.name}
+              </Link>
+            )}
           </h3>
         </div>
-        <button
-          type='button'
-          className={styles.iconButton}
-          aria-label={`Remove ${row.courseId} from comparison`}
-          onClick={onRemove}
-          ref={removeButtonRef}
-        >
-          <IconX size={18} aria-hidden />
-        </button>
+        {!isAnchor && (
+          <button
+            type='button'
+            className={styles.iconButton}
+            aria-label={`Remove ${row.courseId} from comparison`}
+            onClick={onRemove}
+            ref={removeButtonRef}
+          >
+            <IconX size={18} aria-hidden />
+          </button>
+        )}
       </header>
 
       <button
