@@ -57,7 +57,7 @@
     "@tiptap/starter-kit": "^3.35.3",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
-    "html-to-image": "^2.3.18",
+    "html-to-image": "^2.3.42",
     "lowlight": "^3.3.0",
     "next": "^16.5.3",
     "react": "19.3.1",
