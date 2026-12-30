@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -363,6 +364,88 @@ describe('CourseCompare', () => {
     expect(
       (screen.getByLabelText('Share link') as HTMLInputElement).value,
     ).toBe('http://localhost/course/CS-6200?compare=CS-6200,CS-7641');
+  });
+
+  it('clears copied feedback when the share changes via selection', async () => {
+    renderCompare({
+      initialSelection: ['CS-6200', 'CS-7641', 'CS-6250'],
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    await screen.findByText('Link copied.');
+    expect(writeTextMock).toHaveBeenCalledWith(
+      'http://localhost/course/CS-6200?compare=CS-6200,CS-7641,CS-6250',
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove CS-6250 from comparison' }),
+    );
+    await waitFor(() => {
+      expect(document.querySelectorAll('[data-compare-course]')).toHaveLength(
+        2,
+      );
+    });
+    expect(screen.queryByText('Link copied.')).toBeNull();
+    expect(
+      (screen.getByLabelText('Share link') as HTMLInputElement).value,
+    ).toBe('http://localhost/course/CS-6200?compare=CS-6200,CS-7641');
+  });
+
+  it('ignores a late copy completion after the share changes', async () => {
+    const copyDeferred = Promise.withResolvers<void>();
+    writeTextMock.mockImplementationOnce(() => copyDeferred.promise);
+    renderCompare({
+      initialSelection: ['CS-6200', 'CS-7641', 'CS-6250'],
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(writeTextMock).toHaveBeenCalledWith(
+      'http://localhost/course/CS-6200?compare=CS-6200,CS-7641,CS-6250',
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove CS-6250 from comparison' }),
+    );
+    await waitFor(() => {
+      expect(document.querySelectorAll('[data-compare-course]')).toHaveLength(
+        2,
+      );
+    });
+
+    await act(async () => {
+      copyDeferred.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Link copied.')).toBeNull();
+    expect(
+      screen.queryByText('Copy failed. Select the link and copy it manually.'),
+    ).toBeNull();
+  });
+
+  it('does not let an older copy completion overwrite a newer result', async () => {
+    const firstCopy = Promise.withResolvers<void>();
+    const secondCopy = Promise.withResolvers<void>();
+    writeTextMock
+      .mockImplementationOnce(() => firstCopy.promise)
+      .mockImplementationOnce(() => secondCopy.promise);
+    renderCompare();
+    const copyButton = screen.getByRole('button', { name: 'Copy link' });
+
+    fireEvent.click(copyButton);
+    fireEvent.click(copyButton);
+    await act(async () => {
+      secondCopy.resolve();
+      await Promise.resolve();
+    });
+    await screen.findByText('Link copied.');
+
+    await act(async () => {
+      firstCopy.reject(new Error('late failure'));
+      await Promise.resolve();
+    });
+    expect(screen.getByText('Link copied.')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Copy failed. Select the link and copy it manually.'),
+    ).toBeNull();
   });
 
   it('shows issues from malformed, duplicate, and retired initial IDs', () => {

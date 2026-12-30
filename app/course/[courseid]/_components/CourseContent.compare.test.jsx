@@ -804,6 +804,324 @@ it('discards an old course comparison response after navigation to another cours
   view.unmount();
 });
 
+it('settles a catalog request that completes while another course is suspended and renders on Forward', async () => {
+  const catalogDeferred = Promise.withResolvers();
+  let catalogCalls = 0;
+  let compareCalls = 0;
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/course-data/static/courses.json') {
+      catalogCalls += 1;
+      return catalogDeferred.promise;
+    }
+    if (typeof url === 'string' && url.startsWith('/api/courses/compare?')) {
+      compareCalls += 1;
+      const ids = new URLSearchParams(url.split('?')[1])
+        .get('courses')
+        .split(',');
+      return Promise.resolve(jsonResponse(payload(ids)));
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641#reviews',
+  );
+  const view = show();
+  const trigger = screen.getByRole('button', { name: 'Compare courses' });
+  await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
+  expect(catalogCalls).toBe(1);
+
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-7641?compare=CS-7641,CS-6250',
+  );
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await act(async () => {
+    catalogDeferred.resolve(jsonResponse(catalog));
+    for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  });
+  expect(window.location.pathname + window.location.search).toBe(
+    '/course/CS-7641?compare=CS-7641,CS-6250',
+  );
+  expect(catalogCalls).toBe(1);
+  expect(compareCalls).toBe(0);
+
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641#reviews',
+  );
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await waitFor(() => {
+    expect(
+      Array.from(document.querySelectorAll('[data-compare-course]')).map(
+        (card) => card.getAttribute('data-compare-course'),
+      ),
+    ).toEqual(['CS-6200', 'CS-7641']);
+  });
+  expect(
+    window.location.pathname + window.location.search + window.location.hash,
+  ).toBe('/course/CS-6200?compare=CS-6200,CS-7641#reviews');
+  expect(catalogCalls).toBe(1);
+  expect(compareCalls).toBe(1);
+  expect(screen.getByLabelText('Share link').value).toContain(
+    '/course/CS-6200?compare=CS-6200,CS-7641',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
+  await waitFor(() =>
+    expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+  );
+  expect(
+    window.location.pathname + window.location.search + window.location.hash,
+  ).toBe('/course/CS-6200#reviews');
+  fireEvent.click(trigger);
+  await waitFor(() => {
+    expect(
+      Array.from(document.querySelectorAll('[data-compare-course]')).map(
+        (card) => card.getAttribute('data-compare-course'),
+      ),
+    ).toEqual(['CS-6200', 'CS-7641']);
+  });
+  expect(catalogCalls).toBe(1);
+  expect(compareCalls).toBe(1);
+  view.unmount();
+});
+
+it('settles a catalog request that resolves after returning to the course', async () => {
+  const catalogDeferred = Promise.withResolvers();
+  let catalogCalls = 0;
+  let compareCalls = 0;
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/course-data/static/courses.json') {
+      catalogCalls += 1;
+      return catalogDeferred.promise;
+    }
+    if (typeof url === 'string' && url.startsWith('/api/courses/compare?')) {
+      compareCalls += 1;
+      const ids = new URLSearchParams(url.split('?')[1])
+        .get('courses')
+        .split(',');
+      return Promise.resolve(jsonResponse(payload(ids)));
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641#reviews',
+  );
+  const view = show();
+  const trigger = screen.getByRole('button', { name: 'Compare courses' });
+  await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
+
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-7641?compare=CS-7641,CS-6250',
+  );
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641#reviews',
+  );
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await act(async () => {
+    catalogDeferred.resolve(jsonResponse(catalog));
+    for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  });
+
+  await waitFor(() => {
+    expect(
+      Array.from(document.querySelectorAll('[data-compare-course]')).map(
+        (card) => card.getAttribute('data-compare-course'),
+      ),
+    ).toEqual(['CS-6200', 'CS-7641']);
+  });
+  expect(catalogCalls).toBe(1);
+  expect(compareCalls).toBe(1);
+  expect(
+    window.location.pathname + window.location.search + window.location.hash,
+  ).toBe('/course/CS-6200?compare=CS-6200,CS-7641#reviews');
+  view.unmount();
+});
+
+it('settles a catalog failure that occurs while away and recovers after return and close/reopen', async () => {
+  const catalogDeferred = Promise.withResolvers();
+  let catalogCalls = 0;
+  let compareCalls = 0;
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/course-data/static/courses.json') {
+      catalogCalls += 1;
+      return catalogCalls === 1
+        ? catalogDeferred.promise
+        : Promise.resolve(jsonResponse(catalog));
+    }
+    if (typeof url === 'string' && url.startsWith('/api/courses/compare?')) {
+      compareCalls += 1;
+      const ids = new URLSearchParams(url.split('?')[1])
+        .get('courses')
+        .split(',');
+      return Promise.resolve(jsonResponse(payload(ids)));
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641',
+  );
+  const view = show();
+  const trigger = screen.getByRole('button', { name: 'Compare courses' });
+  await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
+
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-7641?compare=CS-7641,CS-6250',
+  );
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await act(async () => {
+    catalogDeferred.reject(new Error('offline'));
+    for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  });
+  expect(window.location.pathname + window.location.search).toBe(
+    '/course/CS-7641?compare=CS-7641,CS-6250',
+  );
+  expect(compareCalls).toBe(0);
+
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641',
+  );
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await screen.findByText('Course catalog unavailable');
+  await waitFor(() => {
+    expect(document.querySelector('[data-compare-loading]')).toBeNull();
+  });
+  expect(catalogCalls).toBe(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
+  await waitFor(() =>
+    expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+  );
+  fireEvent.click(trigger);
+  await screen.findByText('Course catalog unavailable');
+  expect(catalogCalls).toBe(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Retry catalog' }));
+  await waitFor(() => {
+    expect(
+      Array.from(document.querySelectorAll('[data-compare-course]')).map(
+        (card) => card.getAttribute('data-compare-course'),
+      ),
+    ).toEqual(['CS-6200', 'CS-7641']);
+  });
+  expect(catalogCalls).toBe(2);
+  expect(compareCalls).toBe(1);
+  expect(window.location.pathname + window.location.search).toBe(
+    '/course/CS-6200?compare=CS-6200,CS-7641',
+  );
+  view.unmount();
+});
+
+it('clears copied feedback when history returns to a shorter share', async () => {
+  const threeCatalog = {
+    ...catalog,
+    'CS-6250': {
+      courseId: 'CS-6250',
+      name: 'Computer Networks',
+      isDeprecated: false,
+      isFoundational: false,
+      url: null,
+    },
+  };
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/course-data/static/courses.json') {
+      return Promise.resolve(jsonResponse(threeCatalog));
+    }
+    if (typeof url === 'string' && url.startsWith('/api/courses/compare?')) {
+      const ids = new URLSearchParams(url.split('?')[1])
+        .get('courses')
+        .split(',');
+      return Promise.resolve(jsonResponse(payload(ids)));
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  const writeText = jest.fn().mockResolvedValue(undefined);
+  const originalClipboard = Object.getOwnPropertyDescriptor(
+    navigator,
+    'clipboard',
+  );
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  });
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641,CS-6250',
+  );
+  const view = show();
+  try {
+    await waitFor(() => {
+      expect(
+        Array.from(document.querySelectorAll('[data-compare-course]')).map(
+          (card) => card.getAttribute('data-compare-course'),
+        ),
+      ).toEqual(['CS-6200', 'CS-7641', 'CS-6250']);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    await screen.findByText('Link copied.');
+    expect(writeText).toHaveBeenCalledWith(
+      'http://localhost/course/CS-6200?compare=CS-6200,CS-7641,CS-6250',
+    );
+
+    window.history.replaceState(
+      null,
+      '',
+      '/course/CS-6200?compare=CS-6200,CS-7641',
+    );
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await waitFor(() => {
+      expect(
+        Array.from(document.querySelectorAll('[data-compare-course]')).map(
+          (card) => card.getAttribute('data-compare-course'),
+        ),
+      ).toEqual(['CS-6200', 'CS-7641']);
+    });
+    expect(screen.queryByText('Link copied.')).toBeNull();
+    expect(screen.getByLabelText('Share link').value).toBe(
+      'http://localhost/course/CS-6200?compare=CS-6200,CS-7641',
+    );
+  } finally {
+    view.unmount();
+    if (originalClipboard) {
+      Object.defineProperty(navigator, 'clipboard', originalClipboard);
+    } else {
+      delete navigator.clipboard;
+    }
+  }
+});
+
 it('preserves restrictive browser-data robots metadata without manufacturing policies', async () => {
   const robots = document.createElement('meta');
   robots.name = 'robots';

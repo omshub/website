@@ -112,6 +112,26 @@ export function useCourseCompareRoute(
     setIssues(parsed.issues);
   }, []);
 
+  const applyCatalogSelectionToActiveRoute = useCallback(
+    (parsedCatalog: CompareCatalog) => {
+      if (!isActiveCourseRoute(courseId)) return;
+      const input =
+        pendingRawRef.current !== null
+          ? pendingRawRef.current
+          : selectionRef.current.join(',');
+      const parsed = parseCourseCompareSelection(
+        input,
+        parsedCatalog,
+        courseId,
+      );
+      applyParsedSelection(parsed);
+      if (openRef.current) {
+        writeCompareUrl(parsed.ids, true, 'replace');
+      }
+    },
+    [applyParsedSelection, courseId, writeCompareUrl],
+  );
+
   const startCatalog = useCallback(
     (force = false) => {
       if (typeof window === 'undefined') return;
@@ -146,11 +166,13 @@ export function useCourseCompareRoute(
           if (
             controller.signal.aborted ||
             requestId !== catalogRequestIdRef.current ||
-            !aliveRef.current ||
-            !isActiveCourseRoute(courseId)
+            !aliveRef.current
           ) {
             return;
           }
+          // Catalog data is route-independent. Store and settle it even if the
+          // owning route is currently suspended; selection and URL effects
+          // stay guarded below so another route is never touched.
           catalogControllerRef.current = null;
           catalogMapRef.current = parsedCatalog;
           const options = buildCompareCatalogOptions(parsedCatalog);
@@ -158,26 +180,12 @@ export function useCourseCompareRoute(
           setCatalogRevision((revision) => revision + 1);
           catalogStatusRef.current = 'ready';
           setCatalogStatus('ready');
-
-          const input =
-            pendingRawRef.current !== null
-              ? pendingRawRef.current
-              : selectionRef.current.join(',');
-          const parsed = parseCourseCompareSelection(
-            input,
-            parsedCatalog,
-            courseId,
-          );
-          applyParsedSelection(parsed);
-          if (openRef.current) {
-            writeCompareUrl(parsed.ids, true, 'replace');
-          }
+          applyCatalogSelectionToActiveRoute(parsedCatalog);
         } catch {
           if (
             controller.signal.aborted ||
             requestId !== catalogRequestIdRef.current ||
-            !aliveRef.current ||
-            !isActiveCourseRoute(courseId)
+            !aliveRef.current
           ) {
             return;
           }
@@ -189,7 +197,7 @@ export function useCourseCompareRoute(
         }
       })();
     },
-    [applyParsedSelection, courseId, writeCompareUrl],
+    [applyCatalogSelectionToActiveRoute, courseId],
   );
 
   const syncFromLocation = useCallback(
@@ -223,26 +231,27 @@ export function useCourseCompareRoute(
           catalogStatusRef.current === 'ready' &&
           catalogMapRef.current !== null
         ) {
-          const parsed = parseCourseCompareSelection(
-            raw,
-            catalogMapRef.current,
-            courseId,
-          );
-          applyParsedSelection(parsed);
-          writeCompareUrl(parsed.ids, true, 'replace');
+          applyCatalogSelectionToActiveRoute(catalogMapRef.current);
         } else if (catalogStatusRef.current === 'idle') {
           startCatalog();
         }
       } else {
         openRef.current = false;
         setOpen(false);
+        if (
+          catalogStatusRef.current === 'ready' &&
+          catalogMapRef.current !== null &&
+          pendingRawRef.current !== null
+        ) {
+          applyCatalogSelectionToActiveRoute(catalogMapRef.current);
+        }
       }
 
       if (kind === 'traversal') {
         setLocationVersion((version) => version + 1);
       }
     },
-    [applyParsedSelection, courseId, startCatalog, writeCompareUrl],
+    [applyCatalogSelectionToActiveRoute, courseId, startCatalog],
   );
 
   useEffect(() => {

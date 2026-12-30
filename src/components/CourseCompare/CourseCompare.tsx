@@ -117,11 +117,14 @@ export default function CourseCompare({
   const [pickerValue, setPickerValue] = useState('');
   const [pickerFilter, setPickerFilter] = useState('');
   const [origin, setOrigin] = useState('');
-  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>(
-    'idle',
-  );
+  const [copyResult, setCopyResult] = useState<{
+    status: 'copied' | 'failed';
+    shareUrl: string;
+  } | null>(null);
 
   const requestRef = useRef(0);
+  const copyAttemptRef = useRef(0);
+  const shareUrlRef = useRef('');
   const activeRequestRef = useRef<{
     key: string;
     id: number;
@@ -149,6 +152,11 @@ export default function CourseCompare({
   useEffect(() => {
     onSelectionChangeRef.current = onSelectionChange;
   }, [onSelectionChange]);
+
+  const clearCopyFeedback = useCallback(() => {
+    copyAttemptRef.current += 1;
+    setCopyResult(null);
+  }, []);
 
   const focusAddControl = useCallback(() => {
     if (!isActiveCourseRoute(anchorCourseId)) return;
@@ -340,12 +348,15 @@ export default function CourseCompare({
     focusAddControl();
   }, [anchorCourseId, compare, error, focusAddControl, loading, selection]);
 
-  const applySelection = useCallback((next: string[]) => {
-    setPickerValue('');
-    setPickerFilter('');
-    setCopyStatus('idle');
-    onSelectionChangeRef.current(next);
-  }, []);
+  const applySelection = useCallback(
+    (next: string[]) => {
+      setPickerValue('');
+      setPickerFilter('');
+      clearCopyFeedback();
+      onSelectionChangeRef.current(next);
+    },
+    [clearCopyFeedback],
+  );
 
   const addCourse = useCallback(
     (courseId: string) => {
@@ -387,7 +398,7 @@ export default function CourseCompare({
           .filter((row): row is CompareCourseRow => Boolean(row));
         setPickerValue('');
         setPickerFilter('');
-        setCopyStatus('idle');
+        clearCopyFeedback();
         const trimmed =
           rows.length === 0 ? null : { ...compare, courses: rows };
         if (trimmed) compareCacheRef.current.set(next.join(','), trimmed);
@@ -400,7 +411,14 @@ export default function CourseCompare({
 
       applySelection(next);
     },
-    [anchorCourseId, applySelection, compare, loading, selection],
+    [
+      anchorCourseId,
+      applySelection,
+      clearCopyFeedback,
+      compare,
+      loading,
+      selection,
+    ],
   );
 
   const availableOptions = useMemo(
@@ -437,16 +455,37 @@ export default function CourseCompare({
 
   const sharePath = buildCourseComparePath(anchorCourseId, selection);
   const shareUrl = origin ? `${origin}${sharePath}` : sharePath;
+  shareUrlRef.current = shareUrl;
+  const copyStatus =
+    copyResult && copyResult.shareUrl === shareUrl ? copyResult.status : 'idle';
+
+  useEffect(() => {
+    clearCopyFeedback();
+  }, [clearCopyFeedback, shareUrl]);
+
+  useEffect(
+    () => () => {
+      copyAttemptRef.current += 1;
+    },
+    [],
+  );
 
   const handleCopy = async () => {
+    const targetShareUrl = shareUrl;
+    const attemptId = ++copyAttemptRef.current;
+    setCopyResult(null);
     try {
       if (!navigator.clipboard?.writeText) {
         throw new Error('Clipboard unavailable');
       }
-      await navigator.clipboard.writeText(shareUrl);
-      setCopyStatus('copied');
+      await navigator.clipboard.writeText(targetShareUrl);
+      if (attemptId !== copyAttemptRef.current) return;
+      if (targetShareUrl !== shareUrlRef.current) return;
+      setCopyResult({ status: 'copied', shareUrl: targetShareUrl });
     } catch {
-      setCopyStatus('failed');
+      if (attemptId !== copyAttemptRef.current) return;
+      if (targetShareUrl !== shareUrlRef.current) return;
+      setCopyResult({ status: 'failed', shareUrl: targetShareUrl });
     }
   };
 
