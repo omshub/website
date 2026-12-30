@@ -24,6 +24,11 @@ import {
 } from '@/lib/courseCompare';
 import { useCourseBookmarks } from '@/lib/useCourseBookmarks';
 import { isActiveCourseRoute } from '@/lib/courseRoute';
+import {
+  buildPublicComparePayload,
+  loadPublicCompareSources,
+  type PublicCompareSources,
+} from '@/lib/comparePublicData';
 import CompareCourseCard from './CompareCourseCard';
 import SavedShortlist from './SavedShortlist';
 import styles from './CourseCompare.module.css';
@@ -130,6 +135,11 @@ export default function CourseCompare({
     id: number;
     controller: AbortController;
   } | null>(null);
+  const browserSourcesRef = useRef<PublicCompareSources | null>(null);
+  const browserSourcesPromiseRef = useRef<Promise<PublicCompareSources> | null>(
+    null,
+  );
+  const browserSourcesControllerRef = useRef<AbortController | null>(null);
   const compareCacheRef = useRef(new Map<string, ComparePayload>());
   const initialCompareSeededRef = useRef(false);
   const removeButtonRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -211,6 +221,85 @@ export default function CourseCompare({
         return;
       }
 
+      if (process.env.browserCourseData === 'true') {
+        if (options?.bypassCache) {
+          compareCacheRef.current.delete(key);
+          browserSourcesControllerRef.current?.abort();
+          browserSourcesControllerRef.current = null;
+          browserSourcesPromiseRef.current = null;
+          browserSourcesRef.current = null;
+        }
+        let sourcePromise: Promise<PublicCompareSources> | null =
+          browserSourcesRef.current
+            ? Promise.resolve(browserSourcesRef.current)
+            : browserSourcesPromiseRef.current;
+        if (!sourcePromise) {
+          const sourceController = new AbortController();
+          browserSourcesControllerRef.current = sourceController;
+          sourcePromise = loadPublicCompareSources(sourceController.signal);
+          const pendingSources = sourcePromise;
+          browserSourcesPromiseRef.current = pendingSources;
+          pendingSources.then(
+            (sources) => {
+              if (browserSourcesPromiseRef.current === pendingSources) {
+                browserSourcesRef.current = sources;
+                browserSourcesPromiseRef.current = null;
+                browserSourcesControllerRef.current = null;
+              }
+            },
+            () => {
+              if (browserSourcesPromiseRef.current === pendingSources) {
+                browserSourcesPromiseRef.current = null;
+                browserSourcesControllerRef.current = null;
+              }
+            },
+          );
+        }
+        const controller = new AbortController();
+        const requestId = ++requestRef.current;
+        activeRequestRef.current = { key, id: requestId, controller };
+        setLoading(true);
+        setError(null);
+        setCompare(null);
+        void (async () => {
+          try {
+            const sources = await sourcePromise;
+            if (controller.signal.aborted || requestId !== requestRef.current) {
+              return;
+            }
+            if (activeRequestRef.current?.id === requestId) {
+              activeRequestRef.current = null;
+            }
+            if (!isActiveCourseRoute(anchorCourseId)) return;
+            const data = buildPublicComparePayload(ids, sources);
+            if (!isComparePayload(data)) {
+              throw new Error('Invalid compare response');
+            }
+            if (
+              data.courses.length !== ids.length ||
+              data.courses.some((row, index) => row.courseId !== ids[index])
+            ) {
+              throw new Error('Invalid compare response');
+            }
+            compareCacheRef.current.set(key, data);
+            setCompare(data);
+            setLoading(false);
+          } catch {
+            if (controller.signal.aborted || requestId !== requestRef.current) {
+              return;
+            }
+            if (activeRequestRef.current?.id === requestId) {
+              activeRequestRef.current = null;
+            }
+            if (!isActiveCourseRoute(anchorCourseId)) return;
+            setCompare(null);
+            setLoading(false);
+            setError('Unable to load comparison data. Try again.');
+          }
+        })();
+        return;
+      }
+
       const controller = new AbortController();
       const requestId = ++requestRef.current;
       activeRequestRef.current = { key, id: requestId, controller };
@@ -271,6 +360,10 @@ export default function CourseCompare({
     if (!isActiveCourseRoute(anchorCourseId)) {
       activeRequestRef.current?.controller.abort();
       activeRequestRef.current = null;
+      browserSourcesControllerRef.current?.abort();
+      browserSourcesControllerRef.current = null;
+      browserSourcesPromiseRef.current = null;
+      browserSourcesRef.current = null;
       return;
     }
     const key = selectionKey;
@@ -466,6 +559,12 @@ export default function CourseCompare({
   useEffect(
     () => () => {
       copyAttemptRef.current += 1;
+      activeRequestRef.current?.controller.abort();
+      activeRequestRef.current = null;
+      browserSourcesControllerRef.current?.abort();
+      browserSourcesControllerRef.current = null;
+      browserSourcesPromiseRef.current = null;
+      browserSourcesRef.current = null;
     },
     [],
   );

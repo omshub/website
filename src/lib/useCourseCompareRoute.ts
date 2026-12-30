@@ -13,7 +13,7 @@ import {
   type CompareSelection,
   type CompareSelectionIssue,
 } from '@/lib/compareSelection';
-import { courseDataUrl } from '@/lib/courseDataUrl';
+import { getCourseCatalog } from '@/lib/courseData';
 import { focusCompareTrigger } from '@/lib/compareFocus';
 import {
   tightenCourseCompareRobots,
@@ -154,14 +154,12 @@ export function useCourseCompareRoute(
 
       void (async () => {
         try {
-          const response = await fetch(courseDataUrl('static/courses.json'), {
-            signal: controller.signal,
-            headers: { Accept: 'application/json' },
-          });
-          if (!response.ok) {
-            throw new Error(`Catalog request failed: ${response.status}`);
-          }
-          const parsedCatalog = parseCompareCatalog(await response.json());
+          const catalogData = await getCourseCatalog(
+            force
+              ? { force: true, signal: controller.signal }
+              : { signal: controller.signal },
+          );
+          const parsedCatalog = parseCompareCatalog(catalogData);
           if (!parsedCatalog) throw new Error('Invalid catalog response');
           if (
             controller.signal.aborted ||

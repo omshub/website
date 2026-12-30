@@ -45,16 +45,19 @@ const SEMESTER_RANK: Record<CompareSemester, number> = {
 };
 const PUBLISHED_TERM_PATTERN = /^\d{4}(?:02|05|08)$/;
 
-interface StatsEntry {
+export interface CompareStatsEntry {
   numReviews: number | null;
   avgWorkload: number | null;
   avgDifficulty: number | null;
   avgOverall: number | null;
 }
 
-function parseStats(value: unknown): Record<string, StatsEntry> {
+export type CompareStats = Record<string, CompareStatsEntry>;
+
+/** Parse public stats while retaining null/unknown values separately from 0. */
+export function parseCompareStats(value: unknown): CompareStats {
   if (!isRecord(value)) return {};
-  const stats: Record<string, StatsEntry> = {};
+  const stats: CompareStats = {};
   for (const [key, raw] of Object.entries(value)) {
     if (!isRecord(raw)) continue;
     const numReviews =
@@ -187,7 +190,7 @@ export function aggregateCompareLogistics(
 export function buildComparePayload(input: {
   ids: readonly string[];
   catalog: CompareCatalog;
-  stats: Record<string, StatsEntry>;
+  stats: CompareStats;
   statsAvailable: boolean;
   reviewRows: readonly CompareReviewRow[];
   reviewDataAvailable: boolean;
@@ -316,7 +319,7 @@ export function createCompareService(deps: CompareServiceDeps) {
     ]);
 
     const statsAvailable = statsResult?.status === 200;
-    const stats = statsAvailable ? parseStats(statsResult?.data) : {};
+    const stats = statsAvailable ? parseCompareStats(statsResult?.data) : {};
 
     let schedule: { term: string; termName: string } | null = null;
     let snapshot: unknown = null;

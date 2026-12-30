@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import MantineProvider from '@/components/providers/MantineProvider';
+import { resetCourseDataForTests } from '@/lib/courseData';
 import CourseContent from './CourseContent';
 
 jest.mock('@/context/AuthContext', () => ({
@@ -109,6 +110,7 @@ function show(props = {}) {
 beforeEach(() => {
   window.history.replaceState(null, '', '/course/CS-6200');
   window.localStorage.clear();
+  resetCourseDataForTests();
   window.matchMedia = () => ({
     matches: false,
     addEventListener() {},
@@ -127,6 +129,7 @@ afterEach(() => {
   window.matchMedia = originalMatchMedia;
   global.ResizeObserver = originalResizeObserver;
   jest.restoreAllMocks();
+  resetCourseDataForTests();
 });
 
 it('keeps the closed course page lightweight and opens, closes, and reopens the comparison inline', async () => {
@@ -1239,4 +1242,254 @@ it('does not restore indexable metadata when unmounting on another route', async
     robots.remove();
     googlebot.remove();
   }
+});
+
+const browserCatalog = {
+  'CS-6200': {
+    ...catalog['CS-6200'],
+    departmentId: 'CS',
+    courseNumber: '6200',
+    aliases: [],
+  },
+  'CS-7641': {
+    ...catalog['CS-7641'],
+    departmentId: 'CS',
+    courseNumber: '7641',
+    aliases: [],
+  },
+};
+const browserPublicBase = 'https://www.omshub.org/api/course-data/';
+const browserStats = {
+  'CS-6200': {
+    numReviews: 0,
+    avgDifficulty: null,
+    avgOverall: null,
+    avgWorkload: 0,
+  },
+  'CS-7641': {
+    numReviews: 4,
+    avgDifficulty: 3.5,
+    avgOverall: 4,
+    avgWorkload: null,
+  },
+};
+const browserPublishedTerms = {
+  schemaVersion: 1,
+  terms: [
+    {
+      term: '202702',
+      termName: 'Spring 2027',
+      lastUpdated: '2026-12-27T06:17:12.323Z',
+    },
+  ],
+};
+const browserSnapshot = {
+  term: '202702',
+  termName: 'Spring 2027',
+  lastUpdated: '2026-12-27T06:17:12.323Z',
+  courses: {
+    'CS-6200': { courseId: 'CS-6200', sections: [{}] },
+    'CS-7641': { courseId: 'CS-7641', sections: [] },
+  },
+};
+
+function makeBrowserPublicFetch(options = {}) {
+  let catalogCalls = 0;
+  return jest.fn(async (url) => {
+    if (url === `${browserPublicBase}static/courses.json`) {
+      catalogCalls += 1;
+      if (options.failFirstCatalog && catalogCalls === 1) {
+        return { ok: false, status: 503, json: async () => ({}) };
+      }
+      return jsonResponse(options.catalog ?? browserCatalog);
+    }
+    if (url === `${browserPublicBase}static/course-stats.json`) {
+      if (options.failStats) {
+        return { ok: false, status: 503, json: async () => ({}) };
+      }
+      return jsonResponse(options.stats ?? browserStats);
+    }
+    if (url === `${browserPublicBase}data/published-terms.json`) {
+      if (options.failTerms) {
+        return { ok: false, status: 503, json: async () => ({}) };
+      }
+      return jsonResponse(options.terms ?? browserPublishedTerms);
+    }
+    if (url === `${browserPublicBase}data/202702.json`) {
+      return jsonResponse(options.snapshot ?? browserSnapshot);
+    }
+    throw new Error(`Unexpected browser request: ${url}`);
+  });
+}
+
+it('uses public data aggregation in browser mode with zero and partial stats and unavailable reviews', async () => {
+  jest.replaceProperty(process, 'env', {
+    ...process.env,
+    browserCourseData: 'true',
+  });
+  resetCourseDataForTests();
+  global.fetch = makeBrowserPublicFetch();
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641',
+  );
+  show();
+
+  await waitFor(() => {
+    expect(
+      document.querySelector('[data-compare-course="CS-7641"]'),
+    ).not.toBeNull();
+  });
+  const urls = global.fetch.mock.calls.map(([url]) => url);
+  expect(urls).toHaveLength(4);
+  expect(urls).toEqual(
+    expect.arrayContaining([
+      `${browserPublicBase}static/courses.json`,
+      `${browserPublicBase}static/course-stats.json`,
+      `${browserPublicBase}data/published-terms.json`,
+      `${browserPublicBase}data/202702.json`,
+    ]),
+  );
+  expect(urls.every((url) => String(url).startsWith(browserPublicBase))).toBe(
+    true,
+  );
+  expect(urls.some((url) => String(url).includes('/api/courses/compare'))).toBe(
+    false,
+  );
+
+  const metric = (courseId, name) =>
+    document.querySelector(
+      `[data-compare-course="${courseId}"] [data-compare-metric="${name}"] [data-compare-value]`,
+    )?.textContent;
+  expect(metric('CS-6200', 'workload')).toBe('0.0 h/wk');
+  expect(metric('CS-7641', 'workload')).toBe('Not reported');
+  expect(metric('CS-7641', 'review-count')).toBe('4 reviews');
+  expect(metric('CS-6200', 'review-count')).toBe('0 reviews');
+  expect(metric('CS-6200', 'latest-term')).toBe('Unavailable');
+  expect(metric('CS-6200', 'schedule')).toBe('Spring 2027 · 1 section listed');
+  expect(metric('CS-7641', 'schedule')).toBe('Not listed in Spring 2027');
+  expect(
+    document.querySelector('[data-compare-workload-total]')?.textContent,
+  ).toContain('0.0 h/wk');
+  expect(
+    document.querySelector('[data-compare-workload-total]')?.textContent,
+  ).toContain('1 of 2');
+  expect(
+    document.querySelectorAll('[data-compare-logistics="unavailable"]'),
+  ).toHaveLength(2);
+
+  const fetchCount = global.fetch.mock.calls.length;
+  fireEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
+  await waitFor(() => {
+    expect(
+      screen.getByRole('button', { name: 'Compare courses' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+  });
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641',
+  );
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  await waitFor(() => {
+    expect(
+      document.querySelector('[data-compare-course="CS-7641"]'),
+    ).not.toBeNull();
+  });
+  expect(
+    Array.from(document.querySelectorAll('[data-compare-course]')).map((card) =>
+      card.getAttribute('data-compare-course'),
+    ),
+  ).toEqual(['CS-6200', 'CS-7641']);
+  expect(global.fetch).toHaveBeenCalledTimes(fetchCount);
+});
+
+it('marks browser-mode stats and schedule unavailable instead of presenting zero', async () => {
+  jest.replaceProperty(process, 'env', {
+    ...process.env,
+    browserCourseData: 'true',
+  });
+  resetCourseDataForTests();
+  global.fetch = makeBrowserPublicFetch({
+    failStats: true,
+    failTerms: true,
+  });
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641',
+  );
+  show();
+
+  await waitFor(() => {
+    expect(
+      document.querySelector('[data-compare-course="CS-7641"]'),
+    ).not.toBeNull();
+  });
+  const metric = (courseId, name) =>
+    document.querySelector(
+      `[data-compare-course="${courseId}"] [data-compare-metric="${name}"] [data-compare-value]`,
+    )?.textContent;
+  expect(metric('CS-6200', 'workload')).toBe('Unavailable');
+  expect(metric('CS-6200', 'schedule')).toBe('Schedule unavailable');
+  expect(metric('CS-6200', 'latest-term')).toBe('Unavailable');
+  expect(
+    document.querySelector('[data-compare-workload-total]')?.textContent,
+  ).toContain('Unavailable');
+  expect(
+    global.fetch.mock.calls.some(([url]) =>
+      String(url).endsWith('/data/202702.json'),
+    ),
+  ).toBe(false);
+});
+
+it('does not request browser compare sources on an ordinary closed course page', () => {
+  jest.replaceProperty(process, 'env', {
+    ...process.env,
+    browserCourseData: 'true',
+  });
+  resetCourseDataForTests();
+  global.fetch = jest.fn(() => {
+    throw new Error('Unexpected request');
+  });
+  window.history.replaceState(null, '', '/course/CS-6200');
+  show();
+
+  expect(
+    screen.getByRole('button', { name: 'Compare courses' }),
+  ).toHaveAttribute('aria-expanded', 'false');
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
+it('retries the public catalog in browser mode and then loads comparison sources', async () => {
+  jest.replaceProperty(process, 'env', {
+    ...process.env,
+    browserCourseData: 'true',
+  });
+  resetCourseDataForTests();
+  global.fetch = makeBrowserPublicFetch({ failFirstCatalog: true });
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641',
+  );
+  show();
+
+  await screen.findByText('Course catalog unavailable');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry catalog' }));
+  await waitFor(() => {
+    expect(
+      document.querySelector('[data-compare-course="CS-7641"]'),
+    ).not.toBeNull();
+  });
+  const catalogCalls = global.fetch.mock.calls.filter(
+    ([url]) => url === `${browserPublicBase}static/courses.json`,
+  );
+  expect(catalogCalls).toHaveLength(2);
+  expect(
+    global.fetch.mock.calls.some(([url]) =>
+      String(url).includes('/api/courses/compare'),
+    ),
+  ).toBe(false);
 });

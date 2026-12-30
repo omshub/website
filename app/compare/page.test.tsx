@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { loadLegacyCompareSelection } from '@/lib/compareDataServer';
 import ComparePage, { metadata } from './page';
 
@@ -9,6 +10,12 @@ jest.mock('next/navigation', () => ({
 }));
 jest.mock('@/lib/compareDataServer', () => ({
   loadLegacyCompareSelection: jest.fn(),
+}));
+jest.mock('./LegacyCompareRedirect', () => ({
+  __esModule: true,
+  default: ({ courses }: { courses: unknown }) => (
+    <div data-legacy-browser>{JSON.stringify(courses)}</div>
+  ),
 }));
 
 const mockedLoad = jest.mocked(loadLegacyCompareSelection);
@@ -65,5 +72,24 @@ describe('legacy compare route', () => {
     await expect(renderPage({ courses: 'CS-6200' })).rejects.toThrow(
       'redirect:/course',
     );
+  });
+
+  it('resolves browser-mode legacy links in the client without the server catalog reader', async () => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      browserCourseData: 'true',
+    });
+    try {
+      const html = renderToStaticMarkup(
+        await ComparePage({
+          searchParams: Promise.resolve({ courses: 'CS-7641,CS-6200' }),
+        }),
+      );
+      expect(html).toContain('CS-7641,CS-6200');
+      expect(mockedLoad).not.toHaveBeenCalled();
+      expect(mockedRedirect).not.toHaveBeenCalled();
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 });
