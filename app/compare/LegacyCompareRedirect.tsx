@@ -15,6 +15,21 @@ interface LegacyCompareRedirectProps {
   courses: string | string[] | null;
 }
 
+function isActiveLegacyCompareRoute(courses: string | string[] | null) {
+  if (typeof window === 'undefined') return false;
+  const pathname = window.location.pathname;
+  if (pathname !== '/compare' && pathname !== '/compare/') return false;
+  const current = new URLSearchParams(window.location.search).getAll('courses');
+  if (courses === null) return current.length === 0;
+  if (Array.isArray(courses)) {
+    return (
+      current.length === courses.length &&
+      courses.every((value, index) => current[index] === value)
+    );
+  }
+  return current.length === 1 && current[0] === courses;
+}
+
 function RedirectWhenReady({
   courses,
   catalog,
@@ -29,13 +44,25 @@ function RedirectWhenReady({
     selection.ids.length > 0
       ? buildCourseComparePath(selection.ids[0], selection.ids)
       : '/course';
-  const replacedRef = useRef<string | null>(null);
+  const replacedTargetRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (replacedRef.current === target) return;
-    replacedRef.current = target;
-    router.replace(target);
-  }, [router, target]);
+    let active = true;
+    const redirectWhenActive = () => {
+      if (!active) return;
+      if (!isActiveLegacyCompareRoute(courses)) return;
+      if (replacedTargetRef.current === target) return;
+      replacedTargetRef.current = target;
+      router.replace(target);
+    };
+
+    redirectWhenActive();
+    window.addEventListener('popstate', redirectWhenActive);
+    return () => {
+      active = false;
+      window.removeEventListener('popstate', redirectWhenActive);
+    };
+  }, [courses, router, target]);
 
   return (
     <Container py='xl' ta='center'>

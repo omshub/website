@@ -7,7 +7,10 @@ import {
   within,
 } from '@testing-library/react';
 import MantineProvider from '@/components/providers/MantineProvider';
-import { resetCourseDataForTests } from '@/lib/courseData';
+import {
+  PUBLISHED_INDEX_STORAGE_KEY,
+  resetCourseDataForTests,
+} from '@/lib/courseData';
 import CourseContent from './CourseContent';
 
 jest.mock('@/context/AuthContext', () => ({
@@ -1440,6 +1443,64 @@ it('marks browser-mode stats and schedule unavailable instead of presenting zero
   expect(
     global.fetch.mock.calls.some(([url]) =>
       String(url).endsWith('/data/202702.json'),
+    ),
+  ).toBe(false);
+});
+
+it('shows unavailable browser schedule when the cached published index is stale', async () => {
+  jest.replaceProperty(process, 'env', {
+    ...process.env,
+    browserCourseData: 'true',
+  });
+  resetCourseDataForTests();
+  window.sessionStorage.setItem(
+    PUBLISHED_INDEX_STORAGE_KEY,
+    JSON.stringify({
+      schemaVersion: 1,
+      terms: [
+        {
+          term: '202502',
+          termName: 'Spring 2025',
+          lastUpdated: '2025-01-02T03:04:05.000Z',
+        },
+      ],
+    }),
+  );
+  const baseFetch = makeBrowserPublicFetch({ failTerms: true });
+  const historicalSnapshot = {
+    term: '202502',
+    termName: 'Spring 2025',
+    lastUpdated: '2025-01-02T03:04:05.000Z',
+    courses: {
+      'CS-6200': { courseId: 'CS-6200', sections: [{}] },
+    },
+  };
+  global.fetch = jest.fn(async (url) => {
+    if (String(url).endsWith('/data/202502.json')) {
+      return jsonResponse(historicalSnapshot);
+    }
+    return baseFetch(url);
+  });
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641',
+  );
+  show();
+
+  await waitFor(() => {
+    expect(
+      document.querySelector('[data-compare-course="CS-7641"]'),
+    ).not.toBeNull();
+  });
+  expect(
+    document.querySelector(
+      '[data-compare-course="CS-6200"] [data-compare-metric="schedule"] [data-compare-value]',
+    )?.textContent,
+  ).toBe('Schedule unavailable');
+  expect(
+    global.fetch.mock.calls.some(([url]) =>
+      String(url).endsWith('/data/202502.json'),
     ),
   ).toBe(false);
 });

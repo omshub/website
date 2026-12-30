@@ -56,6 +56,9 @@ async function loadLatestSchedule(
   try {
     const indexResult = await getPublishedTermsIndex();
     throwIfAborted(signal);
+    if (indexResult.status !== 'fresh') {
+      return { schedule: null, snapshot: null };
+    }
     const latest = indexResult.index.terms[0];
     if (!latest) return { schedule: null, snapshot: null };
     const snapshot = await getTermSnapshot(
@@ -63,7 +66,10 @@ async function loadLatestSchedule(
       signal ? { signal } : {},
     );
     throwIfAborted(signal);
-    if (!snapshot) return { schedule: null, snapshot: null };
+    if (!snapshot?.lastUpdated) return { schedule: null, snapshot: null };
+    if (Date.parse(snapshot.lastUpdated) !== Date.parse(latest.lastUpdated)) {
+      return { schedule: null, snapshot: null };
+    }
     return {
       schedule: { term: latest.term, termName: latest.termName },
       snapshot,
