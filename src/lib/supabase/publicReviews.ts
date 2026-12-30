@@ -116,7 +116,10 @@ export function toPublicReviewPage(
   };
 }
 
-function createPublicReadClient(tags: string[]): SupabaseClient<Database> {
+function createPublicReadClient(
+  tags: string[],
+  onResponse?: (response: Response) => void,
+): SupabaseClient<Database> {
   const cachedFetch: typeof fetch = async (input, init) => {
     if (Date.now() < restrictedUntil) {
       throw new Error('Supabase public reads are temporarily restricted');
@@ -136,6 +139,7 @@ function createPublicReadClient(tags: string[]): SupabaseClient<Database> {
       restrictedUntil = Date.now() + RESTRICTION_BACKOFF_MS;
     }
 
+    onResponse?.(response);
     return response;
   };
 
@@ -151,6 +155,84 @@ function createPublicReadClient(tags: string[]): SupabaseClient<Database> {
       global: { fetch: cachedFetch },
     },
   );
+}
+
+export type WorkloadReports = Record<number, [hours: number, count: number][]>;
+
+export async function getPublicWorkloads(
+  courseId: string,
+): Promise<WorkloadReports> {
+  let range: string | null = null;
+  const client = createPublicReadClient(
+    [courseReviewsCacheTag(courseId)],
+    (response) => {
+      range = response.headers.get('content-range');
+    },
+  );
+  const frequencies = new Map<number, Map<number, number>>();
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  let remaining: number | undefined;
+
+  do {
+    const query = client
+      .from('reviews')
+      .select('id,year,semester,workload', { count: 'exact' })
+      .eq('course_id', courseId)
+      .order('id')
+      .limit(1000);
+    if (cursor !== undefined) query.gt('id', cursor);
+    const { data, error, count } = await query;
+
+    if (
+      error ||
+      !Array.isArray(data) ||
+      count === null ||
+      !Number.isSafeInteger(count)
+    )
+      throw new Error('Workload reports unavailable');
+    const extent = data.length ? `0-${data.length - 1}` : '*';
+    if (
+      range !== `${extent}/${count}` ||
+      (remaining !== undefined && count !== remaining) ||
+      data.length > count ||
+      (!data.length && count > 0)
+    )
+      throw new Error('Incomplete workload reports');
+    remaining = count - data.length;
+
+    for (const { id, year, semester, workload } of data) {
+      if (typeof id !== 'string' || !id || seen.has(id))
+        throw new Error('Invalid workload report key');
+      seen.add(id);
+      cursor = id;
+      if (
+        !Number.isInteger(year) ||
+        year < 2000 ||
+        year > 2100 ||
+        (semester !== 'sp' && semester !== 'sm' && semester !== 'fa') ||
+        typeof workload !== 'number' ||
+        !Number.isFinite(workload) ||
+        workload < 0 ||
+        workload > 168
+      )
+        continue;
+      const slot =
+        year * 3 + (semester === 'sp' ? 0 : semester === 'sm' ? 1 : 2);
+      let counts = frequencies.get(slot);
+      if (!counts) {
+        counts = new Map();
+        frequencies.set(slot, counts);
+      }
+      counts.set(workload, (counts.get(workload) ?? 0) + 1);
+    }
+  } while (remaining > 0);
+
+  const reports: WorkloadReports = {};
+  for (const [slot, counts] of frequencies) {
+    reports[slot] = [...counts].sort(([a], [b]) => a - b);
+  }
+  return reports;
 }
 
 export async function getPublicReviewsPage({

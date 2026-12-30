@@ -2,6 +2,10 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { connection } from 'next/server';
 import type { ReactElement } from 'react';
+import {
+  getPublicWorkloads,
+  type WorkloadReports,
+} from '@/lib/supabase/publicReviews';
 import { isRecord } from '@/lib/typeGuards';
 import { productionProjectSha256, sectionsSha256 } from './ciosRelease';
 import styles from './historicalWorkload.module.css';
@@ -20,6 +24,7 @@ export type SurveyTerm = {
 export type SurveyTimeline = {
   terms: SurveyTerm[];
   averageHours: string;
+  reports: WorkloadReports | null;
 };
 
 export type HistoricalWorkload = {
@@ -171,9 +176,17 @@ export async function historicalWorkload(
   if (!eligibleCourse(courseId)) return null;
   const terms = await deploymentTerms(courseId);
   if (!terms?.length) return null;
-  const timeline =
-    terms.length > 1 ? { terms, averageHours: averageHours(terms) } : null;
+  const reports = await getPublicWorkloads(courseId).catch(() => null);
   const [single] = terms;
+  const timeline =
+    terms.length > 1 || (reports && Object.keys(reports).length)
+      ? {
+          terms,
+          reports,
+          averageHours:
+            terms.length === 1 ? String(single.hours) : averageHours(terms),
+        }
+      : null;
   return {
     timeline,
     content: (
@@ -199,7 +212,7 @@ export async function historicalWorkload(
             </div>
           </>
         )}
-        {timeline && (
+        {terms.length > 1 && (
           <p>Each verified semester counts equally in the CIOS average.</p>
         )}
         <p>

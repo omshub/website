@@ -167,12 +167,13 @@ export default async function CoursePage({ params }: CoursePageProps) {
       return EMPTY_PUBLIC_REVIEW_PAGE;
     },
   );
+  const workload = historicalWorkload(courseId);
   if (process.env.browserCourseData === 'true') {
     const page = await reviews;
     return (
       <BrowserCourse
         courseId={courseId}
-        historicalWorkload={await historicalWorkload(courseId)}
+        historicalWorkload={await workload}
         initialReviews={mapSupabaseReviewsToArray(page.reviews)}
         initialHasMore={page.hasMore}
       />
@@ -215,7 +216,7 @@ export default async function CoursePage({ params }: CoursePageProps) {
 
       <CourseContent
         courseData={currentCourseData}
-        historicalWorkload={await historicalWorkload(courseId)}
+        historicalWorkload={await workload}
         initialReviews={initialReviews}
         initialHasMore={initialHasMore}
         totalReviewCount={totalReviewCount}
