@@ -12,16 +12,9 @@ import tools from '@/components/StudentTools.module.css';
 import {
   COMPARE_MAX_COURSES,
   buildCompareApiPath,
-  buildCompareCatalogOptions,
   buildCourseComparePath,
-  parseCompareCatalog,
-  parseCourseCompareSelection,
-  readCourseCompareQuery,
-  replaceCourseCompareQuery,
-  type CompareCatalog,
   type CompareSelectionIssue,
 } from '@/lib/compareSelection';
-import { courseDataUrl } from '@/lib/courseDataUrl';
 import {
   getCompareWorkloadTotal,
   isComparePayload,
@@ -30,6 +23,7 @@ import {
   type ComparePayload,
 } from '@/lib/courseCompare';
 import { useCourseBookmarks } from '@/lib/useCourseBookmarks';
+import { isActiveCourseRoute } from '@/lib/courseRoute';
 import CompareCourseCard from './CompareCourseCard';
 import SavedShortlist from './SavedShortlist';
 import styles from './CourseCompare.module.css';
@@ -37,19 +31,18 @@ import styles from './CourseCompare.module.css';
 interface CourseCompareProps {
   anchorCourseId: string;
   onClose: () => void;
-  onSelectionChange?: (ids: string[]) => void;
-  /** Current comparison visibility, owned by the course page URL. */
   open?: boolean;
-  /** Increments on history/hash navigation so the panel re-reads the URL. */
   locationVersion?: number;
-  /** Increments only when the page's Compare button explicitly opens the panel. */
-  openRevision?: number;
-  /** Optional preloaded data for focused component tests. */
-  catalog?: CompareCourseOption[];
-  initialSelection?: string[];
-  initialCompare?: ComparePayload | null;
-  initialIssues?: CompareSelectionIssue[];
+  catalog: CompareCourseOption[];
   catalogAvailable?: boolean;
+  catalogLoading?: boolean;
+  catalogRevision?: number;
+  selection: string[];
+  issues?: CompareSelectionIssue[];
+  onSelectionChange: (ids: string[]) => void;
+  onRetryCatalog?: () => void;
+  /** Optional preloaded payload for focused component tests. */
+  initialCompare?: ComparePayload | null;
 }
 
 function WorkloadSummary({ compare }: { compare: ComparePayload }) {
@@ -102,30 +95,24 @@ function WorkloadSummary({ compare }: { compare: ComparePayload }) {
 export default function CourseCompare({
   anchorCourseId,
   onClose,
-  onSelectionChange,
   open = true,
   locationVersion = 0,
-  openRevision = 0,
-  catalog: preloadedCatalog,
-  initialSelection,
-  initialCompare = null,
-  initialIssues = [],
-  catalogAvailable: preloadedCatalogAvailable = true,
+  catalog,
+  catalogAvailable = true,
+  catalogLoading = false,
+  catalogRevision = 0,
+  selection,
+  issues = [],
+  onSelectionChange,
+  onRetryCatalog,
+  initialCompare,
 }: CourseCompareProps) {
-  const preloaded = preloadedCatalog !== undefined;
-  const [catalog, setCatalog] = useState<CompareCourseOption[]>(
-    preloadedCatalog ?? [],
+  const hasInitialCompare = initialCompare !== undefined;
+  const selectionKey = selection.join(',');
+  const [compare, setCompare] = useState<ComparePayload | null>(
+    initialCompare ?? null,
   );
-  const [catalogAvailable, setCatalogAvailable] = useState(
-    preloadedCatalogAvailable,
-  );
-  const [selection, setSelection] = useState<string[]>(
-    initialSelection ?? [anchorCourseId],
-  );
-  const [compare, setCompare] = useState<ComparePayload | null>(initialCompare);
-  const [issues, setIssues] = useState<CompareSelectionIssue[]>(initialIssues);
-  const [initialLoading, setInitialLoading] = useState(!preloaded);
-  const [loading, setLoading] = useState(!preloaded);
+  const [loading, setLoading] = useState(!hasInitialCompare);
   const [error, setError] = useState<string | null>(null);
   const [pickerValue, setPickerValue] = useState('');
   const [pickerFilter, setPickerFilter] = useState('');
@@ -135,18 +122,13 @@ export default function CourseCompare({
   );
 
   const requestRef = useRef(0);
-  const controllerRef = useRef<AbortController | null>(null);
-  const catalogRequestRef = useRef<AbortController | null>(null);
-  const openRef = useRef(open);
-  openRef.current = open;
-  const catalogRef = useRef<CompareCatalog | null>(null);
-  const selectionRef = useRef(selection);
-  selectionRef.current = selection;
-  const pendingRawRef = useRef<string | string[] | null>(null);
-  const initializedRef = useRef(false);
-  const handledLocationVersionRef = useRef(locationVersion);
-  const handledOpenRevisionRef = useRef(openRevision);
+  const activeRequestRef = useRef<{
+    key: string;
+    id: number;
+    controller: AbortController;
+  } | null>(null);
   const compareCacheRef = useRef(new Map<string, ComparePayload>());
+  const initialCompareSeededRef = useRef(false);
   const removeButtonRefs = useRef(new Map<string, HTMLButtonElement>());
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const coursePickerRef = useRef<HTMLSelectElement>(null);
@@ -156,47 +138,20 @@ export default function CourseCompare({
   const panelHeadingRef = useRef<HTMLHeadingElement>(null);
   const pendingFocusRef = useRef<{ courseId: string | null } | null>(null);
   const onSelectionChangeRef = useRef(onSelectionChange);
+  const lastLocationVersionRef = useRef(locationVersion);
   const bookmarks = useCourseBookmarks();
+
+  if (initialCompare && !initialCompareSeededRef.current) {
+    initialCompareSeededRef.current = true;
+    compareCacheRef.current.set(selectionKey, initialCompare);
+  }
 
   useEffect(() => {
     onSelectionChangeRef.current = onSelectionChange;
   }, [onSelectionChange]);
 
-  const syncUrl = useCallback(
-    (ids: string[], mode: 'push' | 'replace' = 'push') => {
-      if (typeof window === 'undefined' || !openRef.current) return;
-      const nextSearch = replaceCourseCompareQuery(
-        window.location.search,
-        ids,
-        true,
-      );
-      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      const next = `${window.location.pathname}${nextSearch}${window.location.hash}`;
-      if (current !== next) {
-        if (mode === 'push') {
-          window.history.pushState(window.history.state, '', next);
-        } else {
-          window.history.replaceState(window.history.state, '', next);
-        }
-      }
-    },
-    [],
-  );
-
-  const fetchCatalog = useCallback(async (signal: AbortSignal) => {
-    const response = await fetch(courseDataUrl('static/courses.json'), {
-      signal,
-      headers: { Accept: 'application/json' },
-    });
-    if (!response.ok)
-      throw new Error(`Catalog request failed: ${response.status}`);
-    const rawCatalog: unknown = await response.json();
-    const parsedCatalog = parseCompareCatalog(rawCatalog);
-    if (!parsedCatalog) throw new Error('Invalid catalog response');
-    return parsedCatalog;
-  }, []);
-
   const focusAddControl = useCallback(() => {
+    if (!isActiveCourseRoute(anchorCourseId)) return;
     const addButton = addButtonRef.current;
     if (addButton && !addButton.disabled) {
       addButton.focus();
@@ -216,25 +171,19 @@ export default function CourseCompare({
       chooseHeadingRef.current ??
       panelHeadingRef.current;
     fallback?.focus();
-  }, []);
+  }, [anchorCourseId]);
 
-  const loadCompare = useCallback(
-    async (ids: string[], options?: { bypassCache?: boolean }) => {
-      controllerRef.current?.abort();
-      controllerRef.current = null;
-      const requestId = ++requestRef.current;
-
-      if (ids.length === 0) {
-        setCompare(null);
-        setLoading(false);
-        setError(null);
-        return;
-      }
-
-      const cacheKey = ids.join(',');
+  const startCompareRequest = useCallback(
+    (ids: string[], options?: { bypassCache?: boolean }) => {
+      const key = ids.join(',');
       if (!options?.bypassCache) {
-        const cached = compareCacheRef.current.get(cacheKey);
+        const cached = compareCacheRef.current.get(key);
         if (cached) {
+          if (activeRequestRef.current) {
+            activeRequestRef.current.controller.abort();
+            activeRequestRef.current = null;
+          }
+          requestRef.current += 1;
           setCompare(cached);
           setLoading(false);
           setError(null);
@@ -242,215 +191,134 @@ export default function CourseCompare({
         }
       }
 
+      if (activeRequestRef.current) {
+        activeRequestRef.current.controller.abort();
+        activeRequestRef.current = null;
+      }
+      if (ids.length === 0) {
+        requestRef.current += 1;
+        setCompare(null);
+        setLoading(false);
+        setError(null);
+        return;
+      }
+
       const controller = new AbortController();
-      controllerRef.current = controller;
+      const requestId = ++requestRef.current;
+      activeRequestRef.current = { key, id: requestId, controller };
       setLoading(true);
       setError(null);
       setCompare(null);
-      try {
-        const response = await fetch(buildCompareApiPath(ids), {
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        });
-        if (!response.ok)
-          throw new Error(`Compare request failed: ${response.status}`);
-        const data: unknown = await response.json();
-        if (requestId !== requestRef.current) return;
-        if (!isComparePayload(data))
-          throw new Error('Invalid compare response');
-        if (
-          data.courses.length !== ids.length ||
-          data.courses.some((row, index) => row.courseId !== ids[index])
-        ) {
-          throw new Error('Invalid compare response');
+      void (async () => {
+        try {
+          const response = await fetch(buildCompareApiPath(ids), {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' },
+          });
+          if (!response.ok) {
+            throw new Error(`Compare request failed: ${response.status}`);
+          }
+          const data: unknown = await response.json();
+          if (controller.signal.aborted || requestId !== requestRef.current) {
+            return;
+          }
+          if (activeRequestRef.current?.id === requestId) {
+            activeRequestRef.current = null;
+          }
+          if (!isActiveCourseRoute(anchorCourseId)) return;
+          if (!isComparePayload(data)) {
+            throw new Error('Invalid compare response');
+          }
+          if (
+            data.courses.length !== ids.length ||
+            data.courses.some((row, index) => row.courseId !== ids[index])
+          ) {
+            throw new Error('Invalid compare response');
+          }
+          compareCacheRef.current.set(key, data);
+          setCompare(data);
+          setLoading(false);
+        } catch {
+          if (controller.signal.aborted || requestId !== requestRef.current) {
+            return;
+          }
+          if (activeRequestRef.current?.id === requestId) {
+            activeRequestRef.current = null;
+          }
+          if (!isActiveCourseRoute(anchorCourseId)) return;
+          setCompare(null);
+          setLoading(false);
+          setError('Unable to load comparison data. Try again.');
         }
-        compareCacheRef.current.set(cacheKey, data);
-        setCompare(data);
-        setLoading(false);
-      } catch {
-        if (controller.signal.aborted || requestId !== requestRef.current)
-          return;
-        setCompare(null);
-        setLoading(false);
-        setError('Unable to load comparison data. Try again.');
-      }
+      })();
     },
-    [],
+    [anchorCourseId],
   );
+
   useEffect(() => {
     setOrigin(window.location.origin);
   }, []);
 
   useEffect(() => {
-    if (!preloaded) return;
-    const ids = initialSelection ?? [anchorCourseId];
-    syncUrl(ids, 'replace');
-    onSelectionChangeRef.current?.(ids);
-  }, [anchorCourseId, initialSelection, preloaded, syncUrl]);
-
-  useEffect(() => {
-    if (preloaded) return;
-    let cancelled = false;
-    const catalogController = new AbortController();
-    catalogRequestRef.current = catalogController;
-    if (!initializedRef.current) {
-      initializedRef.current = true;
-      pendingRawRef.current = readCourseCompareQuery(window.location.search);
-    }
-
-    async function loadInitial() {
-      setInitialLoading(true);
-      setLoading(true);
-      setError(null);
-      try {
-        const parsedCatalog = await fetchCatalog(catalogController.signal);
-        if (cancelled) return;
-
-        catalogRef.current = parsedCatalog;
-        const options = buildCompareCatalogOptions(parsedCatalog);
-        setCatalog(options);
-        setCatalogAvailable(true);
-
-        const rawSelection = pendingRawRef.current;
-        pendingRawRef.current = null;
-        const parsed = parseCourseCompareSelection(
-          rawSelection,
-          parsedCatalog,
-          anchorCourseId,
-        );
-
-        selectionRef.current = parsed.ids;
-        setSelection(parsed.ids);
-        setIssues(parsed.issues);
-        onSelectionChangeRef.current?.(parsed.ids);
-        if (openRef.current) {
-          const currentRaw = readCourseCompareQuery(window.location.search);
-          syncUrl(parsed.ids, currentRaw === null ? 'push' : 'replace');
-        }
-        await loadCompare(parsed.ids);
-      } catch {
-        if (cancelled || catalogController.signal.aborted) return;
-        catalogRef.current = null;
-        setCatalog([]);
-        setCatalogAvailable(false);
-        selectionRef.current = [anchorCourseId];
-        setSelection([anchorCourseId]);
-        setIssues([]);
-        setCompare(null);
-        setLoading(false);
-      } finally {
-        if (!cancelled) setInitialLoading(false);
-      }
-    }
-
-    void loadInitial();
-    return () => {
-      cancelled = true;
-      catalogController.abort();
-      if (catalogRequestRef.current === catalogController) {
-        catalogRequestRef.current = null;
-      }
-      controllerRef.current?.abort();
-    };
-  }, [anchorCourseId, fetchCatalog, loadCompare, preloaded, syncUrl]);
-
-  useEffect(() => {
-    if (preloaded) return;
-    if (openRevision === handledOpenRevisionRef.current) return;
-    handledOpenRevisionRef.current = openRevision;
-    if (!openRef.current || !catalogRef.current) return;
-    const currentRaw = readCourseCompareQuery(window.location.search);
-    syncUrl(selectionRef.current, currentRaw === null ? 'push' : 'replace');
-  }, [openRevision, preloaded, syncUrl]);
-
-  useEffect(() => {
-    if (preloaded) return;
-    if (locationVersion === handledLocationVersionRef.current) return;
-    handledLocationVersionRef.current = locationVersion;
-    const raw = readCourseCompareQuery(window.location.search);
-    if (raw === null) return;
-    if (!catalogRef.current) {
-      pendingRawRef.current = raw;
+    if (!isActiveCourseRoute(anchorCourseId)) {
+      activeRequestRef.current?.controller.abort();
+      activeRequestRef.current = null;
       return;
     }
-    pendingRawRef.current = null;
-    const parsed = parseCourseCompareSelection(
-      raw,
-      catalogRef.current,
-      anchorCourseId,
-    );
-    selectionRef.current = parsed.ids;
-    setSelection(parsed.ids);
-    setIssues(parsed.issues);
-    onSelectionChangeRef.current?.(parsed.ids);
-    setPickerValue('');
-    setPickerFilter('');
-    setCopyStatus('idle');
-    void loadCompare(parsed.ids);
-  }, [anchorCourseId, loadCompare, locationVersion, preloaded]);
-
-  const reloadCatalog = useCallback(async () => {
-    catalogRequestRef.current?.abort();
-    const controller = new AbortController();
-    catalogRequestRef.current = controller;
-    setLoading(true);
-    setError(null);
-    try {
-      const parsedCatalog = await fetchCatalog(controller.signal);
-      if (controller.signal.aborted) return;
-      catalogRef.current = parsedCatalog;
-      const options = buildCompareCatalogOptions(parsedCatalog);
-      setCatalog(options);
-      setCatalogAvailable(true);
-      const rawSelection =
-        pendingRawRef.current ??
-        (selectionRef.current.length > 0
-          ? selectionRef.current.join(',')
-          : anchorCourseId);
-      pendingRawRef.current = null;
-      const parsed = parseCourseCompareSelection(
-        rawSelection,
-        parsedCatalog,
-        anchorCourseId,
-      );
-      selectionRef.current = parsed.ids;
-      setSelection(parsed.ids);
-      setIssues(parsed.issues);
-      onSelectionChangeRef.current?.(parsed.ids);
-      if (openRef.current) {
-        const currentRaw = readCourseCompareQuery(window.location.search);
-        syncUrl(parsed.ids, currentRaw === null ? 'push' : 'replace');
+    const key = selectionKey;
+    if (activeRequestRef.current && activeRequestRef.current.key !== key) {
+      activeRequestRef.current.controller.abort();
+      activeRequestRef.current = null;
+    }
+    if (!open) return;
+    if (!catalogAvailable) {
+      if (!catalogLoading) {
+        setLoading(false);
+        setCompare(null);
       }
-      await loadCompare(parsed.ids, { bypassCache: true });
-    } catch {
-      if (controller.signal.aborted) return;
-      catalogRef.current = null;
-      setCatalog([]);
-      setCatalogAvailable(false);
-      setCompare(null);
+      return;
+    }
+    if (!key) return;
+    const cached = compareCacheRef.current.get(key);
+    if (cached) {
+      requestRef.current += 1;
+      setCompare(cached);
       setLoading(false);
       setError(null);
-    }
-  }, [anchorCourseId, fetchCatalog, loadCompare, syncUrl]);
-
-  const handleRetry = useCallback(() => {
-    const anchorMissing =
-      catalogAvailable &&
-      !catalog.some((course) => course.courseId === anchorCourseId);
-    if (!preloaded && (!catalogAvailable || anchorMissing)) {
-      void reloadCatalog();
       return;
     }
-    void loadCompare(selectionRef.current, { bypassCache: true });
+    if (activeRequestRef.current?.key === key) return;
+    startCompareRequest(key.split(','));
   }, [
     anchorCourseId,
-    catalog,
     catalogAvailable,
-    loadCompare,
-    preloaded,
-    reloadCatalog,
+    catalogLoading,
+    catalogRevision,
+    locationVersion,
+    open,
+    selectionKey,
+    startCompareRequest,
   ]);
+
+  const handleRetry = useCallback(() => {
+    if (!catalogAvailable) {
+      onRetryCatalog?.();
+      return;
+    }
+    startCompareRequest(selection, { bypassCache: true });
+  }, [catalogAvailable, onRetryCatalog, selection, startCompareRequest]);
+
   useEffect(() => {
+    if (locationVersion === lastLocationVersionRef.current) return;
+    lastLocationVersionRef.current = locationVersion;
+    pendingFocusRef.current = null;
+  }, [locationVersion]);
+
+  useEffect(() => {
+    if (!isActiveCourseRoute(anchorCourseId)) {
+      pendingFocusRef.current = null;
+      return;
+    }
     const pending = pendingFocusRef.current;
     if (!pending) return;
     if (pending.courseId) {
@@ -460,34 +328,24 @@ export default function CourseCompare({
         target.focus();
         return;
       }
-      if (loading) return;
+      const compareMatchesSelection =
+        compare !== null &&
+        compare.courses.length === selection.length &&
+        compare.courses.every(
+          (row, index) => row.courseId === selection[index],
+        );
+      if (loading || !compareMatchesSelection) return;
     }
     pendingFocusRef.current = null;
     focusAddControl();
-  }, [compare, error, focusAddControl, loading, selection]);
+  }, [anchorCourseId, compare, error, focusAddControl, loading, selection]);
 
-  useEffect(
-    () => () => {
-      controllerRef.current?.abort();
-      catalogRequestRef.current?.abort();
-    },
-    [],
-  );
-
-  const applySelection = useCallback(
-    (next: string[]) => {
-      selectionRef.current = next;
-      setSelection(next);
-      setIssues([]);
-      setPickerValue('');
-      setPickerFilter('');
-      setCopyStatus('idle');
-      syncUrl(next, 'push');
-      onSelectionChangeRef.current?.(next);
-      void loadCompare(next);
-    },
-    [loadCompare, syncUrl],
-  );
+  const applySelection = useCallback((next: string[]) => {
+    setPickerValue('');
+    setPickerFilter('');
+    setCopyStatus('idle');
+    onSelectionChangeRef.current(next);
+  }, []);
 
   const addCourse = useCallback(
     (courseId: string) => {
@@ -527,24 +385,22 @@ export default function CourseCompare({
         const rows = next
           .map((id) => compare.courses.find((row) => row.courseId === id))
           .filter((row): row is CompareCourseRow => Boolean(row));
-        selectionRef.current = next;
-        setSelection(next);
-        setIssues([]);
+        setPickerValue('');
+        setPickerFilter('');
         setCopyStatus('idle');
-        syncUrl(next, 'push');
-        onSelectionChangeRef.current?.(next);
         const trimmed =
           rows.length === 0 ? null : { ...compare, courses: rows };
         if (trimmed) compareCacheRef.current.set(next.join(','), trimmed);
         setCompare(trimmed);
         setError(null);
         setLoading(false);
+        onSelectionChangeRef.current(next);
         return;
       }
 
       applySelection(next);
     },
-    [anchorCourseId, applySelection, compare, loading, selection, syncUrl],
+    [anchorCourseId, applySelection, compare, loading, selection],
   );
 
   const availableOptions = useMemo(
@@ -627,7 +483,7 @@ export default function CourseCompare({
       </header>
 
       <div className={styles.stack}>
-        {initialLoading ? (
+        {catalogLoading ? (
           <div
             className={styles.alert}
             role='status'
@@ -655,7 +511,7 @@ export default function CourseCompare({
                     <button
                       type='button'
                       className={`${styles.button} ${styles.primary}`}
-                      onClick={() => void handleRetry()}
+                      onClick={() => onRetryCatalog?.()}
                     >
                       <IconRefresh size={16} aria-hidden />
                       Retry catalog
@@ -683,7 +539,7 @@ export default function CourseCompare({
                     <button
                       type='button'
                       className={`${styles.button} ${styles.primary}`}
-                      onClick={() => void handleRetry()}
+                      onClick={() => onRetryCatalog?.()}
                     >
                       <IconRefresh size={16} aria-hidden />
                       Retry catalog

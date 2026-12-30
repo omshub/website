@@ -233,6 +233,36 @@ export function parseCourseCompareSelection(
   return { ids, issues };
 }
 
+/**
+ * Ordered placeholder selection before the public catalog resolves. It keeps
+ * syntactically valid IDs, dedupes, caps the list, and always pins the current
+ * course first. Catalog parsing replaces this with the permitted selection.
+ */
+export function parseProvisionalCourseCompareSelection(
+  raw: string | string[] | null | undefined,
+  anchorCourseId: string,
+): string[] {
+  const others: string[] = [];
+  if (raw !== null && raw !== undefined) {
+    const values = Array.isArray(raw) ? raw : [raw];
+    for (const value of values) {
+      if (typeof value !== 'string') continue;
+      for (const token of value.split(',')) {
+        if (
+          !COURSE_ID_PATTERN.test(token) ||
+          token === anchorCourseId ||
+          others.includes(token) ||
+          others.length >= COMPARE_MAX_COURSES - 1
+        ) {
+          continue;
+        }
+        others.push(token);
+      }
+    }
+  }
+  return [anchorCourseId, ...others];
+}
+
 /** Build the share path on the current course page with only ordered public IDs. */
 export function buildCourseComparePath(
   courseId: string,

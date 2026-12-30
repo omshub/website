@@ -43,16 +43,11 @@ import {
 } from '@mantine/core';
 import { notifyLinkCopied } from '@/utils/notifications';
 import { hasScheduleReturnState } from '@/lib/scheduleReturn';
-import {
-  readCourseCompareQuery,
-  replaceCourseCompareQuery,
-} from '@/lib/compareSelection';
-import { focusCompareTrigger } from '@/lib/compareFocus';
-import { applyCourseCompareRobots } from '@/lib/courseCompareMetadata';
+import { useCourseCompareRoute } from '@/lib/useCourseCompareRoute';
 import { useDisclosure } from '@mantine/hooks';
 import Link from 'next/link';
 import { mapSemesterTermToEmoji, mapSemesterTermToName } from '@/utilities';
-import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import PageState from '../../../_components/PageState';
 import {
   ReviewPagination,
@@ -222,14 +217,22 @@ export default function CourseContent({
 
   const [selectedYear, setSelectedYear] = useState('all');
   const [selectedSemester, setSelectedSemester] = useState('all');
-  const [compareOpen, setCompareOpen] = useState(false);
-  const [compareMounted, setCompareMounted] = useState(false);
-  const [compareLocationVersion, setCompareLocationVersion] = useState(0);
-  const [compareOpenRevision, setCompareOpenRevision] = useState(0);
-  const [compareMetadataReady, setCompareMetadataReady] = useState(false);
   const compareTriggerRef = useRef<HTMLButtonElement>(null);
-  const restoreFocusOnCloseRef = useRef(false);
-  const previousCourseIdRef = useRef(courseId);
+  const {
+    open: compareOpen,
+    mounted: compareMounted,
+    selection: compareSelection,
+    issues: compareIssues,
+    catalog: compareCatalog,
+    catalogAvailable: compareCatalogAvailable,
+    catalogLoading: compareCatalogLoading,
+    catalogRevision: compareCatalogRevision,
+    locationVersion: compareLocationVersion,
+    openCompare,
+    closeCompare: handleCloseCompare,
+    onSelectionChange: handleCompareSelectionChange,
+    retryCatalog: handleRetryCompareCatalog,
+  } = useCourseCompareRoute(courseId, compareTriggerRef);
   const search = useReviewSearch({
     initialReviews,
     initialHasMore,
@@ -241,85 +244,6 @@ export default function CourseContent({
   useEffect(() => {
     setHasScheduleReturn(hasScheduleReturnState());
   }, []);
-
-  const syncCompareFromLocation = useCallback(() => {
-    if (typeof window === 'undefined') return;
-    const hasCompare = readCourseCompareQuery(window.location.search) !== null;
-    setCompareOpen(hasCompare);
-    if (hasCompare) setCompareMounted(true);
-    setCompareLocationVersion((version) => version + 1);
-    setCompareMetadataReady(true);
-  }, []);
-
-  useEffect(() => {
-    syncCompareFromLocation();
-    window.addEventListener('popstate', syncCompareFromLocation);
-    window.addEventListener('hashchange', syncCompareFromLocation);
-    return () => {
-      window.removeEventListener('popstate', syncCompareFromLocation);
-      window.removeEventListener('hashchange', syncCompareFromLocation);
-    };
-  }, [syncCompareFromLocation]);
-
-  useEffect(() => {
-    if (compareOpen) {
-      restoreFocusOnCloseRef.current = false;
-      return;
-    }
-    if (!restoreFocusOnCloseRef.current) return;
-    restoreFocusOnCloseRef.current = false;
-    focusCompareTrigger(compareTriggerRef.current);
-  }, [compareOpen]);
-
-  useEffect(() => {
-    if (!compareMetadataReady) return;
-    return applyCourseCompareRobots(compareOpen);
-  }, [compareMetadataReady, compareOpen]);
-
-  useEffect(() => {
-    if (previousCourseIdRef.current === courseId) return;
-    previousCourseIdRef.current = courseId;
-    setCompareMounted(false);
-    setCompareOpen(false);
-    const hasCompare = readCourseCompareQuery(window.location.search) !== null;
-    if (hasCompare) {
-      setCompareMounted(true);
-      setCompareOpen(true);
-    }
-    setCompareLocationVersion((version) => version + 1);
-  }, [courseId]);
-
-  const updateCompareUrl = useCallback((ids: string[], open: boolean) => {
-    if (typeof window === 'undefined') return;
-    const nextSearch = replaceCourseCompareQuery(
-      window.location.search,
-      ids,
-      open,
-    );
-    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    const next = `${window.location.pathname}${nextSearch}${window.location.hash}`;
-    if (current !== next) {
-      window.history.pushState(window.history.state, '', next);
-    }
-  }, []);
-
-  const openCompare = useCallback(() => {
-    setCompareMounted(true);
-    setCompareOpen(true);
-    setCompareOpenRevision((revision) => revision + 1);
-    if (readCourseCompareQuery(window.location.search) !== null) return;
-    updateCompareUrl([courseId], true);
-  }, [courseId, updateCompareUrl]);
-
-  const closeCompare = useCallback(() => {
-    setCompareOpen(false);
-    updateCompareUrl([], false);
-  }, [updateCompareUrl]);
-
-  const handleCloseCompare = useCallback(() => {
-    restoreFocusOnCloseRef.current = true;
-    closeCompare();
-  }, [closeCompare]);
 
   const handleCopyUrl = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -573,7 +497,14 @@ export default function CourseContent({
               anchorCourseId={courseId}
               open={compareOpen}
               locationVersion={compareLocationVersion}
-              openRevision={compareOpenRevision}
+              catalog={compareCatalog}
+              catalogAvailable={compareCatalogAvailable}
+              catalogLoading={compareCatalogLoading}
+              catalogRevision={compareCatalogRevision}
+              selection={compareSelection}
+              issues={compareIssues}
+              onSelectionChange={handleCompareSelectionChange}
+              onRetryCatalog={handleRetryCompareCatalog}
               onClose={handleCloseCompare}
             />
           )}

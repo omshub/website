@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { useState } from 'react';
 import { MantineProvider } from '@mantine/core';
 import CourseCompare from './CourseCompare';
 import type {
@@ -125,23 +126,46 @@ function payloadFor(
   };
 }
 
-function renderCompare(
-  props: Partial<React.ComponentProps<typeof CourseCompare>> = {},
-) {
-  const selection = props.initialSelection ?? ['CS-6200', 'CS-7641'];
-  const anchorCourseId = props.anchorCourseId ?? selection[0] ?? 'CS-6200';
+type RenderCompareProps = Partial<
+  Omit<React.ComponentProps<typeof CourseCompare>, 'selection' | 'issues'>
+> & {
+  initialSelection?: string[];
+  initialIssues?: React.ComponentProps<typeof CourseCompare>['issues'];
+};
+
+function ControlledCompare({
+  initialSelection = ['CS-6200', 'CS-7641'],
+  initialIssues = [],
+  initialCompare,
+  onSelectionChange,
+  ...props
+}: RenderCompareProps) {
+  const [selection, setSelection] = useState(initialSelection);
+  const [seededCompare] = useState(
+    () => initialCompare ?? payloadFor(initialSelection),
+  );
+  return (
+    <CourseCompare
+      anchorCourseId={initialSelection[0] ?? 'CS-6200'}
+      onClose={jest.fn()}
+      catalog={catalog}
+      catalogAvailable
+      {...props}
+      selection={selection}
+      issues={initialIssues}
+      initialCompare={seededCompare}
+      onSelectionChange={(ids) => {
+        setSelection(ids);
+        onSelectionChange?.(ids);
+      }}
+    />
+  );
+}
+
+function renderCompare(props: RenderCompareProps = {}) {
   return render(
     <MantineProvider>
-      <CourseCompare
-        anchorCourseId={anchorCourseId}
-        onClose={props.onClose ?? jest.fn()}
-        catalog={catalog}
-        initialSelection={selection}
-        initialCompare={props.initialCompare ?? payloadFor(selection)}
-        initialIssues={props.initialIssues ?? []}
-        catalogAvailable={props.catalogAvailable ?? true}
-        {...props}
-      />
+      <ControlledCompare {...props} />
     </MantineProvider>,
   );
 }
@@ -204,7 +228,7 @@ describe('CourseCompare', () => {
     renderCompare();
 
     expect(window.location.pathname + window.location.search).toBe(
-      '/course/CS-6200?utm_source=test&compare=CS-6200,CS-7641',
+      '/course/CS-6200?utm_source=test',
     );
 
     const cards = Array.from(
@@ -391,7 +415,7 @@ describe('CourseCompare', () => {
     expect(fetchMock.mock.calls[0][0]).toBe(
       '/api/courses/compare?courses=CS-6200,CS-7641,CS-6250',
     );
-    expect(window.location.search).toBe('?compare=CS-6200,CS-7641,CS-6250');
+    expect(window.location.search).toBe('');
     await waitFor(() => {
       expect(
         Array.from(document.querySelectorAll('[data-compare-course]')).map(
@@ -416,7 +440,7 @@ describe('CourseCompare', () => {
     );
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(window.location.search).toBe('?compare=CS-6200,CS-6250');
+    expect(window.location.search).toBe('');
     expect(
       Array.from(document.querySelectorAll('[data-compare-course]')).map(
         (card) => card.getAttribute('data-compare-course'),
@@ -462,7 +486,7 @@ describe('CourseCompare', () => {
     );
 
     expect(window.location.pathname + window.location.search).toBe(
-      '/course/CS-6200?compare=CS-6200',
+      '/course/CS-6200',
     );
     expect(
       Array.from(document.querySelectorAll('[data-compare-course]')).map(
@@ -750,7 +774,7 @@ describe('CourseCompare', () => {
         screen.getByRole('button', { name: 'Remove CS-6250 from comparison' }),
       ).toHaveFocus();
     });
-    expect(window.location.search).toBe('?compare=CS-6200,CS-7641,CS-6250');
+    expect(window.location.search).toBe('');
     expect(
       JSON.parse(window.localStorage.getItem('omshub-bookmarks') ?? '[]'),
     ).toEqual(['CS-6250']);
@@ -993,7 +1017,7 @@ describe('CourseCompare', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-compare-error]')).not.toBeNull();
     });
-    expect(window.location.search).toBe('?compare=CS-6200,CS-7641,CS-6250');
+    expect(window.location.search).toBe('');
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
@@ -1025,17 +1049,21 @@ describe('CourseCompare', () => {
   });
 
   it('reports an unavailable catalog without rendering a blank picker', async () => {
-    const fetchMock = jest.fn().mockResolvedValueOnce({
-      ok: false,
-      status: 503,
-      json: async () => ({}),
-    });
+    const fetchMock = jest.fn();
     global.fetch = fetchMock as unknown as typeof fetch;
-    window.history.replaceState(null, '', '/course/CS-6200?compare=CS-6200');
 
     render(
       <MantineProvider>
-        <CourseCompare anchorCourseId='CS-6200' onClose={jest.fn()} />
+        <CourseCompare
+          anchorCourseId='CS-6200'
+          onClose={jest.fn()}
+          catalog={[]}
+          catalogAvailable={false}
+          catalogLoading={false}
+          selection={['CS-6200']}
+          onSelectionChange={jest.fn()}
+          initialCompare={null}
+        />
       </MantineProvider>,
     );
 
@@ -1045,47 +1073,30 @@ describe('CourseCompare', () => {
     ).not.toBeNull();
     expect(document.querySelector('[data-compare-course]')).toBeNull();
     expect(screen.queryByLabelText('Add a course')).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('loads the catalog then one batch compare request and pins the current course first', async () => {
-    const rawCatalog = Object.fromEntries(
-      catalog.map((course) => [
-        course.courseId,
-        {
-          ...course,
-          isDeprecated: false,
-          isFoundational: false,
-          url: null,
-        },
-      ]),
-    );
-    const fetchMock = jest
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => rawCatalog,
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => payloadFor(['CS-7641', 'CS-6200']),
-      });
+  it('requests only the controlled selection and never writes the URL', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => payloadFor(['CS-7641', 'CS-6200']),
+    });
     global.fetch = fetchMock as unknown as typeof fetch;
     window.history.replaceState(
       null,
       '',
       '/course/CS-7641?compare=CS-7641,CS-6200,CS-9999',
     );
-    const onSelectionChange = jest.fn();
 
     render(
       <MantineProvider>
         <CourseCompare
           anchorCourseId='CS-7641'
           onClose={jest.fn()}
-          onSelectionChange={onSelectionChange}
+          catalog={catalog}
+          selection={['CS-7641', 'CS-6200']}
+          onSelectionChange={jest.fn()}
         />
       </MantineProvider>,
     );
@@ -1095,11 +1106,8 @@ describe('CourseCompare', () => {
         document.querySelector('[data-compare-course="CS-7641"]'),
       ).not.toBeNull();
     });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe(
-      '/api/course-data/static/courses.json',
-    );
-    expect(fetchMock.mock.calls[1][0]).toBe(
       '/api/courses/compare?courses=CS-7641,CS-6200',
     );
     expect(
@@ -1107,12 +1115,8 @@ describe('CourseCompare', () => {
         (card) => card.getAttribute('data-compare-course'),
       ),
     ).toEqual(['CS-7641', 'CS-6200']);
-    expect(onSelectionChange).toHaveBeenCalledWith(['CS-7641', 'CS-6200']);
     expect(window.location.pathname + window.location.search).toBe(
-      '/course/CS-7641?compare=CS-7641,CS-6200',
+      '/course/CS-7641?compare=CS-7641,CS-6200,CS-9999',
     );
-    expect(
-      document.querySelector('[data-compare-issues]')?.textContent,
-    ).toContain('CS-9999');
   });
 });

@@ -1,6 +1,7 @@
 import {
   COURSE_COMPARE_QUERY_PARAM,
   buildCompareApiPath,
+  parseProvisionalCourseCompareSelection,
   buildCompareCatalogOptions,
   buildCourseComparePath,
   parseCompareCatalog,
@@ -147,6 +148,21 @@ describe('compare selection parsing', () => {
       ids: ['CS-6200', 'CS-7641', 'CS-6250'],
       issues: [expect.objectContaining({ kind: 'too-many' })],
     });
+  });
+
+  it('keeps ordered provisional IDs pinned to the current course before catalog data', () => {
+    expect(
+      parseProvisionalCourseCompareSelection(
+        'CS-7641,CS-6250,CS-7641,CS-9999,CS-8803-O04',
+        'CS-6200',
+      ),
+    ).toEqual(['CS-6200', 'CS-7641', 'CS-6250']);
+    expect(
+      parseProvisionalCourseCompareSelection('bad,CS-6200', 'CS-6200'),
+    ).toEqual(['CS-6200']);
+    expect(parseProvisionalCourseCompareSelection(null, 'CS-6200')).toEqual([
+      'CS-6200',
+    ]);
   });
 
   it('pins the current course even when the catalog is older and lacks it', () => {

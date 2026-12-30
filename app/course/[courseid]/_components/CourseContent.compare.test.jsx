@@ -288,7 +288,7 @@ it('keeps the ordered selection when closing before the catalog resolves and reo
   );
 
   resolveCatalog();
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
   expect(window.location.pathname + window.location.search).toBe(
     '/course/CS-6200',
   );
@@ -303,6 +303,61 @@ it('keeps the ordered selection when closing before the catalog resolves and reo
     ).toEqual(['CS-6200', 'CS-7641']);
   });
   expect(window.location.pathname + window.location.search).toBe(
+    '/course/CS-6200?compare=CS-6200,CS-7641',
+  );
+  expect(global.fetch).toHaveBeenCalledTimes(2);
+});
+
+it('keeps the ordered deep-link selection when the hero button closes before the lazy panel mounts', async () => {
+  let resolveCatalog;
+  const catalogResponse = new Promise((resolve) => {
+    resolveCatalog = () => resolve(jsonResponse(catalog));
+  });
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/course-data/static/courses.json') return catalogResponse;
+    if (typeof url === 'string' && url.startsWith('/api/courses/compare?')) {
+      const ids = new URLSearchParams(url.split('?')[1])
+        .get('courses')
+        .split(',');
+      return Promise.resolve(jsonResponse(payload(ids)));
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641#reviews',
+  );
+  show();
+
+  const trigger = screen.getByRole('button', { name: 'Compare courses' });
+  await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
+  fireEvent.click(trigger);
+  await waitFor(() =>
+    expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+  );
+  expect(
+    window.location.pathname + window.location.search + window.location.hash,
+  ).toBe('/course/CS-6200#reviews');
+
+  resolveCatalog();
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+  expect(
+    window.location.pathname + window.location.search + window.location.hash,
+  ).toBe('/course/CS-6200#reviews');
+
+  fireEvent.click(trigger);
+  await waitFor(() => {
+    expect(
+      Array.from(document.querySelectorAll('[data-compare-course]')).map(
+        (card) => card.getAttribute('data-compare-course'),
+      ),
+    ).toEqual(['CS-6200', 'CS-7641']);
+  });
+  expect(
+    window.location.pathname + window.location.search + window.location.hash,
+  ).toBe('/course/CS-6200?compare=CS-6200,CS-7641#reviews');
+  expect(screen.getByLabelText('Share link').value).toContain(
     '/course/CS-6200?compare=CS-6200,CS-7641',
   );
   expect(global.fetch).toHaveBeenCalledTimes(2);
@@ -525,7 +580,9 @@ it('keeps robots metadata aligned with URL visibility through transitions and hi
     fireEvent.click(trigger);
     await screen.findByRole('heading', { name: 'Compare courses' });
     expect(robots.content).toBe('noindex, follow');
-    expect(googlebot.content).toBe('noindex, follow');
+    expect(googlebot.content).toBe(
+      'noindex, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1',
+    );
     expect(canonical.getAttribute('rel')).toBe('canonical');
 
     fireEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
@@ -543,7 +600,9 @@ it('keeps robots metadata aligned with URL visibility through transitions and hi
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
     await waitFor(() => expect(robots.content).toBe('noindex, follow'));
-    expect(googlebot.content).toBe('noindex, follow');
+    expect(googlebot.content).toBe(
+      'noindex, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1',
+    );
 
     window.history.replaceState(null, '', '/course/CS-6200');
     act(() => {
@@ -629,10 +688,25 @@ it('restores focus to the Compare button below the sticky header with minimal sc
   }
 });
 
-it('adds normal googlebot metadata when closing a comparison that started with compare-only robots metadata', async () => {
+it('ignores an old course catalog response after suspended navigation to another course', async () => {
+  let resolveCatalog;
+  const catalogResponse = new Promise((resolve) => {
+    resolveCatalog = () => resolve(jsonResponse(catalog));
+  });
+  const fetchMock = jest.fn((url) => {
+    if (url === '/api/course-data/static/courses.json') return catalogResponse;
+    if (typeof url === 'string' && url.startsWith('/api/courses/compare?')) {
+      const ids = new URLSearchParams(url.split('?')[1])
+        .get('courses')
+        .split(',');
+      return Promise.resolve(jsonResponse(payload(ids)));
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  global.fetch = fetchMock;
   const robots = document.createElement('meta');
   robots.name = 'robots';
-  robots.content = 'noindex, follow';
+  robots.content = 'index, follow';
   document.head.append(robots);
   window.history.replaceState(
     null,
@@ -640,27 +714,211 @@ it('adds normal googlebot metadata when closing a comparison that started with c
     '/course/CS-6200?compare=CS-6200,CS-7641',
   );
   try {
-    show();
+    const view = show();
+    const trigger = screen.getByRole('button', { name: 'Compare courses' });
+    await waitFor(() =>
+      expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+    );
+    expect(robots.content).toBe('noindex, follow');
+    const focusedBefore = document.activeElement;
+
+    window.history.replaceState(
+      null,
+      '',
+      '/course/CS-7641?compare=CS-7641,CS-6250#keep',
+    );
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    resolveCatalog();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(
+      window.location.pathname + window.location.search + window.location.hash,
+    ).toBe('/course/CS-7641?compare=CS-7641,CS-6250#keep');
+    expect(robots.content).toBe('noindex, follow');
+    expect(document.activeElement).toBe(focusedBefore);
+    expect(
+      fetchMock.mock.calls.filter(
+        (call) =>
+          typeof call[0] === 'string' &&
+          call[0].startsWith('/api/courses/compare'),
+      ),
+    ).toHaveLength(0);
+    view.unmount();
+  } finally {
+    robots.remove();
+  }
+});
+
+it('discards an old course comparison response after navigation to another course', async () => {
+  let resolveCompare;
+  global.fetch = jest.fn((url) => {
+    if (url === '/api/course-data/static/courses.json') {
+      return Promise.resolve(jsonResponse(catalog));
+    }
+    if (typeof url === 'string' && url.startsWith('/api/courses/compare?')) {
+      return new Promise((resolve) => {
+        resolveCompare = () =>
+          resolve(jsonResponse(payload(['CS-6200', 'CS-7641'])));
+      });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641',
+  );
+  const view = show();
+  await waitFor(() => {
+    expect(
+      global.fetch.mock.calls.some((call) =>
+        String(call[0]).startsWith('/api/courses/compare'),
+      ),
+    ).toBe(true);
+  });
+  expect(resolveCompare).toEqual(expect.any(Function));
+
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-7641?compare=CS-7641,CS-6250',
+  );
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  resolveCompare();
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  expect(window.location.pathname + window.location.search).toBe(
+    '/course/CS-7641?compare=CS-7641,CS-6250',
+  );
+  expect(document.querySelectorAll('[data-compare-course]')).toHaveLength(0);
+  view.unmount();
+});
+
+it('preserves restrictive browser-data robots metadata without manufacturing policies', async () => {
+  const robots = document.createElement('meta');
+  robots.name = 'robots';
+  robots.content = 'noindex, nofollow';
+  const googlebot = document.createElement('meta');
+  googlebot.name = 'googlebot';
+  googlebot.content = 'noindex, nofollow';
+  document.head.append(robots, googlebot);
+  window.history.replaceState(null, '', '/course/CS-6200');
+  try {
+    const view = show();
+    const trigger = screen.getByRole('button', { name: 'Compare courses' });
+    expect(robots.content).toBe('noindex, nofollow');
+    expect(googlebot.content).toBe('noindex, nofollow');
+
+    fireEvent.click(trigger);
+    await screen.findByRole('heading', { name: 'Compare courses' });
+    expect(robots.content).toBe('noindex, nofollow');
+    expect(googlebot.content).toBe('noindex, nofollow');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
+    await waitFor(() =>
+      expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+    );
+    expect(robots.content).toBe('noindex, nofollow');
+    expect(googlebot.content).toBe('noindex, nofollow');
+    view.unmount();
+
+    robots.content = 'noindex, follow';
+    googlebot.remove();
+    window.history.replaceState(
+      null,
+      '',
+      '/course/CS-6200?compare=CS-6200,CS-7641',
+    );
+    const sharedView = show();
     await waitFor(() => {
       expect(
         document.querySelector('[data-compare-course="CS-7641"]'),
       ).not.toBeNull();
     });
+    expect(robots.content).toBe('noindex, follow');
     expect(document.head.querySelector('meta[name="googlebot"]')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
-    await waitFor(() => expect(robots.content).toBe('index, follow'));
-    expect(
-      document.head
-        .querySelector('meta[name="googlebot"]')
-        ?.getAttribute('content'),
-    ).toBe(
-      'index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1',
-    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Compare courses' }),
+      ).toHaveAttribute('aria-expanded', 'false');
+    });
+    expect(robots.content).toBe('noindex, follow');
+    expect(document.head.querySelector('meta[name="googlebot"]')).toBeNull();
+    sharedView.unmount();
   } finally {
     robots.remove();
+    googlebot.remove();
     document.head
       .querySelectorAll('meta[name="googlebot"]')
       .forEach((meta) => meta.remove());
+  }
+});
+
+it('does not manufacture robots metadata when none exists', async () => {
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6200?compare=CS-6200,CS-7641',
+  );
+  const view = show();
+  await waitFor(() => {
+    expect(
+      document.querySelector('[data-compare-course="CS-7641"]'),
+    ).not.toBeNull();
+  });
+  expect(document.querySelectorAll('meta[name="robots"]')).toHaveLength(0);
+  expect(document.querySelectorAll('meta[name="googlebot"]')).toHaveLength(0);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
+  await waitFor(() => {
+    expect(
+      screen.getByRole('button', { name: 'Compare courses' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+  });
+  expect(document.querySelectorAll('meta[name="robots"]')).toHaveLength(0);
+  expect(document.querySelectorAll('meta[name="googlebot"]')).toHaveLength(0);
+  view.unmount();
+});
+
+it('does not restore indexable metadata when unmounting on another route', async () => {
+  const robots = document.createElement('meta');
+  robots.name = 'robots';
+  robots.content = 'index, follow';
+  const googlebot = document.createElement('meta');
+  googlebot.name = 'googlebot';
+  googlebot.content =
+    'index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1';
+  document.head.append(robots, googlebot);
+  window.history.replaceState(null, '', '/course/CS-6200');
+  try {
+    const view = show();
+    fireEvent.click(screen.getByRole('button', { name: 'Compare courses' }));
+    await screen.findByRole('heading', { name: 'Compare courses' });
+    expect(robots.content).toBe('noindex, follow');
+    expect(googlebot.content).toBe(
+      'noindex, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1',
+    );
+
+    window.history.replaceState(null, '', '/course/CS-7641');
+    view.unmount();
+    expect(robots.content).toBe('noindex, follow');
+    expect(googlebot.content).toBe(
+      'noindex, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1',
+    );
+  } finally {
+    robots.remove();
+    googlebot.remove();
   }
 });

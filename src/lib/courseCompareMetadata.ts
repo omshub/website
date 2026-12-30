@@ -1,80 +1,90 @@
-const NORMAL_ROBOTS = 'index, follow';
-const COMPARE_ROBOTS = 'noindex, follow';
-const NORMAL_GOOGLEBOT =
-  'index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1';
-const COMPARE_GOOGLEBOT = 'noindex, follow';
+interface RobotsChange {
+  element: HTMLMetaElement;
+  previous: string;
+  written: string;
+}
 
-function setContent(
-  meta: HTMLMetaElement,
-  content: string,
-  changes: Array<{
-    element: HTMLMetaElement;
-    previous: string;
-    written: string;
-  }>,
-): void {
-  if (meta.content === content) return;
-  changes.push({ element: meta, previous: meta.content, written: content });
-  meta.content = content;
+export interface CourseCompareRobotsHandle {
+  /** Undo only our own tightening on the same active route. */
+  restore(): void;
+  /** Forget recorded changes on unmount; never turn restrictive metadata indexable. */
+  discard(): void;
 }
 
 /**
- * Mirror the course page's SSR robots metadata when comparison visibility
- * changes on the client. Other head metadata (title, canonical, description,
- * Open Graph) is left untouched.
+ * Tighten existing robots/googlebot metadata when comparison opens. Existing
+ * restrictive directives are authoritative and stay untouched; existing
+ * indexable values are remembered only so an explicit close on the same route
+ * can restore their original content. Tags are never created or rewritten on
+ * an ordinary mount.
  */
-export function applyCourseCompareRobots(compareOpen: boolean): () => void {
-  if (typeof document === 'undefined') return () => {};
-  const changes: Array<{
-    element: HTMLMetaElement;
-    previous: string;
-    written: string;
-  }> = [];
-  let createdRobots: HTMLMetaElement | null = null;
-  let createdGooglebot: HTMLMetaElement | null = null;
+function tightenRobotsContent(content: string): string | null {
+  const tokens = content
+    .split(',')
+    .map((token) => token.trim())
+    .filter(Boolean);
+  if (tokens.length === 0) return null;
 
-  const robots = Array.from(
-    document.head.querySelectorAll<HTMLMetaElement>('meta[name="robots"]'),
-  );
-  if (robots.length === 0) {
-    const meta = document.createElement('meta');
-    meta.name = 'robots';
-    meta.content = compareOpen ? COMPARE_ROBOTS : NORMAL_ROBOTS;
-    document.head.appendChild(meta);
-    createdRobots = meta;
-  } else {
-    for (const meta of robots) {
-      setContent(meta, compareOpen ? COMPARE_ROBOTS : NORMAL_ROBOTS, changes);
-    }
+  const lower = tokens.map((token) => token.toLowerCase());
+  if (lower.some((token) => token === 'noindex' || token === 'none')) {
+    return null;
   }
 
-  const googlebots = Array.from(
-    document.head.querySelectorAll<HTMLMetaElement>('meta[name="googlebot"]'),
-  );
-  if (compareOpen) {
-    for (const meta of googlebots) {
-      setContent(meta, COMPARE_GOOGLEBOT, changes);
+  let changed = false;
+  const next: string[] = [];
+  for (const token of tokens) {
+    const directive = token.toLowerCase();
+    if (directive === 'index' || directive === 'all') {
+      next.push('noindex');
+      if (directive === 'all') next.push('follow');
+      changed = true;
+    } else {
+      next.push(token);
     }
-  } else if (googlebots.length === 0) {
-    const meta = document.createElement('meta');
-    meta.name = 'googlebot';
-    meta.content = NORMAL_GOOGLEBOT;
-    document.head.appendChild(meta);
-    createdGooglebot = meta;
-  } else {
-    for (const meta of googlebots) setContent(meta, NORMAL_GOOGLEBOT, changes);
+  }
+  if (!changed) next.unshift('noindex');
+  return next.join(', ');
+}
+
+export function tightenCourseCompareRobots(): CourseCompareRobotsHandle {
+  if (typeof document === 'undefined') {
+    return { restore() {}, discard() {} };
   }
 
-  return () => {
-    if (createdRobots?.isConnected) createdRobots.remove();
-    if (createdGooglebot?.isConnected) createdGooglebot.remove();
-    for (const change of changes.reverse()) {
-      if (
-        change.element.isConnected &&
-        change.element.content === change.written
-      ) {
-        change.element.content = change.previous;
+  const changes: RobotsChange[] = [];
+  const tightenExisting = (name: 'robots' | 'googlebot') => {
+    const metas = Array.from(
+      document.querySelectorAll<HTMLMetaElement>(`meta[name="${name}"]`),
+    );
+    for (const meta of metas) {
+      const next = tightenRobotsContent(meta.content);
+      if (next === null || next === meta.content) continue;
+      changes.push({
+        element: meta,
+        previous: meta.content,
+        written: next,
+      });
+      meta.content = next;
+    }
+  };
+
+  tightenExisting('robots');
+  tightenExisting('googlebot');
+
+  return {
+    restore() {
+      for (const change of [...changes].reverse()) {
+        if (
+          change.element.isConnected &&
+          change.element.content === change.written
+        ) {
+          change.element.content = change.previous;
+        }
       }
-    }
+      changes.length = 0;
+    },
+    discard() {
+      changes.length = 0;
+    },
   };
 }
