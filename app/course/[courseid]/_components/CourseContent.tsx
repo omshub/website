@@ -47,6 +47,8 @@ import {
   readCourseCompareQuery,
   replaceCourseCompareQuery,
 } from '@/lib/compareSelection';
+import { focusCompareTrigger } from '@/lib/compareFocus';
+import { applyCourseCompareRobots } from '@/lib/courseCompareMetadata';
 import { useDisclosure } from '@mantine/hooks';
 import Link from 'next/link';
 import { mapSemesterTermToEmoji, mapSemesterTermToName } from '@/utilities';
@@ -222,9 +224,11 @@ export default function CourseContent({
   const [selectedSemester, setSelectedSemester] = useState('all');
   const [compareOpen, setCompareOpen] = useState(false);
   const [compareMounted, setCompareMounted] = useState(false);
+  const [compareLocationVersion, setCompareLocationVersion] = useState(0);
+  const [compareOpenRevision, setCompareOpenRevision] = useState(0);
+  const [compareMetadataReady, setCompareMetadataReady] = useState(false);
   const compareTriggerRef = useRef<HTMLButtonElement>(null);
-  const wasCompareOpenRef = useRef(false);
-  const lastCompareSelectionRef = useRef<string[] | null>(null);
+  const restoreFocusOnCloseRef = useRef(false);
   const previousCourseIdRef = useRef(courseId);
   const search = useReviewSearch({
     initialReviews,
@@ -238,37 +242,54 @@ export default function CourseContent({
     setHasScheduleReturn(hasScheduleReturnState());
   }, []);
 
-  useEffect(() => {
-    if (readCourseCompareQuery(window.location.search) !== null) {
-      setCompareMounted(true);
-      setCompareOpen(true);
-    }
+  const syncCompareFromLocation = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const hasCompare = readCourseCompareQuery(window.location.search) !== null;
+    setCompareOpen(hasCompare);
+    if (hasCompare) setCompareMounted(true);
+    setCompareLocationVersion((version) => version + 1);
+    setCompareMetadataReady(true);
   }, []);
 
   useEffect(() => {
+    syncCompareFromLocation();
+    window.addEventListener('popstate', syncCompareFromLocation);
+    window.addEventListener('hashchange', syncCompareFromLocation);
+    return () => {
+      window.removeEventListener('popstate', syncCompareFromLocation);
+      window.removeEventListener('hashchange', syncCompareFromLocation);
+    };
+  }, [syncCompareFromLocation]);
+
+  useEffect(() => {
     if (compareOpen) {
-      wasCompareOpenRef.current = true;
+      restoreFocusOnCloseRef.current = false;
       return;
     }
-    if (wasCompareOpenRef.current) {
-      wasCompareOpenRef.current = false;
-      compareTriggerRef.current?.focus();
-    }
+    if (!restoreFocusOnCloseRef.current) return;
+    restoreFocusOnCloseRef.current = false;
+    focusCompareTrigger(compareTriggerRef.current);
   }, [compareOpen]);
+
+  useEffect(() => {
+    if (!compareMetadataReady) return;
+    return applyCourseCompareRobots(compareOpen);
+  }, [compareMetadataReady, compareOpen]);
 
   useEffect(() => {
     if (previousCourseIdRef.current === courseId) return;
     previousCourseIdRef.current = courseId;
-    lastCompareSelectionRef.current = null;
     setCompareMounted(false);
     setCompareOpen(false);
-    if (readCourseCompareQuery(window.location.search) !== null) {
+    const hasCompare = readCourseCompareQuery(window.location.search) !== null;
+    if (hasCompare) {
       setCompareMounted(true);
       setCompareOpen(true);
     }
+    setCompareLocationVersion((version) => version + 1);
   }, [courseId]);
 
-  const replaceCompareUrl = useCallback((ids: string[], open: boolean) => {
+  const updateCompareUrl = useCallback((ids: string[], open: boolean) => {
     if (typeof window === 'undefined') return;
     const nextSearch = replaceCourseCompareQuery(
       window.location.search,
@@ -278,27 +299,27 @@ export default function CourseContent({
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     const next = `${window.location.pathname}${nextSearch}${window.location.hash}`;
     if (current !== next) {
-      window.history.replaceState(window.history.state, '', next);
+      window.history.pushState(window.history.state, '', next);
     }
   }, []);
 
   const openCompare = useCallback(() => {
     setCompareMounted(true);
     setCompareOpen(true);
-    const ids = lastCompareSelectionRef.current?.length
-      ? lastCompareSelectionRef.current
-      : [courseId];
-    replaceCompareUrl(ids, true);
-  }, [courseId, replaceCompareUrl]);
+    setCompareOpenRevision((revision) => revision + 1);
+    if (readCourseCompareQuery(window.location.search) !== null) return;
+    updateCompareUrl([courseId], true);
+  }, [courseId, updateCompareUrl]);
 
   const closeCompare = useCallback(() => {
     setCompareOpen(false);
-    replaceCompareUrl([], false);
-  }, [replaceCompareUrl]);
+    updateCompareUrl([], false);
+  }, [updateCompareUrl]);
 
-  const handleCompareSelectionChange = useCallback((ids: string[]) => {
-    lastCompareSelectionRef.current = ids;
-  }, []);
+  const handleCloseCompare = useCallback(() => {
+    restoreFocusOnCloseRef.current = true;
+    closeCompare();
+  }, [closeCompare]);
 
   const handleCopyUrl = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -513,7 +534,7 @@ export default function CourseContent({
                 leftSection={<IconTable size={18} aria-hidden />}
                 aria-expanded={compareOpen}
                 aria-controls='course-compare-panel'
-                onClick={compareOpen ? closeCompare : openCompare}
+                onClick={compareOpen ? handleCloseCompare : openCompare}
                 data-compare-trigger
                 style={{
                   borderColor: GT_COLORS.techGold,
@@ -550,8 +571,10 @@ export default function CourseContent({
             <CourseCompare
               key={courseId}
               anchorCourseId={courseId}
-              onClose={closeCompare}
-              onSelectionChange={handleCompareSelectionChange}
+              open={compareOpen}
+              locationVersion={compareLocationVersion}
+              openRevision={compareOpenRevision}
+              onClose={handleCloseCompare}
             />
           )}
         </div>

@@ -18,6 +18,7 @@ import {
   parseCourseCompareSelection,
   readCourseCompareQuery,
   replaceCourseCompareQuery,
+  type CompareCatalog,
   type CompareSelectionIssue,
 } from '@/lib/compareSelection';
 import { courseDataUrl } from '@/lib/courseDataUrl';
@@ -37,6 +38,12 @@ interface CourseCompareProps {
   anchorCourseId: string;
   onClose: () => void;
   onSelectionChange?: (ids: string[]) => void;
+  /** Current comparison visibility, owned by the course page URL. */
+  open?: boolean;
+  /** Increments on history/hash navigation so the panel re-reads the URL. */
+  locationVersion?: number;
+  /** Increments only when the page's Compare button explicitly opens the panel. */
+  openRevision?: number;
   /** Optional preloaded data for focused component tests. */
   catalog?: CompareCourseOption[];
   initialSelection?: string[];
@@ -96,6 +103,9 @@ export default function CourseCompare({
   anchorCourseId,
   onClose,
   onSelectionChange,
+  open = true,
+  locationVersion = 0,
+  openRevision = 0,
   catalog: preloadedCatalog,
   initialSelection,
   initialCompare = null,
@@ -126,6 +136,17 @@ export default function CourseCompare({
 
   const requestRef = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
+  const catalogRequestRef = useRef<AbortController | null>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const catalogRef = useRef<CompareCatalog | null>(null);
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  const pendingRawRef = useRef<string | string[] | null>(null);
+  const initializedRef = useRef(false);
+  const handledLocationVersionRef = useRef(locationVersion);
+  const handledOpenRevisionRef = useRef(openRevision);
+  const compareCacheRef = useRef(new Map<string, ComparePayload>());
   const removeButtonRefs = useRef(new Map<string, HTMLButtonElement>());
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const coursePickerRef = useRef<HTMLSelectElement>(null);
@@ -141,18 +162,38 @@ export default function CourseCompare({
     onSelectionChangeRef.current = onSelectionChange;
   }, [onSelectionChange]);
 
-  const syncUrl = useCallback((ids: string[]) => {
-    if (typeof window === 'undefined') return;
-    const nextSearch = replaceCourseCompareQuery(
-      window.location.search,
-      ids,
-      true,
-    );
-    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    const next = `${window.location.pathname}${nextSearch}${window.location.hash}`;
-    if (current !== next) {
-      window.history.replaceState(window.history.state, '', next);
-    }
+  const syncUrl = useCallback(
+    (ids: string[], mode: 'push' | 'replace' = 'push') => {
+      if (typeof window === 'undefined' || !openRef.current) return;
+      const nextSearch = replaceCourseCompareQuery(
+        window.location.search,
+        ids,
+        true,
+      );
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      const next = `${window.location.pathname}${nextSearch}${window.location.hash}`;
+      if (current !== next) {
+        if (mode === 'push') {
+          window.history.pushState(window.history.state, '', next);
+        } else {
+          window.history.replaceState(window.history.state, '', next);
+        }
+      }
+    },
+    [],
+  );
+
+  const fetchCatalog = useCallback(async (signal: AbortSignal) => {
+    const response = await fetch(courseDataUrl('static/courses.json'), {
+      signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok)
+      throw new Error(`Catalog request failed: ${response.status}`);
+    const rawCatalog: unknown = await response.json();
+    const parsedCatalog = parseCompareCatalog(rawCatalog);
+    if (!parsedCatalog) throw new Error('Invalid catalog response');
+    return parsedCatalog;
   }, []);
 
   const focusAddControl = useCallback(() => {
@@ -177,42 +218,65 @@ export default function CourseCompare({
     fallback?.focus();
   }, []);
 
-  const loadCompare = useCallback(async (ids: string[]) => {
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    const requestId = ++requestRef.current;
+  const loadCompare = useCallback(
+    async (ids: string[], options?: { bypassCache?: boolean }) => {
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+      const requestId = ++requestRef.current;
 
-    if (ids.length === 0) {
-      setCompare(null);
-      setLoading(false);
+      if (ids.length === 0) {
+        setCompare(null);
+        setLoading(false);
+        setError(null);
+        return;
+      }
+
+      const cacheKey = ids.join(',');
+      if (!options?.bypassCache) {
+        const cached = compareCacheRef.current.get(cacheKey);
+        if (cached) {
+          setCompare(cached);
+          setLoading(false);
+          setError(null);
+          return;
+        }
+      }
+
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      setLoading(true);
       setError(null);
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    setCompare(null);
-    try {
-      const response = await fetch(buildCompareApiPath(ids), {
-        signal: controller.signal,
-        headers: { Accept: 'application/json' },
-      });
-      if (!response.ok)
-        throw new Error(`Compare request failed: ${response.status}`);
-      const data: unknown = await response.json();
-      if (requestId !== requestRef.current) return;
-      if (!isComparePayload(data)) throw new Error('Invalid compare response');
-      setCompare(data);
-      setLoading(false);
-    } catch {
-      if (controller.signal.aborted || requestId !== requestRef.current) return;
       setCompare(null);
-      setLoading(false);
-      setError('Unable to load comparison data. Try again.');
-    }
-  }, []);
-
+      try {
+        const response = await fetch(buildCompareApiPath(ids), {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        });
+        if (!response.ok)
+          throw new Error(`Compare request failed: ${response.status}`);
+        const data: unknown = await response.json();
+        if (requestId !== requestRef.current) return;
+        if (!isComparePayload(data))
+          throw new Error('Invalid compare response');
+        if (
+          data.courses.length !== ids.length ||
+          data.courses.some((row, index) => row.courseId !== ids[index])
+        ) {
+          throw new Error('Invalid compare response');
+        }
+        compareCacheRef.current.set(cacheKey, data);
+        setCompare(data);
+        setLoading(false);
+      } catch {
+        if (controller.signal.aborted || requestId !== requestRef.current)
+          return;
+        setCompare(null);
+        setLoading(false);
+        setError('Unable to load comparison data. Try again.');
+      }
+    },
+    [],
+  );
   useEffect(() => {
     setOrigin(window.location.origin);
   }, []);
@@ -220,7 +284,7 @@ export default function CourseCompare({
   useEffect(() => {
     if (!preloaded) return;
     const ids = initialSelection ?? [anchorCourseId];
-    syncUrl(ids);
+    syncUrl(ids, 'replace');
     onSelectionChangeRef.current?.(ids);
   }, [anchorCourseId, initialSelection, preloaded, syncUrl]);
 
@@ -228,42 +292,48 @@ export default function CourseCompare({
     if (preloaded) return;
     let cancelled = false;
     const catalogController = new AbortController();
+    catalogRequestRef.current = catalogController;
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      pendingRawRef.current = readCourseCompareQuery(window.location.search);
+    }
 
     async function loadInitial() {
       setInitialLoading(true);
       setLoading(true);
       setError(null);
       try {
-        const response = await fetch(courseDataUrl('static/courses.json'), {
-          signal: catalogController.signal,
-          headers: { Accept: 'application/json' },
-        });
-        if (!response.ok)
-          throw new Error(`Catalog request failed: ${response.status}`);
-        const rawCatalog: unknown = await response.json();
+        const parsedCatalog = await fetchCatalog(catalogController.signal);
         if (cancelled) return;
-        const parsedCatalog = parseCompareCatalog(rawCatalog);
-        if (!parsedCatalog) throw new Error('Invalid catalog response');
 
+        catalogRef.current = parsedCatalog;
         const options = buildCompareCatalogOptions(parsedCatalog);
-        const rawSelection = readCourseCompareQuery(window.location.search);
+        setCatalog(options);
+        setCatalogAvailable(true);
+
+        const rawSelection = pendingRawRef.current;
+        pendingRawRef.current = null;
         const parsed = parseCourseCompareSelection(
           rawSelection,
           parsedCatalog,
           anchorCourseId,
         );
 
-        setCatalog(options);
-        setCatalogAvailable(true);
+        selectionRef.current = parsed.ids;
         setSelection(parsed.ids);
         setIssues(parsed.issues);
-        syncUrl(parsed.ids);
         onSelectionChangeRef.current?.(parsed.ids);
+        if (openRef.current) {
+          const currentRaw = readCourseCompareQuery(window.location.search);
+          syncUrl(parsed.ids, currentRaw === null ? 'push' : 'replace');
+        }
         await loadCompare(parsed.ids);
       } catch {
         if (cancelled || catalogController.signal.aborted) return;
+        catalogRef.current = null;
         setCatalog([]);
         setCatalogAvailable(false);
+        selectionRef.current = [anchorCourseId];
         setSelection([anchorCourseId]);
         setIssues([]);
         setCompare(null);
@@ -277,10 +347,109 @@ export default function CourseCompare({
     return () => {
       cancelled = true;
       catalogController.abort();
+      if (catalogRequestRef.current === catalogController) {
+        catalogRequestRef.current = null;
+      }
       controllerRef.current?.abort();
     };
-  }, [anchorCourseId, loadCompare, preloaded, syncUrl]);
+  }, [anchorCourseId, fetchCatalog, loadCompare, preloaded, syncUrl]);
 
+  useEffect(() => {
+    if (preloaded) return;
+    if (openRevision === handledOpenRevisionRef.current) return;
+    handledOpenRevisionRef.current = openRevision;
+    if (!openRef.current || !catalogRef.current) return;
+    const currentRaw = readCourseCompareQuery(window.location.search);
+    syncUrl(selectionRef.current, currentRaw === null ? 'push' : 'replace');
+  }, [openRevision, preloaded, syncUrl]);
+
+  useEffect(() => {
+    if (preloaded) return;
+    if (locationVersion === handledLocationVersionRef.current) return;
+    handledLocationVersionRef.current = locationVersion;
+    const raw = readCourseCompareQuery(window.location.search);
+    if (raw === null) return;
+    if (!catalogRef.current) {
+      pendingRawRef.current = raw;
+      return;
+    }
+    pendingRawRef.current = null;
+    const parsed = parseCourseCompareSelection(
+      raw,
+      catalogRef.current,
+      anchorCourseId,
+    );
+    selectionRef.current = parsed.ids;
+    setSelection(parsed.ids);
+    setIssues(parsed.issues);
+    onSelectionChangeRef.current?.(parsed.ids);
+    setPickerValue('');
+    setPickerFilter('');
+    setCopyStatus('idle');
+    void loadCompare(parsed.ids);
+  }, [anchorCourseId, loadCompare, locationVersion, preloaded]);
+
+  const reloadCatalog = useCallback(async () => {
+    catalogRequestRef.current?.abort();
+    const controller = new AbortController();
+    catalogRequestRef.current = controller;
+    setLoading(true);
+    setError(null);
+    try {
+      const parsedCatalog = await fetchCatalog(controller.signal);
+      if (controller.signal.aborted) return;
+      catalogRef.current = parsedCatalog;
+      const options = buildCompareCatalogOptions(parsedCatalog);
+      setCatalog(options);
+      setCatalogAvailable(true);
+      const rawSelection =
+        pendingRawRef.current ??
+        (selectionRef.current.length > 0
+          ? selectionRef.current.join(',')
+          : anchorCourseId);
+      pendingRawRef.current = null;
+      const parsed = parseCourseCompareSelection(
+        rawSelection,
+        parsedCatalog,
+        anchorCourseId,
+      );
+      selectionRef.current = parsed.ids;
+      setSelection(parsed.ids);
+      setIssues(parsed.issues);
+      onSelectionChangeRef.current?.(parsed.ids);
+      if (openRef.current) {
+        const currentRaw = readCourseCompareQuery(window.location.search);
+        syncUrl(parsed.ids, currentRaw === null ? 'push' : 'replace');
+      }
+      await loadCompare(parsed.ids, { bypassCache: true });
+    } catch {
+      if (controller.signal.aborted) return;
+      catalogRef.current = null;
+      setCatalog([]);
+      setCatalogAvailable(false);
+      setCompare(null);
+      setLoading(false);
+      setError(null);
+    }
+  }, [anchorCourseId, fetchCatalog, loadCompare, syncUrl]);
+
+  const handleRetry = useCallback(() => {
+    const anchorMissing =
+      catalogAvailable &&
+      !catalog.some((course) => course.courseId === anchorCourseId);
+    if (!preloaded && (!catalogAvailable || anchorMissing)) {
+      void reloadCatalog();
+      return;
+    }
+    void loadCompare(selectionRef.current, { bypassCache: true });
+  }, [
+    anchorCourseId,
+    catalog,
+    catalogAvailable,
+    loadCompare,
+    preloaded,
+    reloadCatalog,
+  ]);
   useEffect(() => {
     const pending = pendingFocusRef.current;
     if (!pending) return;
@@ -300,18 +469,20 @@ export default function CourseCompare({
   useEffect(
     () => () => {
       controllerRef.current?.abort();
+      catalogRequestRef.current?.abort();
     },
     [],
   );
 
   const applySelection = useCallback(
     (next: string[]) => {
+      selectionRef.current = next;
       setSelection(next);
       setIssues([]);
       setPickerValue('');
       setPickerFilter('');
       setCopyStatus('idle');
-      syncUrl(next);
+      syncUrl(next, 'push');
       onSelectionChangeRef.current?.(next);
       void loadCompare(next);
     },
@@ -356,12 +527,16 @@ export default function CourseCompare({
         const rows = next
           .map((id) => compare.courses.find((row) => row.courseId === id))
           .filter((row): row is CompareCourseRow => Boolean(row));
+        selectionRef.current = next;
         setSelection(next);
         setIssues([]);
         setCopyStatus('idle');
-        syncUrl(next);
+        syncUrl(next, 'push');
         onSelectionChangeRef.current?.(next);
-        setCompare(rows.length === 0 ? null : { ...compare, courses: rows });
+        const trimmed =
+          rows.length === 0 ? null : { ...compare, courses: rows };
+        if (trimmed) compareCacheRef.current.set(next.join(','), trimmed);
+        setCompare(trimmed);
         setError(null);
         setLoading(false);
         return;
@@ -391,6 +566,13 @@ export default function CourseCompare({
     ? pickerValue
     : (pickerOptions[0]?.courseId ?? '');
   const atMax = selection.length >= COMPARE_MAX_COURSES;
+  const anchorCatalogMissing =
+    catalogAvailable &&
+    !catalog.some((course) => course.courseId === anchorCourseId);
+  const anchorFactsAvailable =
+    compare?.courses.some((row) => row.courseId === anchorCourseId) ?? false;
+  const showAnchorUnavailable =
+    anchorCatalogMissing && !loading && !anchorFactsAvailable;
   const canChooseCourses =
     catalogAvailable && !atMax && availableOptions.length > 0;
   const pickerMatches = pickerOptions.length > 0;
@@ -469,6 +651,44 @@ export default function CourseCompare({
                     Course data cannot be loaded right now. Try again after the
                     public catalog is available.
                   </span>
+                  <div className={styles.inlineActions}>
+                    <button
+                      type='button'
+                      className={`${styles.button} ${styles.primary}`}
+                      onClick={() => void handleRetry()}
+                    >
+                      <IconRefresh size={16} aria-hidden />
+                      Retry catalog
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {showAnchorUnavailable && (
+              <div
+                className={`${styles.alert} ${styles.error}`}
+                role='status'
+                data-compare-anchor-unavailable
+              >
+                <IconAlertCircle size={18} aria-hidden />
+                <div>
+                  <strong>Current course details unavailable</strong>
+                  <span>
+                    {anchorCourseId} stays pinned first, but the public catalog
+                    did not include it. Ordered selection is kept; retry the
+                    catalog before relying on incomplete details.
+                  </span>
+                  <div className={styles.inlineActions}>
+                    <button
+                      type='button'
+                      className={`${styles.button} ${styles.primary}`}
+                      onClick={() => void handleRetry()}
+                    >
+                      <IconRefresh size={16} aria-hidden />
+                      Retry catalog
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -615,7 +835,7 @@ export default function CourseCompare({
                     <button
                       type='button'
                       className={`${styles.button} ${styles.primary}`}
-                      onClick={() => void loadCompare(selection)}
+                      onClick={() => void handleRetry()}
                     >
                       <IconRefresh size={16} aria-hidden />
                       Retry

@@ -205,25 +205,31 @@ export function parseCourseCompareSelection(
 ): CompareSelection {
   const parsed = parseCompareSelection(raw, catalog);
   const anchor = catalog[anchorCourseId];
-  if (!anchor || anchor.isDeprecated !== false) return parsed;
+  const anchorUnavailable = !anchor || anchor.isDeprecated !== false;
+  const filteredIssues = anchorUnavailable
+    ? parsed.issues.filter(
+        (issue) =>
+          !(
+            issue.token === anchorCourseId &&
+            (issue.kind === 'unknown' || issue.kind === 'retired')
+          ),
+      )
+    : parsed.issues;
 
   const others = parsed.ids.filter((id) => id !== anchorCourseId);
   const droppedExtra = others.length >= COMPARE_MAX_COURSES;
   const ids = [anchorCourseId, ...others].slice(0, COMPARE_MAX_COURSES);
-  const issues = droppedExtra
-    ? [
-        ...parsed.issues,
-        ...(parsed.issues.some((issue) => issue.kind === 'too-many')
-          ? []
-          : [
-              {
-                kind: 'too-many' as const,
-                token: '',
-                message: `Only the first ${COMPARE_MAX_COURSES} courses were kept in the comparison.`,
-              },
-            ]),
-      ]
-    : parsed.issues;
+  const issues =
+    droppedExtra && !filteredIssues.some((issue) => issue.kind === 'too-many')
+      ? [
+          ...filteredIssues,
+          {
+            kind: 'too-many' as const,
+            token: '',
+            message: `Only the first ${COMPARE_MAX_COURSES} courses were kept in the comparison.`,
+          },
+        ]
+      : filteredIssues;
   return { ids, issues };
 }
 

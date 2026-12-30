@@ -149,6 +149,32 @@ describe('compare selection parsing', () => {
     });
   });
 
+  it('pins the current course even when the catalog is older and lacks it', () => {
+    const olderCatalog = {
+      'CS-7641': catalog['CS-7641'],
+      'CS-6250': catalog['CS-6250'],
+    };
+    expect(
+      parseCourseCompareSelection('CS-6200,CS-7641', olderCatalog, 'CS-6200'),
+    ).toEqual({ ids: ['CS-6200', 'CS-7641'], issues: [] });
+    expect(
+      parseCourseCompareSelection('CS-7641', olderCatalog, 'CS-6200'),
+    ).toEqual({ ids: ['CS-6200', 'CS-7641'], issues: [] });
+    expect(
+      parseCourseCompareSelection(
+        'CS-7641,CS-6250,CS-8803-O04',
+        {
+          ...olderCatalog,
+          'CS-8803-O04': catalog['CS-8803-O04'],
+        },
+        'CS-6200',
+      ),
+    ).toEqual({
+      ids: ['CS-6200', 'CS-7641', 'CS-6250'],
+      issues: [expect.objectContaining({ kind: 'too-many' })],
+    });
+  });
+
   it('builds strict course-page share paths and updates only compare in place', () => {
     const ids = ['CS-6200', 'CS-7641'];
     expect(buildCourseComparePath('CS-6200', [])).toBe('/course/CS-6200');
