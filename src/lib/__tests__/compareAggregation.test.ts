@@ -376,42 +376,35 @@ function createDeps(overrides: Partial<CompareServiceDeps> = {}) {
 }
 
 describe('compare data service', () => {
-  it('serves an empty comparison with only the catalog read', async () => {
+  it('serves an empty legacy selection with only the catalog read', async () => {
     const { deps, calls, reviewCalls } = createDeps();
     const service = createCompareService(deps);
 
-    const result = await service.loadPage(null);
+    const result = await service.loadLegacySelection(null);
 
     expect(calls).toEqual(['static/courses.json']);
     expect(reviewCalls).toEqual([]);
-    expect(result.catalogAvailable).toBe(true);
-    expect(result.compare).toBeNull();
-    expect(result.selection).toEqual({ ids: [], issues: [] });
-    expect(result.catalog.map((course) => course.courseId)).not.toContain(
-      'CS-9999',
-    );
-    expect(result.catalog).toEqual(
-      [...result.catalog].sort(
-        (a, b) =>
-          a.name.localeCompare(b.name) || a.courseId.localeCompare(b.courseId),
-      ),
-    );
+    expect(result).toEqual({ ids: [], issues: [] });
   });
 
   it('uses one batch review read and a fixed set of data reads for 2 or 3 courses', async () => {
     const two = createDeps();
     const serviceTwo = createCompareService(two.deps);
-    const twoResult = await serviceTwo.loadPage('CS-6200,CS-7641');
+    const twoResult = await serviceTwo.loadStrict('CS-6200,CS-7641');
 
     const three = createDeps();
     const serviceThree = createCompareService(three.deps);
-    const threeResult = await serviceThree.loadPage('CS-6200,CS-7641,CS-6250');
-
-    expect(twoResult.compare?.courses.map((course) => course.courseId)).toEqual(
-      ['CS-6200', 'CS-7641'],
+    const threeResult = await serviceThree.loadStrict(
+      'CS-6200,CS-7641,CS-6250',
     );
+    if (!twoResult.ok || !threeResult.ok) throw new Error('Expected payload');
+
+    expect(twoResult.payload.courses.map((course) => course.courseId)).toEqual([
+      'CS-6200',
+      'CS-7641',
+    ]);
     expect(
-      threeResult.compare?.courses.map((course) => course.courseId),
+      threeResult.payload.courses.map((course) => course.courseId),
     ).toEqual(['CS-6200', 'CS-7641', 'CS-6250']);
     expect(two.reviewCalls).toEqual([['CS-6200', 'CS-7641']]);
     expect(three.reviewCalls).toEqual([['CS-6200', 'CS-7641', 'CS-6250']]);
@@ -427,21 +420,21 @@ describe('compare data service', () => {
     );
   });
 
-  it('drops bad shared-link IDs and keeps their issue messages', async () => {
+  it('drops bad legacy IDs and keeps their issue messages without review reads', async () => {
     const { deps, reviewCalls } = createDeps();
     const service = createCompareService(deps);
 
-    const result = await service.loadPage(
+    const result = await service.loadLegacySelection(
       'CS-7641,CS-7641,bad,CS-9999,CS-6200',
     );
 
-    expect(result.selection.ids).toEqual(['CS-7641', 'CS-6200']);
-    expect(result.selection.issues.map((issue) => issue.kind)).toEqual([
+    expect(result?.ids).toEqual(['CS-7641', 'CS-6200']);
+    expect(result?.issues.map((issue) => issue.kind)).toEqual([
       'duplicate',
       'malformed',
       'retired',
     ]);
-    expect(reviewCalls).toEqual([['CS-7641', 'CS-6200']]);
+    expect(reviewCalls).toEqual([]);
   });
 
   it('keeps the comparison when review or schedule sources are unavailable', async () => {
@@ -461,9 +454,10 @@ describe('compare data service', () => {
     };
     const service = createCompareService(deps);
 
-    const result = await service.loadPage('CS-6200');
+    const result = await service.loadStrict('CS-6200');
+    if (!result.ok) throw new Error('Expected payload');
 
-    expect(result.compare).toEqual(
+    expect(result.payload).toEqual(
       expect.objectContaining({
         statsAvailable: false,
         reviewDataAvailable: false,
@@ -498,9 +492,10 @@ describe('compare data service', () => {
     });
     const service = createCompareService(deps);
 
-    const result = await service.loadPage('CS-6200');
+    const result = await service.loadStrict('CS-6200');
+    if (!result.ok) throw new Error('Expected payload');
 
-    expect(result.compare).toEqual(
+    expect(result.payload).toEqual(
       expect.objectContaining({
         reviewDataAvailable: true,
         courses: [
@@ -523,9 +518,10 @@ describe('compare data service', () => {
     });
     const service = createCompareService(deps);
 
-    const result = await service.loadPage('CS-6200');
+    const result = await service.loadStrict('CS-6200');
+    if (!result.ok) throw new Error('Expected payload');
 
-    expect(result.compare).toEqual(
+    expect(result.payload).toEqual(
       expect.objectContaining({
         statsAvailable: true,
         reviewDataAvailable: false,
@@ -545,18 +541,19 @@ describe('compare data service', () => {
     );
   });
   it('serves a compact payload with no per-course review requests', async () => {
-    const { deps } = createDeps();
+    const { deps, reviewCalls } = createDeps();
     const service = createCompareService(deps);
 
-    const result = await service.loadPage('CS-6200,CS-7641');
+    const result = await service.loadStrict('CS-6200,CS-7641');
+    if (!result.ok) throw new Error('Expected payload');
 
-    expect(Object.keys(result).sort()).toEqual([
-      'catalog',
-      'catalogAvailable',
-      'compare',
-      'selection',
+    expect(Object.keys(result.payload).sort()).toEqual([
+      'courses',
+      'reviewDataAvailable',
+      'schedule',
+      'statsAvailable',
     ]);
-    expect(result.compare?.courses[0]).toEqual({
+    expect(result.payload.courses[0]).toEqual({
       courseId: 'CS-6200',
       name: 'Operating Systems',
       url: 'https://omscs.gatech.edu/cs-6200',
@@ -569,10 +566,11 @@ describe('compare data service', () => {
       scheduleSectionCount: 2,
       logistics: expect.objectContaining({ reportedReviews: 3 }),
     });
-    expect(result.compare?.schedule).toEqual({
+    expect(result.payload.schedule).toEqual({
       term: '202702',
       termName: 'Spring 2027',
     });
+    expect(reviewCalls).toEqual([['CS-6200', 'CS-7641']]);
   });
 
   it('validates strict API selections without accepting extra or invalid IDs', async () => {
@@ -605,6 +603,15 @@ describe('compare data service', () => {
         error: expect.stringContaining('courses parameter'),
       });
     }
+  });
+
+  it('returns no legacy selection when the catalog is unavailable', async () => {
+    const { deps } = createDeps({
+      readCourseData: async () => ({ status: 503 }),
+    });
+    const service = createCompareService(deps);
+
+    await expect(service.loadLegacySelection('CS-6200')).resolves.toBeNull();
   });
 
   it('returns 503 when the catalog is unavailable for a strict selection', async () => {

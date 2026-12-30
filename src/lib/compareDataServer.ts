@@ -8,5 +8,5 @@ const compareService = createCompareService({
   readReviewRows: (courseIds) => getPublicReviewCompareRows(courseIds),
 });
 
-export const loadComparePage = compareService.loadPage;
 export const loadStrictCompare = compareService.loadStrict;
+export const loadLegacyCompareSelection = compareService.loadLegacySelection;

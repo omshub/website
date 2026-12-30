@@ -75,10 +75,16 @@ describe('course sitemap', () => {
       '/compare?courses=CS-6200,CS-7641,CS-6250',
       '/compare#share',
       '/compare/CS-6200',
+      '/course/CS-6200?compare=CS-6200,CS-7641',
+      '/course/CS-6200?utm_source=test&compare=CS-6200',
+      '/course/CS-6200?compare',
     ]) {
       await expect(config.transform(config, path)).resolves.toBeNull();
     }
     expect(config.exclude).toContain('/compare');
+    await expect(config.transform(config, '/course/CS-6200')).resolves.toEqual(
+      expect.objectContaining({ loc: '/course/CS-6200', priority: 0.9 }),
+    );
     const paths = await config.additionalPaths();
     expect(paths.some((entry) => entry.loc.startsWith('/compare'))).toBe(false);
   });

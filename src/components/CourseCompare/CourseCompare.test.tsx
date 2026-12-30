@@ -129,9 +129,12 @@ function renderCompare(
   props: Partial<React.ComponentProps<typeof CourseCompare>> = {},
 ) {
   const selection = props.initialSelection ?? ['CS-6200', 'CS-7641'];
+  const anchorCourseId = props.anchorCourseId ?? selection[0] ?? 'CS-6200';
   return render(
     <MantineProvider>
       <CourseCompare
+        anchorCourseId={anchorCourseId}
+        onClose={props.onClose ?? jest.fn()}
         catalog={catalog}
         initialSelection={selection}
         initialCompare={props.initialCompare ?? payloadFor(selection)}
@@ -181,7 +184,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  window.history.replaceState(null, '', '/compare');
+  window.history.replaceState(null, '', '/course/CS-6200');
   window.localStorage.clear();
   writeTextMock = navigator.clipboard.writeText as jest.Mock;
   writeTextMock.mockReset();
@@ -197,15 +200,11 @@ afterEach(() => {
 
 describe('CourseCompare', () => {
   it('renders metrics, missing labels, schedule context, logistics, total, and strict share link', async () => {
-    window.history.replaceState(
-      null,
-      '',
-      '/compare?courses=CS-6200,CS-7641&email=visitor@example.com',
-    );
+    window.history.replaceState(null, '', '/course/CS-6200?utm_source=test');
     renderCompare();
 
     expect(window.location.pathname + window.location.search).toBe(
-      '/compare?courses=CS-6200,CS-7641',
+      '/course/CS-6200?utm_source=test&compare=CS-6200,CS-7641',
     );
 
     const cards = Array.from(
@@ -280,17 +279,52 @@ describe('CourseCompare', () => {
 
     const share = screen.getByLabelText('Share link') as HTMLInputElement;
     expect(share.value).toBe(
-      'http://localhost/compare?courses=CS-6200,CS-7641',
+      'http://localhost/course/CS-6200?compare=CS-6200,CS-7641',
     );
+    expect(share.value).not.toContain('utm_source');
     expect(share.value).not.toContain('email');
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     await waitFor(() => {
       expect(writeTextMock).toHaveBeenCalledWith(
-        'http://localhost/compare?courses=CS-6200,CS-7641',
+        'http://localhost/course/CS-6200?compare=CS-6200,CS-7641',
       );
     });
     await screen.findByText('Link copied.');
+  });
+
+  it('filters the picker by course code or name and reports no matches', () => {
+    renderCompare();
+
+    const search = screen.getByLabelText('Find a course by name or code');
+    const picker = screen.getByLabelText('Add a course');
+
+    fireEvent.change(search, { target: { value: 'comput' } });
+    expect(picker).toHaveValue('CS-6250');
+
+    fireEvent.change(search, { target: { value: '8803' } });
+    expect(picker).toHaveValue('CS-8803-O04');
+
+    fireEvent.change(search, { target: { value: 'Special' } });
+    expect(picker).toHaveValue('CS-8803-O04');
+
+    fireEvent.change(search, { target: { value: 'not a course' } });
+    expect(picker).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Add to compare' }),
+    ).toBeDisabled();
+    expect(
+      document.querySelector('[data-compare-no-matches]')?.textContent,
+    ).toContain('No matching public courses');
+  });
+
+  it('closes through the panel close control', () => {
+    const onClose = jest.fn();
+    renderCompare({ onClose });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('reports a failed clipboard write without hiding the selectable link', async () => {
@@ -304,7 +338,7 @@ describe('CourseCompare', () => {
     );
     expect(
       (screen.getByLabelText('Share link') as HTMLInputElement).value,
-    ).toBe('http://localhost/compare?courses=CS-6200,CS-7641');
+    ).toBe('http://localhost/course/CS-6200?compare=CS-6200,CS-7641');
   });
 
   it('shows issues from malformed, duplicate, and retired initial IDs', () => {
@@ -333,7 +367,7 @@ describe('CourseCompare', () => {
     expect(alert.textContent).toContain(issues[1].message);
     expect(
       (screen.getByLabelText('Share link') as HTMLInputElement).value,
-    ).toBe('http://localhost/compare?courses=CS-6200,CS-7641');
+    ).toBe('http://localhost/course/CS-6200?compare=CS-6200,CS-7641');
   });
 
   it('adds through one batch request, keeps order, removes without refetch, and restores on reload', async () => {
@@ -357,7 +391,7 @@ describe('CourseCompare', () => {
     expect(fetchMock.mock.calls[0][0]).toBe(
       '/api/courses/compare?courses=CS-6200,CS-7641,CS-6250',
     );
-    expect(window.location.search).toBe('?courses=CS-6200,CS-7641,CS-6250');
+    expect(window.location.search).toBe('?compare=CS-6200,CS-7641,CS-6250');
     await waitFor(() => {
       expect(
         Array.from(document.querySelectorAll('[data-compare-course]')).map(
@@ -365,6 +399,9 @@ describe('CourseCompare', () => {
         ),
       ).toEqual(['CS-6200', 'CS-7641', 'CS-6250']);
     });
+    expect(
+      screen.getByRole('button', { name: 'Remove CS-6250 from comparison' }),
+    ).toHaveFocus();
     expect(screen.queryByLabelText('Add a course')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add to compare' })).toBeNull();
     expect(document.querySelectorAll('[data-compare-max]')).toHaveLength(1);
@@ -379,7 +416,7 @@ describe('CourseCompare', () => {
     );
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(window.location.search).toBe('?courses=CS-6200,CS-6250');
+    expect(window.location.search).toBe('?compare=CS-6200,CS-6250');
     expect(
       Array.from(document.querySelectorAll('[data-compare-course]')).map(
         (card) => card.getAttribute('data-compare-course'),
@@ -405,28 +442,36 @@ describe('CourseCompare', () => {
     ).toEqual(['CS-6200', 'CS-6250']);
   });
 
-  it('shows the single-course hint and restores focus to Add when removing the last course', () => {
+  it('pins the current course first and removes the last other course with focus returned to Add', () => {
     const fetchMock = jest.fn();
     global.fetch = fetchMock as unknown as typeof fetch;
     renderCompare({
-      initialSelection: ['CS-6200'],
-      initialCompare: payloadFor(['CS-6200']),
+      initialSelection: ['CS-6200', 'CS-7641'],
+      initialCompare: payloadFor(['CS-6200', 'CS-7641']),
     });
 
     expect(
-      document.querySelector('[data-compare-hint]')?.textContent,
-    ).toContain('Add one more course');
+      screen.queryByRole('button', {
+        name: 'Remove CS-6200 from comparison',
+      }),
+    ).toBeNull();
+    expect(cardFor('CS-6200').getByText('This course')).toBeInTheDocument();
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Remove CS-6200 from comparison' }),
+      screen.getByRole('button', { name: 'Remove CS-7641 from comparison' }),
     );
 
-    expect(window.location.pathname + window.location.search).toBe('/compare');
-    expect(document.querySelectorAll('[data-compare-course]')).toHaveLength(0);
-    expect(document.querySelector('[data-compare-share]')).toBeNull();
+    expect(window.location.pathname + window.location.search).toBe(
+      '/course/CS-6200?compare=CS-6200',
+    );
     expect(
-      document.querySelector('[data-compare-empty]')?.textContent,
-    ).toContain('Choose two or three public courses');
+      Array.from(document.querySelectorAll('[data-compare-course]')).map(
+        (card) => card.getAttribute('data-compare-course'),
+      ),
+    ).toEqual(['CS-6200']);
+    expect(
+      document.querySelector('[data-compare-hint]')?.textContent,
+    ).toContain('Add one more course');
     expect(
       screen.getByRole('button', { name: 'Add to compare' }),
     ).toHaveFocus();
@@ -468,19 +513,13 @@ describe('CourseCompare', () => {
 
   it.each([
     {
-      label: 'first',
-      selection: ['CS-6200', 'CS-6250', 'CS-7641'],
-      remove: 'CS-6200',
-      focus: 'CS-6250',
-    },
-    {
-      label: 'middle',
+      label: 'first other',
       selection: ['CS-6200', 'CS-6250', 'CS-7641'],
       remove: 'CS-6250',
       focus: 'CS-7641',
     },
     {
-      label: 'last',
+      label: 'last other',
       selection: ['CS-6200', 'CS-6250', 'CS-7641'],
       remove: 'CS-7641',
       focus: 'CS-6250',
@@ -706,7 +745,12 @@ describe('CourseCompare', () => {
         expect.any(Object),
       );
     });
-    expect(window.location.search).toBe('?courses=CS-6200,CS-7641,CS-6250');
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Remove CS-6250 from comparison' }),
+      ).toHaveFocus();
+    });
+    expect(window.location.search).toBe('?compare=CS-6200,CS-7641,CS-6250');
     expect(
       JSON.parse(window.localStorage.getItem('omshub-bookmarks') ?? '[]'),
     ).toEqual(['CS-6250']);
@@ -949,7 +993,7 @@ describe('CourseCompare', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-compare-error]')).not.toBeNull();
     });
-    expect(window.location.search).toBe('?courses=CS-6200,CS-7641,CS-6250');
+    expect(window.location.search).toBe('?compare=CS-6200,CS-7641,CS-6250');
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
@@ -978,5 +1022,97 @@ describe('CourseCompare', () => {
       expect(document.querySelector('[data-compare-error]')).not.toBeNull();
     });
     expect(document.querySelectorAll('[data-compare-course]')).toHaveLength(0);
+  });
+
+  it('reports an unavailable catalog without rendering a blank picker', async () => {
+    const fetchMock = jest.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      json: async () => ({}),
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    window.history.replaceState(null, '', '/course/CS-6200?compare=CS-6200');
+
+    render(
+      <MantineProvider>
+        <CourseCompare anchorCourseId='CS-6200' onClose={jest.fn()} />
+      </MantineProvider>,
+    );
+
+    expect(await screen.findByText('Course catalog unavailable')).toBeVisible();
+    expect(
+      document.querySelector('[data-compare-catalog-unavailable]'),
+    ).not.toBeNull();
+    expect(document.querySelector('[data-compare-course]')).toBeNull();
+    expect(screen.queryByLabelText('Add a course')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the catalog then one batch compare request and pins the current course first', async () => {
+    const rawCatalog = Object.fromEntries(
+      catalog.map((course) => [
+        course.courseId,
+        {
+          ...course,
+          isDeprecated: false,
+          isFoundational: false,
+          url: null,
+        },
+      ]),
+    );
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => rawCatalog,
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => payloadFor(['CS-7641', 'CS-6200']),
+      });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    window.history.replaceState(
+      null,
+      '',
+      '/course/CS-7641?compare=CS-7641,CS-6200,CS-9999',
+    );
+    const onSelectionChange = jest.fn();
+
+    render(
+      <MantineProvider>
+        <CourseCompare
+          anchorCourseId='CS-7641'
+          onClose={jest.fn()}
+          onSelectionChange={onSelectionChange}
+        />
+      </MantineProvider>,
+    );
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-compare-course="CS-7641"]'),
+      ).not.toBeNull();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      '/api/course-data/static/courses.json',
+    );
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      '/api/courses/compare?courses=CS-7641,CS-6200',
+    );
+    expect(
+      Array.from(document.querySelectorAll('[data-compare-course]')).map(
+        (card) => card.getAttribute('data-compare-course'),
+      ),
+    ).toEqual(['CS-7641', 'CS-6200']);
+    expect(onSelectionChange).toHaveBeenCalledWith(['CS-7641', 'CS-6200']);
+    expect(window.location.pathname + window.location.search).toBe(
+      '/course/CS-7641?compare=CS-7641,CS-6200',
+    );
+    expect(
+      document.querySelector('[data-compare-issues]')?.textContent,
+    ).toContain('CS-9999');
   });
 });

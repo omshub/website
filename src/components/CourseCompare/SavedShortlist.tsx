@@ -3,10 +3,9 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { IconAlertCircle } from '@tabler/icons-react';
-import tools from '@/components/StudentTools.module.css';
 import { COMPARE_MAX_COURSES } from '@/lib/compareSelection';
 import type { CompareCourseOption } from '@/lib/courseCompare';
-import styles from '../compare.module.css';
+import styles from './CourseCompare.module.css';
 
 interface SavedShortlistProps {
   catalog: readonly CompareCourseOption[];
@@ -71,7 +70,7 @@ export default function SavedShortlist({
       data-saved-shortlist
     >
       <div className={styles.panelHeader}>
-        <h2 className={tools.sectionTitle} id='saved-shortlist-title'>
+        <h2 className={styles.sectionTitle} id='saved-shortlist-title'>
           Saved shortlist
         </h2>
         <span

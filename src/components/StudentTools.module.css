@@ -1,6 +1,7 @@
 .workspace,
 .trail,
-.drawer {
+.drawer,
+.scope {
   color-scheme: light dark;
   --st-canvas: light-dark(#f8f9f7, #0b1621);
   --st-surface: light-dark(#fff, #122333);
@@ -22,13 +23,15 @@
 @media screen and (scripting: enabled) {
   :global([data-mantine-color-scheme='light']) .workspace,
   :global([data-mantine-color-scheme='light']) .trail,
-  :global([data-mantine-color-scheme='light']) .drawer {
+  :global([data-mantine-color-scheme='light']) .drawer,
+  :global([data-mantine-color-scheme='light']) .scope {
     color-scheme: light;
   }
 
   :global([data-mantine-color-scheme='dark']) .workspace,
   :global([data-mantine-color-scheme='dark']) .trail,
-  :global([data-mantine-color-scheme='dark']) .drawer {
+  :global([data-mantine-color-scheme='dark']) .drawer,
+  :global([data-mantine-color-scheme='dark']) .scope {
     color-scheme: dark;
   }
 }
@@ -85,13 +88,15 @@ footer .frame,
   text-transform: uppercase;
 }
 
-.workspace :where(a, button, input, select, textarea, summary, [tabindex]) {
+.workspace :where(a, button, input, select, textarea, summary, [tabindex]),
+.scope :where(a, button, input, select, textarea, summary, [tabindex]) {
   scroll-margin-block-start: 5rem;
 }
 
 .workspace :focus-visible,
 .trail :focus-visible,
-.drawer :focus-visible {
+.drawer :focus-visible,
+.scope :focus-visible {
   outline: 3px solid var(--st-focus);
   outline-offset: 3px;
 }

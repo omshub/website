@@ -26,7 +26,36 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-const route = (courseid) => ({ params: Promise.resolve({ courseid }) });
+const route = (courseid, searchParams) => ({
+  params: Promise.resolve({ courseid }),
+  ...(searchParams ? { searchParams: Promise.resolve(searchParams) } : {}),
+});
+
+test('ordinary course metadata remains indexable while shared comparison links are noindex', async () => {
+  const plain = await generateMetadata(route('CS-6200'));
+  expect(plain.robots.index).toBe(true);
+  expect(plain.alternates.canonical).toBe(
+    'https://www.omshub.org/course/CS-6200',
+  );
+
+  const withUnrelatedQuery = await generateMetadata(
+    route('CS-6200', { utm_source: 'test' }),
+  );
+  expect(withUnrelatedQuery.robots.index).toBe(true);
+
+  const shared = await generateMetadata(
+    route('CS-6200', { compare: 'CS-6200,CS-6250' }),
+  );
+  expect(shared.robots).toEqual({ index: false, follow: true });
+  expect(shared.alternates.canonical).toBe(
+    'https://www.omshub.org/course/CS-6200',
+  );
+
+  const emptyCompare = await generateMetadata(
+    route('CS-6200', { compare: '' }),
+  );
+  expect(emptyCompare.robots).toEqual({ index: false, follow: true });
+});
 
 test('production publishes active courses with matching canonical and structured data', async () => {
   const props = route('CS-6200');

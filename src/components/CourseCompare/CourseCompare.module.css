@@ -1,5 +1,39 @@
 .page {
+  box-sizing: border-box;
   overflow-wrap: anywhere;
+}
+
+.inline {
+  margin-bottom: 1.5rem;
+  padding: clamp(0.875rem, 3vw, 1.5rem);
+  border: 1px solid var(--st-line);
+  border-radius: 0.75rem;
+}
+
+.page .title {
+  margin: 0;
+  color: var(--st-ink);
+  font: 400 clamp(1.5rem, 1.3rem + 0.8vw, 2rem) / 1.15 var(--st-serif);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.page .subtitle {
+  max-width: 66ch;
+  margin: 0.35rem 0 0;
+  color: var(--st-muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.page .sectionTitle {
+  color: var(--st-ink);
+  font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.3rem);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 .page :where(h2, h3, h4, p, dl, dd, ul) {
@@ -102,12 +136,27 @@
   color: var(--st-ink);
 }
 
-.masthead {
-  display: grid;
-  gap: 0.35rem;
+.page .masthead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
   margin-bottom: 1rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--st-line);
+}
+
+.page .mastheadText {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.page .closeButton {
+  flex: 0 0 auto;
+  border-color: var(--st-edge);
+  background: var(--st-surface);
+  color: var(--st-ink);
 }
 
 .stack {
@@ -439,7 +488,11 @@
 }
 
 @media (min-width: 38em) {
-  .controls,
+  .controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: end;
+  }
+
   .shareControls {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;

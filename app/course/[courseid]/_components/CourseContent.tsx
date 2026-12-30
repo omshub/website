@@ -17,6 +17,7 @@ import {
   IconCalendar,
   IconChevronDown,
   IconUsers,
+  IconTable,
 } from '@tabler/icons-react';
 import {
   Container,
@@ -42,10 +43,14 @@ import {
 } from '@mantine/core';
 import { notifyLinkCopied } from '@/utils/notifications';
 import { hasScheduleReturnState } from '@/lib/scheduleReturn';
+import {
+  readCourseCompareQuery,
+  replaceCourseCompareQuery,
+} from '@/lib/compareSelection';
 import { useDisclosure } from '@mantine/hooks';
 import Link from 'next/link';
 import { mapSemesterTermToEmoji, mapSemesterTermToName } from '@/utilities';
-import { useMemo, useState, useEffect } from 'react';
+import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import PageState from '../../../_components/PageState';
 import {
   ReviewPagination,
@@ -60,6 +65,22 @@ import type { HistoricalWorkload } from './historicalWorkload';
 import styles from './historicalWorkload.module.css';
 
 const WorkloadTimeline = dynamic(() => import('./WorkloadTimeline'));
+const CourseCompare = dynamic(
+  () => import('@/components/CourseCompare/CourseCompare'),
+  {
+    ssr: false,
+    loading: () => (
+      <Box py='md' role='status' aria-live='polite'>
+        <Group gap='xs'>
+          <Loader size='sm' aria-label='Loading comparison' />
+          <Text size='sm' c='dimmed'>
+            Loading comparison…
+          </Text>
+        </Group>
+      </Box>
+    ),
+  },
+);
 
 const ReviewForm = dynamic(() => import('@/components/ReviewForm'), {
   ssr: false,
@@ -199,6 +220,12 @@ export default function CourseContent({
 
   const [selectedYear, setSelectedYear] = useState('all');
   const [selectedSemester, setSelectedSemester] = useState('all');
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [compareMounted, setCompareMounted] = useState(false);
+  const compareTriggerRef = useRef<HTMLButtonElement>(null);
+  const wasCompareOpenRef = useRef(false);
+  const lastCompareSelectionRef = useRef<string[] | null>(null);
+  const previousCourseIdRef = useRef(courseId);
   const search = useReviewSearch({
     initialReviews,
     initialHasMore,
@@ -209,6 +236,68 @@ export default function CourseContent({
 
   useEffect(() => {
     setHasScheduleReturn(hasScheduleReturnState());
+  }, []);
+
+  useEffect(() => {
+    if (readCourseCompareQuery(window.location.search) !== null) {
+      setCompareMounted(true);
+      setCompareOpen(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (compareOpen) {
+      wasCompareOpenRef.current = true;
+      return;
+    }
+    if (wasCompareOpenRef.current) {
+      wasCompareOpenRef.current = false;
+      compareTriggerRef.current?.focus();
+    }
+  }, [compareOpen]);
+
+  useEffect(() => {
+    if (previousCourseIdRef.current === courseId) return;
+    previousCourseIdRef.current = courseId;
+    lastCompareSelectionRef.current = null;
+    setCompareMounted(false);
+    setCompareOpen(false);
+    if (readCourseCompareQuery(window.location.search) !== null) {
+      setCompareMounted(true);
+      setCompareOpen(true);
+    }
+  }, [courseId]);
+
+  const replaceCompareUrl = useCallback((ids: string[], open: boolean) => {
+    if (typeof window === 'undefined') return;
+    const nextSearch = replaceCourseCompareQuery(
+      window.location.search,
+      ids,
+      open,
+    );
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const next = `${window.location.pathname}${nextSearch}${window.location.hash}`;
+    if (current !== next) {
+      window.history.replaceState(window.history.state, '', next);
+    }
+  }, []);
+
+  const openCompare = useCallback(() => {
+    setCompareMounted(true);
+    setCompareOpen(true);
+    const ids = lastCompareSelectionRef.current?.length
+      ? lastCompareSelectionRef.current
+      : [courseId];
+    replaceCompareUrl(ids, true);
+  }, [courseId, replaceCompareUrl]);
+
+  const closeCompare = useCallback(() => {
+    setCompareOpen(false);
+    replaceCompareUrl([], false);
+  }, [replaceCompareUrl]);
+
+  const handleCompareSelectionChange = useCallback((ids: string[]) => {
+    lastCompareSelectionRef.current = ids;
   }, []);
 
   const handleCopyUrl = () => {
@@ -411,26 +500,62 @@ export default function CourseContent({
               <CourseRegistration key={courseId} courseId={courseId} />
             </Stack>
 
-            {/* Add Review Button */}
-            {user && (
+            <Group
+              gap='sm'
+              wrap='wrap'
+              w={{ base: '100%', md: 'auto' }}
+              style={{ flexShrink: 0 }}
+            >
               <Button
-                leftSection={<IconMessagePlus size={18} />}
+                ref={compareTriggerRef}
+                variant='outline'
                 size='md'
-                onClick={openReviewModal}
+                leftSection={<IconTable size={18} aria-hidden />}
+                aria-expanded={compareOpen}
+                aria-controls='course-compare-panel'
+                onClick={compareOpen ? closeCompare : openCompare}
+                data-compare-trigger
                 style={{
-                  backgroundColor: GT_COLORS.techGold,
-                  color: GT_COLORS.navy,
+                  borderColor: GT_COLORS.techGold,
+                  color: '#ffffff',
+                  backgroundColor: compareOpen
+                    ? 'rgba(216,185,117,0.24)'
+                    : 'rgba(216,185,117,0.1)',
                 }}
               >
-                Add Review
+                Compare courses
               </Button>
-            )}
+              {user && (
+                <Button
+                  leftSection={<IconMessagePlus size={18} />}
+                  size='md'
+                  onClick={openReviewModal}
+                  style={{
+                    backgroundColor: GT_COLORS.techGold,
+                    color: GT_COLORS.navy,
+                  }}
+                >
+                  Add Review
+                </Button>
+              )}
+            </Group>
           </Flex>
         </Container>
       </Box>
 
       {/* Main Content */}
       <Container size='lg' py='xl'>
+        <div id='course-compare-panel' hidden={!compareOpen}>
+          {compareMounted && (
+            <CourseCompare
+              key={courseId}
+              anchorCourseId={courseId}
+              onClose={closeCompare}
+              onSelectionChange={handleCompareSelectionChange}
+            />
+          )}
+        </div>
+
         {/* Course Stats - Single consolidated section */}
         {(hasStats &&
           (historicalWorkload
