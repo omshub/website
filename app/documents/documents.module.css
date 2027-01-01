@@ -2,6 +2,11 @@
   overflow-wrap: anywhere;
 }
 
+.library > :is(.heading, .index, .pages) {
+  max-width: 58rem;
+  margin-inline: auto;
+}
+
 .library a {
   color: var(--st-link);
   text-underline-offset: 0.2em;
@@ -19,7 +24,6 @@
 .heading,
 .tools,
 .actions,
-.indexTitle,
 .scope {
   display: flex;
   align-items: center;
@@ -28,21 +32,14 @@
 }
 
 .heading,
-.indexTitle,
 .scope {
   justify-content: space-between;
 }
 
-.heading {
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid var(--st-edge);
-}
-
 .tools a,
 .actions a,
-.library form a,
-.library > a,
-.library button {
+.topics a,
+.library > a {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -51,163 +48,206 @@
   font-size: 0.9375rem;
 }
 
-.reading {
-  display: grid;
-  grid-template-columns: minmax(18rem, 3fr) minmax(0, 7fr);
-  gap: clamp(1.5rem, 3vw, 2.5rem);
-  align-items: start;
-  margin-top: 1.5rem;
+.index {
+  margin: 1.5rem 0 1rem;
 }
 
-.index {
-  position: sticky;
-  top: 5rem;
-  max-height: calc(100dvh - 6rem);
-  overflow: auto;
-  padding: 0.5rem;
-  margin: -0.5rem;
-  scrollbar-width: thin;
+.index form {
+  display: flex;
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+.field > svg,
+.field > kbd {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--st-muted);
+  pointer-events: none;
+}
+
+.field > svg {
+  left: 1rem;
+}
+
+.field > kbd {
+  right: 1rem;
+}
+
+.field input[type='search'] {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 1rem 0.75rem 3.125rem;
+  min-height: 3.375rem;
+  font: inherit;
+  font-size: 1.125rem;
+  border: 1px solid var(--st-edge);
+  border-radius: 0.5rem;
+  color: var(--st-ink);
+  background: var(--st-surface);
+}
+
+.field input::placeholder {
+  color: var(--st-muted);
+  opacity: 1;
+}
+
+.index button,
+.directory summary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.375rem;
+  padding: 0.5rem 1.125rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: var(--st-brand);
+  color: var(--st-on-brand);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.directory summary::-webkit-details-marker {
+  display: none;
+}
+
+.directory[open] {
+  width: 45%;
+}
+
+.directory ul {
+  padding: 0;
+  list-style: none;
+}
+
+.directory a {
+  display: block;
+  padding: 0.625rem 0;
+}
+
+.topics,
+.hints {
+  display: flex;
+  align-items: center;
+  gap: 0 1.5rem;
+  flex-wrap: wrap;
+}
+
+.topics {
+  margin-top: 0.25rem;
+}
+
+.topics a {
+  color: var(--st-muted);
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+
+.topics a:hover {
+  color: var(--st-link);
+  text-decoration: underline;
+}
+
+.popup {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 0.5rem) 0 auto;
+  color: var(--st-ink);
+  background: var(--st-surface);
+  border-radius: 0.625rem;
+  border: 1px solid var(--st-edge);
+  box-shadow: 0 1rem 2.25rem #00152730;
+  overflow: hidden;
+}
+
+.popup [role='listbox'] {
+  max-height: min(25rem, 48dvh);
+  padding: 0.375rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.group,
+.hints,
+.popup p {
+  padding: 0.5rem 0.875rem;
+  color: var(--st-muted);
+  font-size: 0.8125rem;
+}
+
+.popup .option {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.375rem;
+  color: var(--st-ink);
+  text-decoration: none;
+  line-height: 1.4;
+  scroll-margin: 0;
+}
+
+.option[aria-selected='true'],
+.option:hover {
+  background: var(--st-subtle);
+}
+
+.option svg {
+  color: var(--st-link);
+}
+
+.option svg:last-child {
+  margin-left: auto;
+}
+
+.option strong {
+  font-weight: 600;
+}
+
+.option small {
+  display: block;
+  margin-top: 0.1875rem;
+  color: var(--st-muted);
+  font-size: 0.875rem;
+}
+
+.option mark {
+  background: transparent;
+  color: light-dark(#795100, #ffe0a1);
+  font-weight: 700;
+}
+
+.hints {
+  border-top: 1px solid var(--st-line);
+  padding-block: 0.75rem;
+}
+
+.index kbd {
+  border: 1px solid var(--st-line);
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  font: inherit;
+  font-size: 0.8125rem;
 }
 
 .browse {
   display: none;
 }
 
-.indexTitle span,
 .scope,
 .byline,
 .evidence {
   color: var(--st-muted);
   font-size: 0.875rem;
-}
-
-.library form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
-.search,
-.library form a {
-  grid-column: 1 / -1;
-}
-
-.library label {
-  position: relative;
-  min-width: 0;
-  font-weight: 550;
-  font-size: 0.875rem;
-}
-
-.library :is(input, select, button) {
-  min-height: 2.75rem;
-  border: 1px solid var(--st-edge);
-  border-radius: 0.5rem;
-  font-family: inherit;
-  padding-inline: 0.75rem;
-}
-
-.library :is(input, select) {
-  display: block;
-  width: 100%;
-  margin-top: 0.25rem;
-  appearance: none;
-  color: var(--st-ink);
-  background: var(--st-surface);
-  font-size: 1rem;
-  font-weight: 400;
-}
-
-.library input::placeholder {
-  color: var(--st-muted);
-  opacity: 1;
-}
-
-.library select {
-  padding-inline-end: 2rem;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-
-.library select + svg {
-  position: absolute;
-  inset-inline-end: 0.625rem;
-  bottom: calc(1.375rem - 9px);
-  pointer-events: none;
-}
-
-.library button {
-  background: var(--st-brand);
-  color: var(--st-on-brand);
-  border-color: transparent;
-  cursor: pointer;
-}
-
-.library button:is(:hover, :active) {
-  background: var(--st-link);
-}
-
-.directory ul {
-  list-style: none;
-  padding: 0;
-  margin: 1.5rem 0 0;
-}
-
-.directory li + li {
-  margin-top: 0.5rem;
-}
-
-.directory li h3 {
-  padding: 0.75rem 0 0.25rem;
-  border-top: 1px solid var(--st-line);
-}
-
-.directory .entry {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-  background: var(--paper, transparent);
-  border-inline-start: 4px solid var(--rail, transparent);
-  border-radius: 0 0.5rem 0.5rem 0;
-  text-decoration: none;
-  font-size: 0.9375rem;
-  font-weight: var(--weight, 450);
-  line-height: 1.4;
-  color: var(--st-ink);
-}
-
-.entry svg {
-  display: var(--active, none);
-  color: var(--st-brand);
-}
-
-.state {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.state span {
-  display: var(--active, none);
-}
-
-.directory .entry:is(:hover, :active, :focus-visible) {
-  background: var(--st-subtle);
-  text-decoration: underline;
-}
-
-.reading:not(:has(.pages :target)) .directory li:first-child .entry {
-  --active: flex;
-  --paper: var(--st-surface);
-  --weight: 650;
-  --rail: var(--st-gold);
 }
 
 /* A section fragment selects its enclosing guide, including on a cold load. */
@@ -335,9 +375,52 @@
   gap: 0.5rem 1rem;
 }
 
-@media (min-width: 52.01em) and (max-width: 64em) {
-  .jumps {
-    grid-template-columns: 1fr;
+@media (max-width: 42em) {
+  .index form {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .field,
+  .directory[open] {
+    width: 100%;
+  }
+
+  .field input[type='search'] {
+    font-size: 1rem;
+    min-height: 3rem;
+  }
+
+  .field > kbd,
+  .hints,
+  .option svg:last-child {
+    display: none;
+  }
+
+  .index button,
+  .directory summary {
+    background: none;
+    color: var(--st-link);
+    padding: 0;
+    min-height: 2.75rem;
+  }
+
+  .index {
+    margin-block: 0.875rem;
+  }
+
+  .topics {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    gap: 0 1.25rem;
+    margin: 0;
+  }
+
+  .popup .option {
+    gap: 0.625rem;
+    padding: 0.625rem;
+    font-size: 0.9375rem;
   }
 }
 
@@ -356,19 +439,6 @@
     gap: 0.25rem;
   }
 
-  .reading {
-    display: block;
-    margin-top: 0;
-  }
-
-  .index {
-    position: static;
-    margin: 0;
-    padding: 0;
-    max-height: none;
-    overflow: visible;
-  }
-
   .library nav:not(:target) .browse {
     display: flex;
     align-items: center;
@@ -385,11 +455,7 @@
     display: none;
   }
 
-  .directory {
-    padding-block: 1.25rem;
-  }
-
-  .pages {
+  .library .pages {
     padding: 1.25rem 1rem 2rem;
     margin-inline: -1rem;
   }
@@ -433,11 +499,6 @@
   .actions,
   .chapter h3::before {
     display: none;
-  }
-
-  .reading {
-    display: block;
-    margin: 0;
   }
 
   .pages,
