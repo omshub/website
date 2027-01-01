@@ -201,7 +201,13 @@ test('guide links and filters survive loading without forwarding search terms', 
   });
   render(<MantineProvider>{page}</MantineProvider>);
   expect(await screen.findByRole('article')).toHaveFocus();
-  expect(screen.getByRole('searchbox')).toHaveValue('statement');
+  const search = await screen.findByRole('combobox', { name: 'Search guides' });
+  expect(search).toHaveValue('statement');
+  fireEvent.change(search, { target: { value: 'bill' } });
+  expect(screen.getByRole('option', { name: /Fees/ })).toHaveAttribute(
+    'href',
+    '/documents#section-0-other',
+  );
   expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
     `${base}student-guides.json`,
   ]);

@@ -3,7 +3,13 @@
 import { afterEach, beforeEach, expect, it } from '@jest/globals';
 import fs from 'node:fs';
 import postcss from 'postcss';
-import { screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { loadStudentGuides } from '@/lib/studentResources';
 import DocumentsPage, { metadata } from './page';
@@ -25,7 +31,10 @@ const guides = [
         heading: 'Start here',
         paragraphs: ['Find a notebook.', 'List alternatives.'],
       },
-      { heading: 'Next steps', paragraphs: ['Check for conflicts.'] },
+      {
+        heading: 'Next steps',
+        paragraphs: ['Read the plan. Check for conflicts. Save the plan.'],
+      },
     ],
     related: ['/course', '/schedule', '/recents'],
   },
@@ -83,6 +92,7 @@ it('includes every guide in plain server HTML with keyboard-reachable index and 
     'https://www.omshub.org/documents',
   );
   const index = screen.getByRole('navigation', { name: 'Guide index' });
+  fireEvent.click(within(index).getByText('Browse 2 guides'));
   for (const guide of guides) {
     const link = within(index).getByRole('link', { name: guide.title });
     const article = screen.getByRole('article', { name: guide.title });
@@ -119,7 +129,10 @@ it('includes every guide in plain server HTML with keyboard-reachable index and 
   }
   expect(screen.getByText(/OMSCS, OMSA · Spring 2028/)).toBeVisible();
   expect(screen.getByText('OMSCyber')).toBeVisible();
-  expect(within(index).getByRole('heading', { name: 'Notes' })).toBeVisible();
+  expect(within(index).getByRole('link', { name: 'Notes' })).toHaveAttribute(
+    'href',
+    '/documents?topic=Notes',
+  );
   expect(screen.getByText('November 30, 2027')).toBeVisible();
   expect(screen.getByRole('link', { name: 'Degree planner' })).toHaveAttribute(
     'href',
@@ -132,7 +145,7 @@ it('includes every guide in plain server HTML with keyboard-reachable index and 
   expect(links.every((link) => link.tabIndex === 0 && !link.target)).toBe(true);
   expect(
     links
-      .filter((link) => !link.hash)
+      .filter((link) => !link.hash && link.pathname !== '/documents')
       .map((link) => link.pathname)
       .sort(),
   ).toEqual([
@@ -204,37 +217,20 @@ it.each([
   },
 );
 
-it.each([
-  ['', {}, false],
-  ['#documents-index', {}, true],
-  ['#guide-index', {}, false],
-  ['', { q: 'no match' }, true],
-])(
-  'keeps mobile search available at %s %j without displacing the article',
-  async (hash, params, expanded) => {
+it.each(['', '#documents-index', '#guide-index'])(
+  'keeps mobile search visible alongside the article at %s without scripts',
+  async (hash) => {
     window.history.replaceState(null, '', `/documents${hash}`);
-    await open(params);
+    await open();
     applyStyles('(max-width: 52em)');
-    if (expanded) {
-      expect(screen.getByRole('searchbox')).toBeVisible();
-    } else {
-      expect(screen.queryByRole('searchbox')).toBeNull();
-      expect(
-        screen.getByRole('link', { name: 'Browse 2 guides' }),
-      ).toBeVisible();
-      expect(screen.getByRole('article')).toBeVisible();
-    }
+    expect(screen.getByRole('searchbox')).toBeVisible();
+    expect(screen.getByText('Browse 2 guides')).toBeVisible();
+    expect(screen.getByRole('article')).toBeVisible();
   },
 );
 
-it('keeps the browse controls keyboard reachable and links each chapter list to its own guide', async () => {
+it('links each chapter list to its own guide', async () => {
   await open();
-  const browse = screen.getByRole('link', { name: 'Browse 2 guides' });
-  browse.focus();
-  expect(browse).toHaveFocus();
-  expect(document.querySelector(browse.hash)).toBe(
-    screen.getByRole('navigation', { name: 'Guide index' }),
-  );
   for (const article of screen.getAllByRole('article')) {
     const chapterLink = within(article).getByRole('link', {
       name: 'In this guide',
@@ -261,9 +257,11 @@ it('keeps the query in the search box, out of metadata and cross-tool links', as
   expect(metadata.openGraph.url).toBe('https://www.omshub.org/documents');
   for (const link of screen.getAllByRole('link')) {
     const href = link.getAttribute('href');
-    expect(href).not.toContain('?');
-    if (href.startsWith('/') && href !== '/documents')
+    expect(href).not.toContain(q);
+    if (link.pathname !== '/documents') {
+      expect(link.search).toBe('');
       expect(link.rel).toContain('noreferrer');
+    }
   }
 });
 
@@ -281,7 +279,7 @@ it.each([6, 9])(
     });
     await open();
     const index = screen.getByRole('navigation', { name: 'Guide index' });
-    expect(index).toHaveTextContent(`${count} guides`);
+    fireEvent.click(within(index).getByText(`Browse ${count} guides`));
     for (const { title, slug } of entries) {
       const link = within(index).getByRole('link', { name: title });
       expect(link.hash).toBe(`#guide-${slug}`);
@@ -298,8 +296,6 @@ it('submits a local GET with the keyword and topic and supports clearing empty r
   expect(screen.getByRole('searchbox', { name: 'Search guides' })).toHaveValue(
     'conflicts',
   );
-  expect(screen.getByRole('combobox', { name: 'Topic' })).toHaveValue('Notes');
-  expect(screen.getByRole('button', { name: 'Search' }).type).toBe('submit');
   expect(Object.fromEntries(new FormData(form))).toEqual({
     q: 'conflicts',
     topic: 'Notes',
@@ -319,6 +315,7 @@ it.each([
 ])('filters the index and text together for %j', async (params, title) => {
   await open(params);
   expect(screen.getByRole('article')).toHaveAccessibleName(title);
+  fireEvent.click(screen.getByText('Browse 1 guide'));
   expect(
     within(screen.getByRole('navigation', { name: 'Guide index' })).getByRole(
       'link',
@@ -330,15 +327,56 @@ it.each([
 it('ignores repeated or unknown filters and does not treat input as markup or a destination', async () => {
   await open({ q: ['a', 'b'], topic: '//outside.invalid' });
   expect(screen.getAllByRole('article')).toHaveLength(2);
-  expect(screen.getByRole('combobox')).toHaveValue('');
+  expect(new FormData(screen.getByRole('search')).has('topic')).toBe(false);
   await open({
     q: '"><a href="//outside.invalid">' + 'x'.repeat(200),
     topic: ['Notes', 'Planning'],
   });
   expect(screen.getByRole('searchbox').value).toHaveLength(100);
   expect(
-    screen.getAllByRole('link').map((link) => link.getAttribute('href')),
-  ).toEqual(['/planner', '/costs', '/documents']);
+    screen
+      .getAllByRole('link')
+      .every((link) => link.origin === location.origin),
+  ).toBe(true);
+});
+
+it('suggests guides on focus and jumps to the matching section with the keyboard', async () => {
+  render(await DocumentsPage({ searchParams: Promise.resolve({}) }));
+  const input = screen.getByRole('combobox', { name: 'Search guides' });
+  fireEvent.keyDown(document, { altKey: true, code: 'KeyG' });
+  expect(input).toHaveFocus();
+  expect(screen.getByRole('option', { name: /Compare options/ })).toBeVisible();
+  expect(screen.getByRole('option', { name: /Create an index/ })).toBeVisible();
+  fireEvent.change(input, { target: { value: 'conFLicts' } });
+  const section = screen.getByRole('option', { name: /Next steps/ });
+  expect(section).toHaveTextContent('Check for conflicts.');
+  expect(section).not.toHaveTextContent('Read the plan.');
+  expect(within(section).getByText('conflicts')).toBeVisible();
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  expect(input).toHaveAttribute('aria-activedescendant', section.id);
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await waitFor(() => expect(location.hash).toBe('#section-1-compare-options'));
+  expect(screen.queryByRole('listbox')).toBeNull();
+});
+
+it('browses by topic, handles literal punctuation and recovers from empty results', async () => {
+  render(await DocumentsPage({ searchParams: Promise.resolve({}) }));
+  fireEvent.click(screen.getByRole('link', { name: 'Notes' }));
+  const input = screen.getByRole('combobox');
+  expect(screen.getByRole('option')).toHaveTextContent('Create an index');
+  fireEvent.change(input, { target: { value: '[' } });
+  expect(screen.getByRole('status')).toHaveTextContent('No matches');
+  fireEvent.keyDown(input, { key: 'Escape' });
+  expect(input).toHaveFocus();
+  expect(input).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(screen.getByRole('button', { name: 'Browse 2 guides' }));
+  fireEvent.change(input, { target: { value: 'notebook' } });
+  expect(screen.getByRole('option', { name: /Start here/ })).toHaveAttribute(
+    'href',
+    '#section-0-compare-options',
+  );
+  fireEvent.click(screen.getByRole('option', { name: /Create an index/ }));
+  await waitFor(() => expect(location.hash).toBe('#guide-index'));
 });
 
 it('offers a local retry without exposing the reader error or pretending there are no matches', async () => {
