@@ -1,15 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { Paper } from '@mantine/core';
 import WorkloadTimeline from '../../../app/course/[courseid]/_components/WorkloadTimeline';
-import styles from '../../../app/course/[courseid]/_components/historicalWorkload.module.css';
+import { WorkloadPanel } from '../../../app/course/[courseid]/_components/WorkloadReading';
 
 const meta = {
   title: 'Course/WorkloadTimeline',
   component: WorkloadTimeline,
   render: (args) => (
-    <Paper className={styles.workload} maw='42rem' mx='auto' withBorder>
-      <h2>Weekly workload (synthetic course data)</h2>
-      <WorkloadTimeline {...args} />
+    <Paper className='mx-auto max-w-[42rem] overflow-hidden' withBorder>
+      <WorkloadPanel title='Weekly workload (synthetic course data)'>
+        <WorkloadTimeline {...args} />
+      </WorkloadPanel>
     </Paper>
   ),
 } satisfies Meta<typeof WorkloadTimeline>;

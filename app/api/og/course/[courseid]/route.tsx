@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
 import { getCoursesDataStatic } from '@/lib/staticData';
+import { SocialCard } from '@/components/SocialCard';
 
 export const runtime = 'edge';
 
@@ -9,7 +10,7 @@ const PUBLIC_OG_CACHE_CONTROL =
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ courseid: string }> }
+  { params }: { params: Promise<{ courseid: string }> },
 ) {
   const { courseid } = await params;
 
@@ -23,7 +24,8 @@ export async function GET(
   const ratingLabel = `${avgOverall}/5`;
 
   try {
-    const courses: Record<string, { name: string }> = await getCoursesDataStatic();
+    const courses: Record<string, { name: string }> =
+      await getCoursesDataStatic();
     const course = courses[courseid];
     if (course) {
       courseName = course.name;
@@ -33,156 +35,35 @@ export async function GET(
   }
 
   return new ImageResponse(
-    (
-      <div
-        style={{
-          height: '100%',
-          width: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: '#003057',
-          backgroundImage:
-            'radial-gradient(circle at 25px 25px, #004080 2%, transparent 0%), radial-gradient(circle at 75px 75px, #004080 2%, transparent 0%)',
-          backgroundSize: '100px 100px',
-        }}
-      >
-        {/* OMSHub Logo/Brand */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            marginBottom: 20,
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: '#F5C400',
-              color: '#003057',
-              padding: '8px 20px',
-              borderRadius: 8,
-              fontSize: 24,
-              fontWeight: 700,
-            }}
-          >
-            OMSHub
-          </div>
-        </div>
-
-        {/* Course ID Badge */}
-        <div
-          style={{
-            backgroundColor: 'rgba(255,255,255,0.1)',
-            color: '#F5C400',
-            padding: '12px 24px',
-            borderRadius: 30,
-            fontSize: 28,
-            fontWeight: 600,
-            marginBottom: 20,
-            border: '2px solid rgba(245,196,0,0.3)',
-          }}
-        >
-          {courseid}
-        </div>
-
-        {/* Course Name */}
-        <div
-          style={{
-            fontSize: 48,
-            fontWeight: 700,
-            color: 'white',
-            textAlign: 'center',
-            maxWidth: 900,
-            lineHeight: 1.2,
-            marginBottom: 30,
-          }}
-        >
-          {courseName}
-        </div>
-
-        {/* Stats Row */}
-        <div
-          style={{
-            display: 'flex',
-            gap: 40,
-            marginTop: 20,
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              backgroundColor: 'rgba(255,255,255,0.1)',
-              padding: '16px 32px',
-              borderRadius: 12,
-            }}
-          >
-            <div style={{ color: '#F5C400', fontSize: 14, marginBottom: 4 }}>
-              DIFFICULTY
-            </div>
-            <div style={{ color: 'white', fontSize: 28, fontWeight: 700 }}>
-              {difficultyLabel}
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              backgroundColor: 'rgba(255,255,255,0.1)',
-              padding: '16px 32px',
-              borderRadius: 12,
-            }}
-          >
-            <div style={{ color: '#F5C400', fontSize: 14, marginBottom: 4 }}>
-              WORKLOAD
-            </div>
-            <div style={{ color: 'white', fontSize: 28, fontWeight: 700 }}>
-              {workloadLabel}
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              backgroundColor: 'rgba(255,255,255,0.1)',
-              padding: '16px 32px',
-              borderRadius: 12,
-            }}
-          >
-            <div style={{ color: '#F5C400', fontSize: 14, marginBottom: 4 }}>
-              RATING
-            </div>
-            <div style={{ color: 'white', fontSize: 28, fontWeight: 700 }}>
-              {ratingLabel}
-            </div>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 30,
-            color: 'rgba(255,255,255,0.6)',
-            fontSize: 16,
-          }}
-        >
-          Read student reviews at omshub.org
-        </div>
+    <SocialCard course>
+      <div tw='mb-5 rounded-[30px] border-2 border-[#F5C400]/30 bg-white/10 px-6 py-3 text-[28px] font-semibold text-[#F5C400]'>
+        {courseid}
       </div>
-    ),
+      <div tw='mb-[30px] max-w-[900px] text-center text-[48px] font-bold text-white'>
+        {courseName}
+      </div>
+      <div tw='mt-5 flex'>
+        {[
+          ['DIFFICULTY', difficultyLabel],
+          ['WORKLOAD', workloadLabel],
+          ['RATING', ratingLabel],
+        ].map(([label, value]) => (
+          <div
+            key={label}
+            tw='mx-5 flex flex-col items-center rounded-xl bg-white/10 px-8 py-4'
+          >
+            <div tw='mb-1 text-[14px] text-[#F5C400]'>{label}</div>
+            <div tw='text-[28px] font-bold text-white'>{value}</div>
+          </div>
+        ))}
+      </div>
+    </SocialCard>,
     {
       width: 1200,
       height: 630,
       headers: {
         'Cache-Control': PUBLIC_OG_CACHE_CONTROL,
       },
-    }
+    },
   );
 }

@@ -32,8 +32,11 @@ import {
 } from '@tabler/icons-react';
 import { SOCIAL_LINKS } from '@/lib/socialLinks';
 import { GT_COLORS } from '@/lib/theme';
-import { studentResourceLinks, useStudentResourcePage } from './studentResourceLinks';
-import tools from './StudentTools.module.css';
+import {
+  studentResourceLinks,
+  useStudentResourcePage,
+} from './studentResourceLinks';
+import { studentTools as tools } from '@/components/studentTools';
 
 interface NavLink {
   label: string;
@@ -88,19 +91,35 @@ const socialLinks = [
 
 const githubActions = [
   { label: 'View Repository', icon: IconExternalLink, path: '' },
-  { label: 'Report a Bug', icon: IconBug, path: 'issues/new?template=bug_report.yml' },
-  { label: 'Request a Feature', icon: IconSparkles, path: 'issues/new?template=feature_request.yml' },
-  { label: 'Report Course Data Issue', icon: IconTable, path: 'issues/new?template=course_data.yml' },
-  { label: 'Flag Inappropriate Review', icon: IconFlag, path: 'issues/new?template=flag_review.yml' },
+  {
+    label: 'Report a Bug',
+    icon: IconBug,
+    path: 'issues/new?template=bug_report.yml',
+  },
+  {
+    label: 'Request a Feature',
+    icon: IconSparkles,
+    path: 'issues/new?template=feature_request.yml',
+  },
+  {
+    label: 'Report Course Data Issue',
+    icon: IconTable,
+    path: 'issues/new?template=course_data.yml',
+  },
+  {
+    label: 'Flag Inappropriate Review',
+    icon: IconFlag,
+    path: 'issues/new?template=flag_review.yml',
+  },
 ];
 
 function GitHubMenu() {
   return (
-    <Menu shadow="md" width={260} position="top" radius="md">
+    <Menu shadow='md' width={260} position='top' radius='md'>
       <Menu.Target>
         <Button
-          variant="outline"
-          color="white"
+          variant='outline'
+          color='white'
           h={44}
           rightSection={<IconChevronDown size={16} aria-hidden />}
         >
@@ -111,10 +130,10 @@ function GitHubMenu() {
         {githubActions.map(({ label, icon: Icon, path }) => (
           <Menu.Item
             key={label}
-            component="a"
+            component='a'
             href={`https://github.com/omshub/website/${path}`}
-            target="_blank"
-            rel="noopener noreferrer"
+            target='_blank'
+            rel='noopener noreferrer'
             leftSection={<Icon size={16} aria-hidden />}
             mih={44}
           >
@@ -132,134 +151,122 @@ export default function Footer() {
 
   return (
     <Box
-      component="footer"
-      style={{
-        backgroundColor: GT_COLORS.navy,
-        borderTop: `4px solid ${GT_COLORS.techGold}`,
-      }}
+      component='footer'
+      className='border-0 border-t-4 border-solid border-(--mantine-color-techGold-5) bg-(--mantine-color-navy-5) print:in-[body:has(main[data-student-resource])]:hidden'
     >
-      <Container size="xl" className={localOnly ? tools.frame : undefined} py="xl">
+      <Container
+        size='xl'
+        className={
+          localOnly
+            ? `${tools.frame} [&_:focus-visible]:outline-3 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#ffd676]`
+            : undefined
+        }
+        py='xl'
+      >
         {/* Main Footer Content */}
         <SimpleGrid
           cols={{ base: 1, sm: 2, md: localOnly ? 3 : 4 }}
-          spacing="xl"
-          mb="xl"
+          spacing='xl'
+          mb='xl'
         >
           {/* Brand Section */}
-          <Stack gap="md">
-            <Group gap="xs">
+          <Stack gap='md'>
+            <Group gap='xs'>
               {localOnly ? (
-                <IconBook size={28} color="#d8b975" aria-hidden />
+                <IconBook size={28} color='#d8b975' aria-hidden />
               ) : (
                 <ThemeIcon
                   size={40}
-                  radius="md"
-                  variant="gradient"
-                  gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
+                  radius='md'
+                  variant='gradient'
+                  gradient={{
+                    from: GT_COLORS.techGold,
+                    to: GT_COLORS.buzzGold,
+                  }}
                 >
                   <IconBook size={22} color={GT_COLORS.navy} />
                 </ThemeIcon>
               )}
-              <Text size="xl" fw={700} c="white">
-                <Text component="span" style={{ color: GT_COLORS.techGold }} inherit>OMS</Text>Hub
+              <Text size='xl' fw={700} c='white'>
+                <span className='text-(--mantine-color-techGold-5)'>OMS</span>
+                Hub
               </Text>
             </Group>
-            <Text size="sm" style={{ color: 'rgba(255,255,255,0.7)' }} maw={280} lh={1.6}>
-              Community-driven course reviews for Georgia Tech's Online Master's programs. Helping students make informed decisions since 2022.
+            <Text size='sm' className='max-w-70 text-white/70 leading-[1.6]'>
+              Community-driven course reviews for Georgia Tech's Online Master's
+              programs. Helping students make informed decisions since 2022.
             </Text>
             {/* Social Icons */}
-            {!localOnly && <Group gap="xs" mt="xs">
-              {socialLinks.map((social) => (
-                <ActionIcon
-                  key={social.label}
-                  component="a"
-                  href={social.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  variant="subtle"
-                  size="lg"
-                  radius="md"
-                  aria-label={social.label}
-                  styles={{
-                    root: {
-                      color: 'rgba(255,255,255,0.6)',
-                      '&:hover': {
-                        backgroundColor: 'rgba(255,255,255,0.1)',
-                        color: GT_COLORS.techGold,
-                      },
-                    },
-                  }}
-                >
-                  <social.icon size={20} stroke={1.5} />
-                </ActionIcon>
-              ))}
-            </Group>}
+            {!localOnly && (
+              <Group gap='xs' mt='xs'>
+                {socialLinks.map((social) => (
+                  <ActionIcon
+                    key={social.label}
+                    component='a'
+                    href={social.href}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    variant='subtle'
+                    size='lg'
+                    radius='md'
+                    aria-label={social.label}
+                    className='text-white/60 hover:bg-white/10 hover:text-(--mantine-color-techGold-5)'
+                  >
+                    <social.icon size={20} stroke={1.5} />
+                  </ActionIcon>
+                ))}
+              </Group>
+            )}
             {!localOnly && <GitHubMenu />}
           </Stack>
 
           {/* Navigation Sections */}
           {(localOnly ? localSections : navLinks).map((section) => (
-            <Stack key={section.title} gap="xs">
-              <Text fw={600} c="white" size="sm">
+            <Stack key={section.title} gap='xs'>
+              <Text fw={600} c='white' size='sm'>
                 {section.title}
               </Text>
-              {section.links.map((link) =>
-                link.external ? (
-                  <Anchor
-                    key={link.label}
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    size="sm"
-                    c="white"
-                    style={{
-                      color: 'rgba(255,255,255,0.8)',
-                      transition: 'color 0.2s',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      minHeight: 24,
-                      padding: '4px 0',
-                    }}
-                  >
-                    {link.label}
-                    <IconExternalLink size={12} style={{ color: 'rgba(255,255,255,0.4)' }} />
-                  </Anchor>
-                ) : (
-                  <Anchor
-                    key={link.label}
-                    component={SiteLink}
-                    href={link.href}
-                    size="sm"
-                    c="white"
-                    style={{
-                      color: 'rgba(255,255,255,0.8)',
-                      transition: 'color 0.2s',
-                      minHeight: localOnly ? 44 : 24,
-                      padding: '4px 0',
-                    }}
-                  >
-                    {link.label}
-                  </Anchor>
-                )
-              )}
+              {section.links.map(({ label, href, external }) => (
+                <Anchor<'a' | typeof SiteLink>
+                  key={label}
+                  component={external ? 'a' : SiteLink}
+                  href={href}
+                  target={external ? '_blank' : undefined}
+                  rel={external ? 'noopener noreferrer' : undefined}
+                  size='sm'
+                  className={`inline-flex items-center gap-1 py-1 text-white/80! transition-colors duration-200 ${localOnly ? 'min-h-11' : 'min-h-6'}`}
+                >
+                  {label}
+                  {external && (
+                    <IconExternalLink
+                      size={12}
+                      className='text-white/40'
+                      aria-hidden
+                    />
+                  )}
+                </Anchor>
+              ))}
             </Stack>
           ))}
         </SimpleGrid>
 
-        <Divider color={`${GT_COLORS.techGold}30`} mb="md" />
+        <Divider color={`${GT_COLORS.techGold}30`} mb='md' />
 
         {/* Bottom Bar */}
-        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-          <Text size="xs" style={{ color: 'rgba(255,255,255,0.7)' }}>
+        <Group justify='space-between' align='center' wrap='wrap' gap='sm'>
+          <Text size='xs' className='text-white/70'>
             &copy; {currentYear} OMSHub. Not affiliated with Georgia Tech.
           </Text>
           <Group gap={4}>
-            <Text size="xs" style={{ color: 'rgba(255,255,255,0.7)' }}>
+            <Text size='xs' className='text-white/70'>
               Made with
             </Text>
-            <IconHeart size={14} color={GT_COLORS.techGold} fill={GT_COLORS.techGold} />
-            <Text size="xs" style={{ color: 'rgba(255,255,255,0.7)' }}>
+            <IconHeart
+              size={14}
+              color={GT_COLORS.techGold}
+              fill={GT_COLORS.techGold}
+            />
+            <Text size='xs' className='text-white/70'>
               by the OMSCS community
             </Text>
           </Group>

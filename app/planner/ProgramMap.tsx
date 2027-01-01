@@ -1,3 +1,4 @@
+import { UnstyledButton } from '@mantine/core';
 import { useMemo, useState } from 'react';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import type { Plan, Progress } from './_lib';
@@ -6,7 +7,16 @@ import CoursePattern from './CoursePattern';
 import { studyLoad, type Workloads } from './_lib/workload';
 import type { Estimate } from './PlanCost';
 import type { Placement } from './usePlacement';
-import styles from './planner.module.css';
+import {
+  PlanButton,
+  PlanLabel,
+  plannerSeasons,
+  PlanSelect,
+  printOnly,
+} from './PlannerControls';
+
+const yearRow =
+  'grid grid-cols-[3.25rem_repeat(3,minmax(0,1fr))] items-stretch gap-2 text-center max-[32rem]:grid-cols-[2.5rem_repeat(3,minmax(0,1fr))] max-[32rem]:[&_strong]:text-[0.8125rem]';
 
 const startOptions = terms.map((term) => (
   <option key={term} value={term}>
@@ -83,14 +93,19 @@ export default function ProgramMap({
   );
 
   return (
-    <section className={styles.map} aria-label='Program timeline'>
-      <div className={styles.mapHeader}>
+    <section
+      className='mb-4 grid grid-cols-1 gap-2 border-0 border-b border-solid border-st-line pb-4 text-sm/normal'
+      aria-label='Program timeline'
+    >
+      <div className='flex flex-wrap items-center justify-between gap-2'>
         <div aria-live='polite' aria-atomic='true'>
-          <h3>
+          <h3 className='m-0 mb-1 font-st-serif text-[clamp(1.5rem,3vw,2rem)] leading-[1.2] font-normal text-st-brand'>
             {remaining ? 'Estimated finish' : 'Requirements covered'}:{' '}
-            <span>{finish ? getTermLabel(finish) : 'Beyond Fall 2099'}</span>
+            <span className='whitespace-nowrap'>
+              {finish ? getTermLabel(finish) : 'Beyond Fall 2099'}
+            </span>
           </h3>
-          <p>
+          <p className='m-0'>
             {completed} of {total} courses complete · {matched - completed}{' '}
             planned · {remaining} to place
             {finish &&
@@ -98,10 +113,11 @@ export default function ProgramMap({
           </p>
         </div>
         {edit && (
-          <div className={styles.mapControls}>
-            <label>
+          <div className='grid grid-cols-2 gap-2 max-[32rem]:w-full max-[32rem]:grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] print:hidden'>
+            <PlanLabel>
               Starting semester
-              <select
+              <PlanSelect
+                className='w-full px-1.5 text-base font-[550]'
                 value={start}
                 onChange={(event) => {
                   const next = event.currentTarget.value;
@@ -112,11 +128,12 @@ export default function ProgramMap({
                 }}
               >
                 {startOptions}
-              </select>
-            </label>
-            <label>
+              </PlanSelect>
+            </PlanLabel>
+            <PlanLabel>
               Study pace
-              <select
+              <PlanSelect
+                className='w-full px-1.5 text-base font-[550]'
                 value={pace}
                 onChange={(event) => {
                   const next = Number(event.currentTarget.value);
@@ -130,12 +147,12 @@ export default function ProgramMap({
                 <option value='1'>1 course / term</option>
                 <option value='2'>2 courses / term</option>
                 <option value='3'>3 courses / term</option>
-              </select>
-            </label>
+              </PlanSelect>
+            </PlanLabel>
           </div>
         )}
       </div>
-      <p className={edit ? styles.printOnly : styles.caption}>
+      <p className={edit ? printOnly : 'm-0 text-st-muted print:hidden'}>
         Start: {getTermLabel(start)} · Pace: {pace}{' '}
         {pace === 1 ? 'course' : 'courses'} per term
         {targets && (
@@ -152,12 +169,12 @@ export default function ProgramMap({
         )}
       </p>
       {!edit && (
-        <p className={styles.caption}>
+        <p className='m-0 text-st-muted print:hidden'>
           Use a browser plan to set your start, pace and semesters off.
         </p>
       )}
-      <div className={styles.mapBar}>
-        <p className={styles.caption}>
+      <div className='flex flex-wrap items-center gap-2 print:hidden'>
+        <p className='m-0 flex-[1_1_12rem] text-st-muted [@media(max-width:48em)]:basis-full'>
           {mode === 'breaks' &&
             'Select an open term to take it off, or an off term to reopen it. Move courses first.'}
           {mode === 'view' &&
@@ -166,26 +183,23 @@ export default function ProgramMap({
             `Choose counts in the grid or apply a pattern. Auto follows your study pace (${pace}). Other counts stay fixed.`}
         </p>
         {edit && (
-          <button
-            type='button'
+          <PlanButton
             aria-pressed={mode === 'loads'}
             onClick={() => setMode(mode === 'loads' ? 'view' : 'loads')}
           >
             {mode === 'loads' ? 'Done editing loads' : 'Edit course loads'}
-          </button>
+          </PlanButton>
         )}
         {edit && (
-          <button
-            type='button'
+          <PlanButton
             aria-pressed={mode === 'breaks'}
             onClick={() => setMode(mode === 'breaks' ? 'view' : 'breaks')}
           >
             {mode === 'breaks' ? 'Done editing breaks' : 'Edit breaks'}
-          </button>
+          </PlanButton>
         )}
         {edit && mode === 'breaks' && available.length > 0 && (
-          <button
-            type='button'
+          <PlanButton
             onClick={() =>
               edit(
                 { ...study, breaks: [...breaks, ...available].sort() },
@@ -194,7 +208,7 @@ export default function ProgramMap({
             }
           >
             Take open summers off through {summers.at(-1)?.slice(0, 4)}
-          </button>
+          </PlanButton>
         )}
       </div>
       {edit && mode === 'loads' && (
@@ -206,22 +220,27 @@ export default function ProgramMap({
           edit={edit}
         />
       )}
-      <div className={styles.grid}>
-        <div className={styles.mapRow}>
+      <div className='-m-1 max-h-[26rem] scroll-pt-10 overflow-auto p-1 print:hidden'>
+        <div className={`${yearRow} sticky -top-1 z-1 bg-st-canvas`}>
           <span />
-          <strong className={styles.spring}>Spring</strong>
-          <strong className={styles.summer}>Summer</strong>
-          <strong className={styles.fall}>Fall</strong>
+          {plannerSeasons.map(({ name, theme, tint }) => (
+            <strong
+              key={name}
+              className={`content-center rounded-md py-1 text-(color:--season) ${theme} ${tint}`}
+            >
+              {name}
+            </strong>
+          ))}
         </div>
         {rows.map((value, index) => (
           <div
-            className={styles.mapRow}
+            className={`${yearRow} group mt-1.5`}
             key={value}
             data-current={year === value}
           >
-            <strong>
+            <strong className='content-center rounded-md py-1 text-st-muted group-data-[current=true]:bg-st-brand group-data-[current=true]:text-st-on-brand'>
               {index > 0 && Number(value) > Number(rows[index - 1]) + 1 && (
-                <small>…</small>
+                <small className='block leading-[0.5]'>…</small>
               )}
               {value}
             </strong>
@@ -257,8 +276,12 @@ export default function ProgramMap({
                 .join(', ');
               if (edit && mode === 'loads' && !off && !done && !dragging) {
                 return (
-                  <label key={term} className={styles.courseLoad}>
-                    <select
+                  <label
+                    key={term}
+                    className='grid min-w-0 content-start gap-1 text-center text-[0.8125rem] font-normal text-st-muted'
+                  >
+                    <PlanSelect
+                      className='w-full px-1 text-center text-base font-[550] focus-visible:-outline-offset-3!'
                       aria-label={`Course count for ${label}`}
                       aria-describedby={`load-${term}`}
                       value={custom ?? ''}
@@ -270,7 +293,7 @@ export default function ProgramMap({
                       <option value='1'>1</option>
                       <option value='2'>2</option>
                       <option value='3'>3</option>
-                    </select>
+                    </PlanSelect>
                     <span id={`load-${term}`}>
                       {status}
                       {mixed && ` · ${unfilled}`}
@@ -289,7 +312,9 @@ export default function ProgramMap({
                   : 'View';
               const drop = dragging?.target?.term === term && !items.length;
               return (
-                <button
+                <UnstyledButton
+                  className='inline-flex min-h-[48px] min-w-[48px] max-w-full cursor-pointer touch-manipulation flex-wrap items-center justify-center gap-2 rounded-md border border-solid border-st-line bg-transparent p-1 text-center [font-family:inherit] text-sm/normal font-medium text-st-muted hover:border-st-link! hover:bg-st-subtle hover:inset-ring-1 hover:inset-ring-st-link focus-visible:-outline-offset-3! data-forecast:border-dashed data-forecast:border-st-edge data-forecast:[&_span]:font-medium data-forecast:[&_span]:text-st-muted data-[state=occupied]:bg-st-subtle data-[state=occupied]:font-bold data-[state=occupied]:text-st-brand data-[state=off]:bg-[repeating-linear-gradient(135deg,transparent,transparent_4px,var(--color-st-subtle)_4px,var(--color-st-subtle)_7px)] data-[state=off]:italic data-[drop-target=true]:border-st-link! data-[drop-target=true]:inset-ring-1 data-[drop-target=true]:inset-ring-st-link max-[42rem]:flex-col max-[42rem]:gap-0 max-[42rem]:px-0.5 max-[42rem]:leading-[1.35] max-[32rem]:text-[0.8125rem]'
+                  unstyled
                   key={term}
                   type='button'
                   data-open-term={!off && !items.length ? term : undefined}
@@ -312,43 +337,43 @@ export default function ProgramMap({
                     ? `Drop · ${studyLoad(additions, workloads).label}`
                     : status}
                   {mixed && <span>{unfilled}</span>}
-                  {load && <strong className={styles.goal}>{load}</strong>}
+                  {load && <strong className='text-st-brand'>{load}</strong>}
                   {over && <span>{over}</span>}
-                </button>
+                </UnstyledButton>
               );
             })}
           </div>
         ))}
       </div>
-      <p className={styles.caption}>
+      <p className='m-0 text-st-muted print:hidden'>
         “To place” shows projected spots, not scheduled courses. Estimates cover
         requirements, not graduation or registration.
       </p>
       {plan.items.some((item) => item.term < current && !item.completed) && (
-        <p>
+        <p className='m-0'>
           Past planned courses still count in this estimate. Mark them complete
           or move them.
         </p>
       )}
       {plan.items.some((item) => item.term < start) && (
-        <p>
+        <p className='m-0'>
           Courses before your start still count toward eligible requirements.
         </p>
       )}
       {progress.warnings.length > 0 && (
-        <p>
+        <p className='m-0'>
           Check Requirements for overlaps, uncounted courses or practicum rules.
         </p>
       )}
       {result.longBreak && (
-        <p>
+        <p className='m-0'>
           Three consecutive semesters off, including summer, generally require{' '}
           <a href='https://catalog.gatech.edu/rules/8/'>readmission</a> unless
           an exception such as approved leave applies.
         </p>
       )}
       {result.longSpan && (
-        <p>
+        <p className='m-0'>
           This span exceeds the{' '}
           <a href='https://catalog.gatech.edu/academics/graduate/masters-degree-info/'>
             six-year master’s degree limit
@@ -356,8 +381,10 @@ export default function ProgramMap({
           . Check your dates with an advisor.
         </p>
       )}
-      <details>
-        <summary>How the estimate works</summary>
+      <details className='print:hidden [&_p]:m-0 [&_p]:max-w-[80ch] [&_p]:text-st-muted'>
+        <summary className='cursor-pointer touch-manipulation py-2.5 font-semibold text-st-link hover:bg-st-subtle'>
+          How the estimate works
+        </summary>
         <p>
           Each matched course fills one requirement slot, regardless of credits.
           Planned courses count once. We fill remaining slots at your pace from

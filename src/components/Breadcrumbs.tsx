@@ -1,9 +1,15 @@
 'use client';
 
 import SiteLink from './SiteLink';
-import { Breadcrumbs as MantineBreadcrumbs, Anchor, Text, Container, Box } from '@mantine/core';
+import {
+  Breadcrumbs as MantineBreadcrumbs,
+  Anchor,
+  Text,
+  Container,
+  Box,
+} from '@mantine/core';
 import { IconChevronRight, IconHome } from '@tabler/icons-react';
-import tools from './StudentTools.module.css';
+import { studentTools as tools } from '@/components/studentTools';
 
 export interface BreadcrumbItem {
   label: string;
@@ -15,23 +21,24 @@ interface BreadcrumbsProps {
   showHome?: boolean;
 }
 
-export default function Breadcrumbs({ items, showHome = true }: BreadcrumbsProps) {
+export default function Breadcrumbs({
+  items,
+  showHome = true,
+}: BreadcrumbsProps) {
   const allItems: BreadcrumbItem[] = showHome
     ? [{ label: 'Home', href: '/' }, ...items]
     : items;
 
   return (
-    <Box className={tools.trail}>
-      <Container size="xl" className={tools.frame}>
+    <Box
+      className={`${tools.scope} print:in-[body:has(main[data-student-resource])]:hidden`}
+    >
+      <Container size='xl' className={tools.frame}>
         <MantineBreadcrumbs
-          role="navigation"
-          aria-label="Breadcrumb"
+          role='navigation'
+          aria-label='Breadcrumb'
           separator={
-            <IconChevronRight
-              size={14}
-              color="var(--st-muted)"
-              aria-hidden
-            />
+            <IconChevronRight size={14} className='text-st-muted' aria-hidden />
           }
         >
           {allItems.map((item, index) => {
@@ -42,9 +49,9 @@ export default function Breadcrumbs({ items, showHome = true }: BreadcrumbsProps
               return (
                 <Text
                   key={item.label}
-                  size="sm"
-                  aria-current="page"
-                  c="var(--st-ink)"
+                  size='sm'
+                  aria-current='page'
+                  className='text-st-ink'
                   fw={600}
                 >
                   {item.label}
@@ -57,9 +64,8 @@ export default function Breadcrumbs({ items, showHome = true }: BreadcrumbsProps
                 key={item.label}
                 component={SiteLink}
                 href={item.href || '/'}
-                size="sm"
-                c="var(--st-link)"
-                style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+                size='sm'
+                className='inline-flex min-h-11 items-center gap-1 text-st-link! underline-offset-[0.2em]'
               >
                 {isHome && <IconHome size={14} aria-hidden />}
                 {item.label}

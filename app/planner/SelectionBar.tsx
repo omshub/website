@@ -1,7 +1,5 @@
 import { Modal } from '@mantine/core';
-import { IconGripVertical } from '@tabler/icons-react';
 import { useState } from 'react';
-import tools from '@/components/StudentTools.module.css';
 import type { TuitionSchedule } from '@/lib/studentResources';
 import { money } from '../costs/format';
 import type { Residency } from '../costs/pricing';
@@ -13,7 +11,14 @@ import { studyLoad, type Workloads } from './_lib/workload';
 import { pricePlan } from './PlanCost';
 import { catalog } from './storage';
 import type { Placement } from './usePlacement';
-import styles from './planner.module.css';
+import {
+  actions,
+  DragHandle,
+  PlanButton,
+  plannerModal,
+  PlanLabel,
+  PlanSelect,
+} from './PlannerControls';
 
 type Props = {
   placement: Placement;
@@ -72,24 +77,19 @@ export function ChooseSpot({
       }
       centered
       closeButtonProps={{ 'aria-label': 'Close placement' }}
-      classNames={{
-        content: tools.drawer,
-        title: tools.drawerTitle,
-        header: tools.drawerHeader,
-        close: tools.close,
-      }}
+      classNames={plannerModal}
     >
       <div
-        className={`${styles.page} ${styles.spot}`}
+        className='grid gap-4 wrap-anywhere'
         data-clarity-mask='true'
         data-nosnippet=''
       >
-        <p>
+        <p className='m-0'>
           {selected.map(({ courseId }) => catalog[courseId].code).join(', ')}
         </p>
-        <label>
+        <PlanLabel>
           Destination semester
-          <select
+          <PlanSelect
             data-autofocus
             value={term}
             onChange={(event) => {
@@ -107,12 +107,12 @@ export function ChooseSpot({
                 {plan.study?.breaks.includes(value) ? ' · Off' : ''}
               </option>
             ))}
-          </select>
-        </label>
+          </PlanSelect>
+        </PlanLabel>
         <div>
-          <label>
+          <PlanLabel>
             Position
-            <select
+            <PlanSelect
               value={before}
               aria-describedby={before ? 'placement-target' : undefined}
               onChange={(event) => setBefore(event.currentTarget.value)}
@@ -125,15 +125,18 @@ export function ChooseSpot({
               <option value=''>
                 {others.length ? 'At the end' : 'First in semester'}
               </option>
-            </select>
-          </label>
+            </PlanSelect>
+          </PlanLabel>
           {before && (
-            <p id='placement-target' className={styles.caption}>
+            <p
+              id='placement-target'
+              className='m-0 mt-1 text-sm/normal text-st-muted'
+            >
               {catalog[before].title}
             </p>
           )}
         </div>
-        <p aria-live='polite'>
+        <p className='m-0' aria-live='polite'>
           {!term || plan.study?.breaks.includes(term)
             ? 'Reopen a semester before placing courses.'
             : next === plan
@@ -149,18 +152,15 @@ export function ChooseSpot({
                   </>
                 )}
         </p>
-        <div className={styles.actions}>
-          <button
-            type='button'
-            className={styles.primary}
+        <div className={actions}>
+          <PlanButton
+            primary
             disabled={next === plan}
             onClick={() => placement.commit(first, ids, { term, index })}
           >
             {term ? `Place in ${getTermLabel(term)}` : 'No open semesters'}
-          </button>
-          <button type='button' onClick={close}>
-            Cancel
-          </button>
+          </PlanButton>
+          <PlanButton onClick={close}>Cancel</PlanButton>
         </div>
       </div>
     </Modal>
@@ -175,40 +175,47 @@ export default function SelectionBar(props: Props) {
   const before = target && gaps(plan, ids, target.term)[target.index];
   return (
     <>
-      <div className={styles.selection} data-moving={!!dragging}>
+      <div
+        className='group fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-90 mx-auto flex w-fit max-w-[calc(100%-1rem)] flex-wrap items-center justify-center gap-1 rounded-xl border border-solid border-st-edge bg-st-surface p-1.5 text-sm/normal text-st-brand shadow-[0_4px_18px_#0003] data-[moving=true]:pointer-events-none data-[moving=true]:select-none print:hidden'
+        data-moving={!!dragging}
+      >
         {first && (
-          <button
-            className={styles.grip}
-            type='button'
+          <DragHandle
+            iconSize={21}
             aria-label={`Drag ${ids.size} selected ${ids.size === 1 ? 'course' : 'courses'}`}
             {...placement.grip(first)}
-          >
-            <IconGripVertical aria-hidden size={21} />
-          </button>
+          />
         )}
-        <strong aria-live='polite' aria-atomic='true'>
+        <strong className='mx-1.5' aria-live='polite' aria-atomic='true'>
           {ids.size} selected
           {dragging && (
-            <span>
+            <span className='block'>
               {target
                 ? `${getTermLabel(target.term)} · ${samePlace ? 'Same place' : before ? `Before ${catalog[before.courseId].code}` : 'At end'}`
                 : 'Drag to a semester'}
             </span>
           )}
         </strong>
-        <button type='button' onClick={placement.exit}>
+        <PlanButton
+          className='px-1.5! group-data-[moving=true]:hidden'
+          onClick={placement.exit}
+        >
           {ids.size ? 'Clear' : 'Cancel'}
-        </button>
-        <button
-          type='button'
+        </PlanButton>
+        <PlanButton
+          className='px-3! group-data-[moving=true]:hidden'
           aria-haspopup='dialog'
-          className={styles.primary}
+          primary
           disabled={!first}
           onClick={(event) => placement.setChoosing(event.currentTarget)}
         >
           Place
-        </button>
-        {notice && <span aria-live='polite'>{notice}</span>}
+        </PlanButton>
+        {notice && (
+          <span className='basis-full text-center' aria-live='polite'>
+            {notice}
+          </span>
+        )}
       </div>
       {placement.choosing && first && <ChooseSpot {...props} first={first} />}
     </>

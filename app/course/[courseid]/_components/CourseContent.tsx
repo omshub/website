@@ -35,7 +35,6 @@ import {
   Tooltip,
   Box,
   ThemeIcon,
-  SimpleGrid,
   Select,
   Progress,
   Flex,
@@ -47,7 +46,7 @@ import { useCourseCompareRoute } from '@/lib/useCourseCompareRoute';
 import { useDisclosure } from '@mantine/hooks';
 import Link from 'next/link';
 import { mapSemesterTermToEmoji, mapSemesterTermToName } from '@/utilities';
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useMemo, useState, useEffect, useRef, type ReactNode } from 'react';
 import PageState from '../../../_components/PageState';
 import {
   ReviewPagination,
@@ -57,9 +56,8 @@ import { useReviewSearch } from '../../../_components/useReviewSearch';
 import { GT_COLORS } from '@/lib/theme';
 import dynamic from 'next/dynamic';
 import CourseRegistration from './CourseRegistration';
-import WorkloadReading from './WorkloadReading';
+import WorkloadReading, { WorkloadPanel } from './WorkloadReading';
 import type { HistoricalWorkload } from './historicalWorkload';
-import styles from './historicalWorkload.module.css';
 
 const WorkloadTimeline = dynamic(() => import('./WorkloadTimeline'));
 const CourseCompare = dynamic(
@@ -103,91 +101,108 @@ interface CourseContentProps {
   totalReviewCount: number;
 }
 
-function getDifficultyInfo(value: number) {
-  if (value >= 4)
-    return {
-      label: 'Hard',
-      color: GT_COLORS.newHorizon,
-      statCssVar: 'var(--stat-color-red)',
-      bgColor: '#FDE8E4',
-      textColor: '#5c1008',
-    };
-  if (value >= 2.5)
-    return {
-      label: 'Medium',
-      color: GT_COLORS.buzzGold,
-      statCssVar: 'var(--stat-color-yellow)',
-      bgColor: '#FEF3E2',
-      textColor: '#594200',
-    };
-  return {
-    label: 'Easy',
-    color: GT_COLORS.canopyLime,
-    statCssVar: 'var(--stat-color-green)',
-    bgColor: '#F0F7E6',
-    textColor: '#1e4620',
-  };
-}
-
-function getWorkloadInfo(value: number) {
-  if (value >= 20)
-    return {
-      label: 'Heavy',
-      color: GT_COLORS.newHorizon,
-      statCssVar: 'var(--stat-color-red)',
-      bgColor: '#FDE8E4',
-      textColor: '#5c1008',
-    };
-  if (value >= 12)
-    return {
-      label: 'Moderate',
-      color: GT_COLORS.buzzGold,
-      statCssVar: 'var(--stat-color-yellow)',
-      bgColor: '#FEF3E2',
-      textColor: '#594200',
-    };
-  return {
-    label: 'Light',
-    color: GT_COLORS.olympicTeal,
-    statCssVar: 'var(--stat-color-teal)',
-    bgColor: '#E6F5F6',
-    textColor: '#134e4a',
-  };
-}
-
-function getRatingInfo(value: number) {
-  if (value >= 4)
-    return {
-      label: 'Excellent',
-      color: GT_COLORS.canopyLime,
-      statCssVar: 'var(--stat-color-green)',
-      bgColor: '#F0F7E6',
-      textColor: '#1e4620',
-    };
-  if (value >= 3)
-    return {
-      label: 'Good',
-      color: GT_COLORS.olympicTeal,
-      statCssVar: 'var(--stat-color-teal)',
-      bgColor: '#E6F5F6',
-      textColor: '#134e4a',
-    };
-  if (value >= 2)
-    return {
-      label: 'Average',
-      color: GT_COLORS.buzzGold,
-      statCssVar: 'var(--stat-color-yellow)',
-      bgColor: '#FEF3E2',
-      textColor: '#594200',
-    };
-  return {
-    label: 'Poor',
+const statColors = {
+  red: {
     color: GT_COLORS.newHorizon,
-    statCssVar: 'var(--stat-color-red)',
-    bgColor: '#FDE8E4',
-    textColor: '#5c1008',
-  };
+    value: 'text-(--stat-color-red)',
+    badge: 'bg-[#fde8e4] text-[#5c1008]',
+  },
+  yellow: {
+    color: GT_COLORS.buzzGold,
+    value: 'text-(--stat-color-yellow)',
+    badge: 'bg-[#fef3e2] text-[#594200]',
+  },
+  green: {
+    color: GT_COLORS.canopyLime,
+    value: 'text-(--stat-color-green)',
+    badge: 'bg-[#f0f7e6] text-[#1e4620]',
+  },
+  teal: {
+    color: GT_COLORS.olympicTeal,
+    value: 'text-(--stat-color-teal)',
+    badge: 'bg-[#e6f5f6] text-[#134e4a]',
+  },
+};
+
+interface StatInfo {
+  label: string;
+  tone: (typeof statColors)[keyof typeof statColors];
 }
+
+function getDifficultyInfo(value: number): StatInfo {
+  if (value >= 4) return { label: 'Hard', tone: statColors.red };
+  if (value >= 2.5) return { label: 'Medium', tone: statColors.yellow };
+  return { label: 'Easy', tone: statColors.green };
+}
+
+function getWorkloadInfo(value: number): StatInfo {
+  if (value >= 20) return { label: 'Heavy', tone: statColors.red };
+  if (value >= 12) return { label: 'Moderate', tone: statColors.yellow };
+  return { label: 'Light', tone: statColors.teal };
+}
+
+function getRatingInfo(value: number): StatInfo {
+  if (value >= 4) return { label: 'Excellent', tone: statColors.green };
+  if (value >= 3) return { label: 'Good', tone: statColors.teal };
+  if (value >= 2) return { label: 'Average', tone: statColors.yellow };
+  return { label: 'Poor', tone: statColors.red };
+}
+
+function StatHeader({
+  icon,
+  color,
+  title,
+  value,
+  unit = '/ 5',
+  info,
+  compact = false,
+}: {
+  icon: ReactNode;
+  color: string;
+  title: string;
+  value: number;
+  unit?: string;
+  info: StatInfo;
+  compact?: boolean;
+}) {
+  return (
+    <Group
+      justify='space-between'
+      align='flex-start'
+      mb='md'
+      gap={compact ? 'xs' : 'md'}
+    >
+      <Stack gap={compact ? 14 : 4}>
+        <Group gap='xs'>
+          <ThemeIcon size='sm' variant='light' color={color} radius='xl'>
+            {icon}
+          </ThemeIcon>
+          <Text size='sm' c='grayMatter' fw={500}>
+            {title}
+          </Text>
+        </Group>
+        <Group gap='xs' align='baseline'>
+          <Text size='2rem' fw={700} lh={1} className={info.tone.value}>
+            {value.toFixed(1)}
+          </Text>
+          <Text size='sm' c='grayMatter'>
+            {unit}
+          </Text>
+        </Group>
+      </Stack>
+      <Badge variant='filled' size='sm' className={info.tone.badge}>
+        {info.label}
+      </Badge>
+    </Group>
+  );
+}
+
+const statCell =
+  'border-0 border-b border-solid border-(--mantine-color-gray-2) p-(--mantine-spacing-xl)';
+const comparisonGrid =
+  'grid min-w-0 grid-cols-1 *:border-0 *:border-solid *:border-(--mantine-color-default-border)';
+const comparisonCell =
+  'px-[clamp(1rem,4.8vw,1.75rem)] py-5.5 min-[62rem]:px-4 min-[70rem]:px-6';
 
 export default function CourseContent({
   courseData,
@@ -299,18 +314,18 @@ export default function CourseContent({
 
   const hasStats = Boolean(courseNumReviews && courseNumReviews > 0);
   const hasReviews = totalReviewCount > 0 || initialReviews.length > 0;
-  const ratingPadding = historicalWorkload ? undefined : 'xl';
-  const ratingBorder = historicalWorkload
-    ? undefined
-    : '1px solid var(--mantine-color-gray-2)';
   const timeline = historicalWorkload?.timeline;
+  const ratingCell = timeline
+    ? `${comparisonCell} md:flex md:flex-col md:justify-center`
+    : historicalWorkload
+      ? comparisonCell
+      : statCell;
   const review =
     historicalWorkload && hasStats && courseAvgWorkload != null
       ? { hours: courseAvgWorkload.toFixed(1), count: courseNumReviews }
       : null;
   const workloadComparison = historicalWorkload && (
-    <div className={styles.workload}>
-      <h2>Weekly workload</h2>
+    <WorkloadPanel title='Weekly workload'>
       {!timeline && review && (
         <WorkloadReading label='OMSHub reviews' hours={review.hours}>
           {review.count}{' '}
@@ -318,7 +333,11 @@ export default function CourseContent({
         </WorkloadReading>
       )}
       <section
-        className={timeline ? undefined : styles.survey}
+        className={
+          timeline
+            ? undefined
+            : '[[data-scale]+&]:mt-3 [--measure:var(--sea)] [--figure:var(--sea)]'
+        }
         aria-label='Historical CIOS workload'
         data-clarity-mask='true'
         data-nosnippet=''
@@ -328,7 +347,7 @@ export default function CourseContent({
         )}
         {historicalWorkload.content}
       </section>
-    </div>
+    </WorkloadPanel>
   );
 
   // Current filter description
@@ -345,12 +364,7 @@ export default function CourseContent({
   return (
     <>
       {/* Hero Section - Compact */}
-      <Box
-        style={{
-          background: `linear-gradient(135deg, ${GT_COLORS.navy} 0%, #001a30 100%)`,
-          borderBottom: `3px solid ${GT_COLORS.techGold}`,
-        }}
-      >
+      <Box className='border-0 border-b-[3px] border-solid border-[#b3a369] bg-[linear-gradient(135deg,#003057,#001a30)]'>
         <Container size='lg' py='xl'>
           {/* Course Title Row */}
           <Flex
@@ -359,7 +373,7 @@ export default function CourseContent({
             align={{ base: 'flex-start', md: 'center' }}
             gap='lg'
           >
-            <Stack gap='xs' style={{ flex: 1 }}>
+            <Stack gap='xs' className='flex-1'>
               <Group gap='sm'>
                 <Badge
                   size='lg'
@@ -369,7 +383,7 @@ export default function CourseContent({
                     from: GT_COLORS.techGold,
                     to: GT_COLORS.buzzGold,
                   }}
-                  style={{ fontWeight: 700 }}
+                  className='font-bold'
                 >
                   {courseId}
                 </Badge>
@@ -378,10 +392,7 @@ export default function CourseContent({
                     size='sm'
                     radius='sm'
                     variant='light'
-                    style={{
-                      backgroundColor: 'rgba(255,255,255,0.12)',
-                      color: '#ffffff',
-                    }}
+                    className='bg-white/12 text-white'
                   >
                     {courseAliases.join(' / ')}
                   </Badge>
@@ -394,7 +405,7 @@ export default function CourseContent({
                       target='_blank'
                       variant='subtle'
                       size='sm'
-                      style={{ color: 'rgba(255,255,255,0.7)' }}
+                      className='text-white/70'
                       aria-label='Course Website'
                     >
                       <IconLink size={16} />
@@ -407,7 +418,7 @@ export default function CourseContent({
                     size='sm'
                     onClick={handleCopyUrl}
                     aria-label='Copy URL'
-                    style={{ color: 'rgba(255,255,255,0.7)' }}
+                    className='text-white/70'
                   >
                     <IconCopy size={16} />
                   </ActionIcon>
@@ -418,7 +429,7 @@ export default function CourseContent({
                     href='/schedule'
                     prefetch={false}
                     size='sm'
-                    style={{ color: 'rgba(255,255,255,0.85)' }}
+                    className='text-white/85'
                   >
                     Back to schedule
                   </Anchor>
@@ -433,10 +444,7 @@ export default function CourseContent({
                     variant='light'
                     color='gray'
                     leftSection={<IconUsers size={12} />}
-                    style={{
-                      backgroundColor: 'rgba(255,255,255,0.1)',
-                      color: 'white',
-                    }}
+                    className='bg-white/10 text-white'
                   >
                     {courseNumReviews} reviews
                   </Badge>
@@ -449,7 +457,7 @@ export default function CourseContent({
               gap='sm'
               wrap='wrap'
               w={{ base: '100%', md: 'auto' }}
-              style={{ flexShrink: 0 }}
+              className='shrink-0'
             >
               <Button
                 ref={compareTriggerRef}
@@ -460,13 +468,7 @@ export default function CourseContent({
                 aria-controls='course-compare-panel'
                 onClick={compareOpen ? handleCloseCompare : openCompare}
                 data-compare-trigger
-                style={{
-                  borderColor: GT_COLORS.techGold,
-                  color: '#ffffff',
-                  backgroundColor: compareOpen
-                    ? 'rgba(216,185,117,0.24)'
-                    : 'rgba(216,185,117,0.1)',
-                }}
+                className='border-[#b3a369] bg-[#d8b975]/10 text-white aria-expanded:bg-[#d8b975]/24'
               >
                 Compare courses
               </Button>
@@ -475,10 +477,7 @@ export default function CourseContent({
                   leftSection={<IconMessagePlus size={18} />}
                   size='md'
                   onClick={openReviewModal}
-                  style={{
-                    backgroundColor: GT_COLORS.techGold,
-                    color: GT_COLORS.navy,
-                  }}
+                  className='bg-[#b3a369] text-[#003057]'
                 >
                   Add Review
                 </Button>
@@ -512,154 +511,67 @@ export default function CourseContent({
 
         {/* Course Stats - Single consolidated section */}
         {(hasStats &&
-          (historicalWorkload
-            ? courseAvgWorkload != null
-            : courseAvgWorkload) &&
-          courseAvgDifficulty &&
-          courseAvgOverall && (
-            <Paper
-              radius='lg'
-              withBorder
-              mb='xl'
-              style={{
-                overflow: 'hidden',
-              }}
-            >
-              <SimpleGrid
-                cols={{ base: 1, md: 3 }}
-                spacing={0}
+          (historicalWorkload ? courseAvgWorkload != null : workloadInfo) &&
+          difficultyInfo &&
+          ratingInfo && (
+            <Paper radius='lg' withBorder mb='xl' className='overflow-hidden'>
+              <div
                 className={
                   timeline
-                    ? styles.withTimeline
+                    ? `${comparisonGrid} md:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)] *:nth-2:border-b max-md:*:first:border-b md:*:first:row-span-2 md:*:first:border-r`
                     : historicalWorkload
-                      ? styles.comparison
-                      : undefined
+                      ? `${comparisonGrid} min-[62rem]:grid-cols-[46fr_27fr_27fr] max-[62rem]:*:not-last:border-b min-[62rem]:*:not-last:border-r`
+                      : 'grid grid-cols-1 min-[62rem]:grid-cols-3'
                 }
               >
-                {workloadComparison || (
-                  <Box
-                    p='xl'
-                    style={{
-                      borderRight: '1px solid var(--mantine-color-gray-2)',
-                      borderBottom: '1px solid var(--mantine-color-gray-2)',
-                    }}
-                  >
-                    <Group justify='space-between' align='flex-start' mb='md'>
-                      <Stack gap={4}>
-                        <Group gap='xs'>
-                          <ThemeIcon
-                            size='sm'
-                            variant='light'
-                            color='cyan'
-                            radius='xl'
-                          >
-                            <IconClock size={14} />
-                          </ThemeIcon>
-                          <Text size='sm' c='grayMatter' fw={500}>
-                            Weekly Workload
-                          </Text>
-                        </Group>
-                        <Group gap='xs' align='baseline'>
-                          <Text
-                            size='2rem'
-                            fw={700}
-                            lh={1}
-                            style={{ color: workloadInfo?.statCssVar }}
-                          >
-                            {Number(courseAvgWorkload).toFixed(1)}
-                          </Text>
-                          <Text size='sm' c='grayMatter'>
-                            hrs/week
-                          </Text>
-                        </Group>
-                      </Stack>
-                      <Badge
-                        variant='filled'
+                {workloadComparison ||
+                  (workloadInfo && (
+                    <Box className={`${statCell} border-r`}>
+                      <StatHeader
+                        icon={<IconClock size={14} />}
+                        color='cyan'
+                        title='Weekly Workload'
+                        value={Number(courseAvgWorkload)}
+                        unit='hrs/week'
+                        info={workloadInfo}
+                      />
+                      <Progress
+                        value={Math.min(
+                          (Number(courseAvgWorkload) / 30) * 100,
+                          100,
+                        )}
                         size='sm'
-                        style={{
-                          backgroundColor: workloadInfo?.bgColor,
-                          color: workloadInfo?.textColor,
-                        }}
-                      >
-                        {workloadInfo?.label}
-                      </Badge>
-                    </Group>
-                    <Progress
-                      value={Math.min(
-                        (Number(courseAvgWorkload) / 30) * 100,
-                        100,
-                      )}
-                      size='sm'
-                      radius='xl'
-                      color={workloadInfo?.color}
-                      style={{ backgroundColor: 'var(--mantine-color-gray-1)' }}
-                      aria-label={`Workload: ${Number(courseAvgWorkload).toFixed(1)} hours per week`}
-                    />
-                    <Text size='xs' c='grayMatter' mt='xs'>
-                      Based on {courseNumReviews} student reports
-                    </Text>
-                  </Box>
-                )}
+                        radius='xl'
+                        color={workloadInfo.tone.color}
+                        className='bg-(--mantine-color-gray-1)'
+                        aria-label={`Workload: ${Number(courseAvgWorkload).toFixed(1)} hours per week`}
+                      />
+                      <Text size='xs' c='grayMatter' mt='xs'>
+                        Based on {courseNumReviews} student reports
+                      </Text>
+                    </Box>
+                  ))}
 
                 {/* Difficulty */}
                 <Box
-                  p={ratingPadding}
-                  style={{
-                    borderRight: ratingBorder,
-                    borderBottom: ratingBorder,
-                  }}
+                  className={
+                    historicalWorkload ? ratingCell : `${ratingCell} border-r`
+                  }
                 >
-                  <Group
-                    justify='space-between'
-                    align='flex-start'
-                    mb='md'
-                    gap={historicalWorkload ? 'xs' : 'md'}
-                  >
-                    <Stack gap={historicalWorkload ? 14 : 4}>
-                      <Group gap='xs'>
-                        <ThemeIcon
-                          size='sm'
-                          variant='light'
-                          color='orange'
-                          radius='xl'
-                        >
-                          <IconFlame size={14} />
-                        </ThemeIcon>
-                        <Text size='sm' c='grayMatter' fw={500}>
-                          Difficulty
-                        </Text>
-                      </Group>
-                      <Group gap='xs' align='baseline'>
-                        <Text
-                          size='2rem'
-                          fw={700}
-                          lh={1}
-                          style={{ color: difficultyInfo?.statCssVar }}
-                        >
-                          {Number(courseAvgDifficulty).toFixed(1)}
-                        </Text>
-                        <Text size='sm' c='grayMatter'>
-                          / 5
-                        </Text>
-                      </Group>
-                    </Stack>
-                    <Badge
-                      variant='filled'
-                      size='sm'
-                      style={{
-                        backgroundColor: difficultyInfo?.bgColor,
-                        color: difficultyInfo?.textColor,
-                      }}
-                    >
-                      {difficultyInfo?.label}
-                    </Badge>
-                  </Group>
+                  <StatHeader
+                    icon={<IconFlame size={14} />}
+                    color='orange'
+                    title='Difficulty'
+                    value={Number(courseAvgDifficulty)}
+                    info={difficultyInfo}
+                    compact={!!historicalWorkload}
+                  />
                   <Progress
                     value={(Number(courseAvgDifficulty) / 5) * 100}
                     size='sm'
                     radius='xl'
-                    color={difficultyInfo?.color}
-                    style={{ backgroundColor: 'var(--mantine-color-gray-1)' }}
+                    color={difficultyInfo.tone.color}
+                    className='bg-(--mantine-color-gray-1)'
                     aria-label={`Difficulty: ${Number(courseAvgDifficulty).toFixed(1)} out of 5`}
                   />
                   <Group gap={4} mt='xs'>
@@ -668,19 +580,18 @@ export default function CourseContent({
                         key={i}
                         w={6}
                         h={6}
-                        style={{
-                          borderRadius: '50%',
-                          backgroundColor:
-                            i <= Math.round(Number(courseAvgDifficulty))
-                              ? difficultyInfo?.color
-                              : 'var(--mantine-color-gray-3)',
-                        }}
+                        className='rounded-full'
+                        bg={
+                          i <= Math.round(Number(courseAvgDifficulty))
+                            ? difficultyInfo.tone.color
+                            : 'var(--mantine-color-gray-3)'
+                        }
                       />
                     ))}
                     <Text size='xs' c='grayMatter' ml={4}>
-                      {difficultyInfo?.label === 'Hard'
+                      {difficultyInfo.label === 'Hard'
                         ? 'Challenging content'
-                        : difficultyInfo?.label === 'Medium'
+                        : difficultyInfo.label === 'Medium'
                           ? 'Moderate challenge'
                           : 'Beginner friendly'}
                     </Text>
@@ -688,52 +599,15 @@ export default function CourseContent({
                 </Box>
 
                 {/* Overall Rating */}
-                <Box p={ratingPadding} style={{ borderBottom: ratingBorder }}>
-                  <Group
-                    justify='space-between'
-                    align='flex-start'
-                    mb='md'
-                    gap={historicalWorkload ? 'xs' : 'md'}
-                  >
-                    <Stack gap={historicalWorkload ? 14 : 4}>
-                      <Group gap='xs'>
-                        <ThemeIcon
-                          size='sm'
-                          variant='light'
-                          color='yellow'
-                          radius='xl'
-                        >
-                          <IconStar size={14} />
-                        </ThemeIcon>
-                        <Text size='sm' c='grayMatter' fw={500}>
-                          Overall Rating
-                        </Text>
-                      </Group>
-                      <Group gap='xs' align='baseline'>
-                        <Text
-                          size='2rem'
-                          fw={700}
-                          lh={1}
-                          style={{ color: ratingInfo?.statCssVar }}
-                        >
-                          {Number(courseAvgOverall).toFixed(1)}
-                        </Text>
-                        <Text size='sm' c='grayMatter'>
-                          / 5
-                        </Text>
-                      </Group>
-                    </Stack>
-                    <Badge
-                      variant='filled'
-                      size='sm'
-                      style={{
-                        backgroundColor: ratingInfo?.bgColor,
-                        color: ratingInfo?.textColor,
-                      }}
-                    >
-                      {ratingInfo?.label}
-                    </Badge>
-                  </Group>
+                <Box className={ratingCell}>
+                  <StatHeader
+                    icon={<IconStar size={14} />}
+                    color='yellow'
+                    title='Overall Rating'
+                    value={Number(courseAvgOverall)}
+                    info={ratingInfo}
+                    compact={!!historicalWorkload}
+                  />
                   <Group gap={4}>
                     {[1, 2, 3, 4, 5].map((i) => (
                       <IconStar
@@ -760,7 +634,7 @@ export default function CourseContent({
                         : 'Mixed student feedback'}
                   </Text>
                 </Box>
-              </SimpleGrid>
+              </div>
             </Paper>
           )) ||
           (workloadComparison && (
@@ -812,12 +686,7 @@ export default function CourseContent({
               Reviews
             </Title>
             {filterDescription && (
-              <Badge
-                variant='light'
-                styles={{
-                  root: { backgroundColor: '#f1f3f5', color: '#495057' },
-                }}
-              >
+              <Badge variant='light' className='bg-[#f1f3f5] text-[#495057]'>
                 {filterDescription}
               </Badge>
             )}
@@ -858,10 +727,7 @@ export default function CourseContent({
               <Button
                 leftSection={<IconSparkles size={18} aria-hidden />}
                 onClick={openReviewModal}
-                style={{
-                  backgroundColor: GT_COLORS.techGold,
-                  color: GT_COLORS.navy,
-                }}
+                className='bg-[#b3a369] text-[#003057]'
               >
                 Write the First Review
               </Button>

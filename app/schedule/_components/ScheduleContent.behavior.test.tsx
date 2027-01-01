@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { loadUtilities } from '@/lib/testUtilities';
 import {
   cleanup,
   fireEvent,
@@ -18,7 +18,7 @@ import {
   getPastSemesters,
   getTermLabel,
 } from '../_lib/semesters';
-import { CSS_STAT_COLORS } from '@/lib/theme';
+import { CSS_STAT_COLORS, GT_COLORS } from '@/lib/theme';
 
 jest.mock('next/link', () => {
   const React = require('react');
@@ -401,7 +401,8 @@ const renderSchedule = async (stats = courseStats) => {
   await screen.findByText('CS-6035');
 };
 
-beforeAll(() => {
+beforeAll(async () => {
+  await loadUtilities();
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: jest.fn().mockImplementation((query: string) => ({
@@ -602,6 +603,37 @@ describe('schedule sorting and foundational filtering', () => {
     );
   });
 
+  it('scrolls horizontally with a single, non-sticky header above the schedule rows', async () => {
+    await renderSchedule();
+    const schedule = screen.getByRole('table');
+    expect(schedule.parentElement).toHaveStyle({ overflowX: 'auto' });
+    expect(schedule.closest('[data-with-border]')).toHaveStyle({
+      overflow: 'hidden',
+    });
+
+    const [head, firstSection] = within(schedule).getAllByRole('row');
+    expect(
+      schedule.querySelector('[role="row"][aria-hidden="true"]'),
+    ).toBeNull();
+    expect(getComputedStyle(head).position).not.toBe('sticky');
+    expect(head).toHaveStyle({
+      display: 'grid',
+      backgroundColor: GT_COLORS.navy,
+      borderBottomColor: GT_COLORS.techGold,
+      borderBottomWidth: '2px',
+    });
+    const rating = within(head).getByRole('columnheader', { name: 'Rating' });
+    expect(getComputedStyle(rating).position).not.toBe('sticky');
+    expect(rating).toHaveStyle({ height: '72px', textAlign: 'center' });
+    expect(firstSection).toHaveStyle({
+      display: 'grid',
+      borderBottomWidth: '1px',
+    });
+    expect(getComputedStyle(firstSection).gridTemplateColumns).toBe(
+      getComputedStyle(head).gridTemplateColumns,
+    );
+  });
+
   it('sorts through the header, keeps unknowns last, and exposes aria-sort', async () => {
     await renderSchedule();
 
@@ -652,7 +684,6 @@ describe('schedule sorting and foundational filtering', () => {
     const midRating = screen.getByText('3.2').closest('a');
     expect(midRating).toHaveAttribute('href', '/course/CS-6250');
 
-    render(<style>{readFileSync('app/globals.css', 'utf8')}</style>);
     const colors = getComputedStyle(document.documentElement);
     const resolved = (token: string) =>
       colors.getPropertyValue(token.slice(4, -1));
@@ -665,15 +696,14 @@ describe('schedule sorting and foundational filtering', () => {
       ['0.0', CSS_STAT_COLORS.orange],
     ]) {
       const metric = screen.getByText(text);
-      expect(metric.style.color).toBe(token);
+      expect(resolved(token)).not.toBe('');
       expect(metric).toHaveStyle({ color: resolved(token) });
     }
 
     const star = screen.getByText('4.6').parentElement?.querySelector('svg');
     expect(star).not.toBeNull();
-    expect(star?.style.color).toBe(CSS_STAT_COLORS.lime);
-    expect(star?.style.fill).toBe(CSS_STAT_COLORS.lime);
-    const lime = resolved(CSS_STAT_COLORS.lime);
-    expect(star).toHaveStyle({ color: lime, fill: lime });
+    expect(star).toHaveStyle({ color: resolved(CSS_STAT_COLORS.lime) });
+    const { color, fill } = getComputedStyle(star!);
+    expect(fill.toLowerCase() === 'currentcolor' ? color : fill).toBe(color);
   });
 });

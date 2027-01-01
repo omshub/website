@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { loadUtilities } from '@/lib/testUtilities';
 import LoginDrawer from '@/components/LoginDrawer';
 import Providers from '@/components/providers/Providers';
 
@@ -394,4 +395,26 @@ it('explains unavailable authentication without sending a request', async () => 
   fireEvent.click(button('Continue with Google'));
   expect(signInWithOAuth).not.toHaveBeenCalled();
   expect(signInWithOtp).not.toHaveBeenCalled();
+});
+
+describe('Sign-in provider colors', () => {
+  beforeAll(async () => {
+    await loadUtilities();
+  });
+
+  it('shows Google and GitHub with their respective backgrounds and text', () => {
+    render(
+      <MantineProvider env='test'>
+        <LoginDrawer opened onClose={jest.fn()} />
+      </MantineProvider>,
+    );
+    expect(button('Continue with Google')).toHaveStyle({
+      backgroundColor: '#ffffff',
+      color: '#1f1f1f',
+    });
+    expect(button('Continue with GitHub')).toHaveStyle({
+      backgroundColor: '#24292e',
+      color: '#ffffff',
+    });
+  });
 });

@@ -16,8 +16,15 @@ interface NotifyOptions {
   autoClose?: number | boolean;
 }
 
-// Success notification with GT Tech Gold accent
-export function notifySuccess({ title, message, autoClose = 4000 }: NotifyOptions) {
+const notificationText = {
+  title: 'text-(color:--mantine-color-text)',
+  description: 'text-(color:--mantine-color-text)',
+};
+export function notifySuccess({
+  title,
+  message,
+  autoClose = 4000,
+}: NotifyOptions) {
   notifications.show({
     title,
     message,
@@ -26,29 +33,26 @@ export function notifySuccess({ title, message, autoClose = 4000 }: NotifyOption
     icon: (
       <ThemeIcon
         size={32}
-        radius="xl"
-        variant="gradient"
+        radius='xl'
+        variant='gradient'
         gradient={{ from: GT_COLORS.canopyLime, to: GT_COLORS.olympicTeal }}
       >
         <IconCheck size={18} />
       </ThemeIcon>
     ),
-    styles: {
-      root: {
-        borderLeft: `4px solid ${GT_COLORS.canopyLime}`,
-      },
-      title: {
-        color: 'var(--mantine-color-text)',
-      },
-      description: {
-        color: 'var(--mantine-color-text)',
-      },
+    classNames: {
+      ...notificationText,
+      root: 'border-l-4 border-l-(--mantine-color-canopyLime-5)',
     },
   });
 }
 
 // Error notification with GT New Horizon accent
-export function notifyError({ title, message, autoClose = 6000 }: NotifyOptions) {
+export function notifyError({
+  title,
+  message,
+  autoClose = 6000,
+}: NotifyOptions) {
   notifications.show({
     title,
     message,
@@ -58,23 +62,16 @@ export function notifyError({ title, message, autoClose = 6000 }: NotifyOptions)
     icon: (
       <ThemeIcon
         size={32}
-        radius="xl"
-        variant="gradient"
+        radius='xl'
+        variant='gradient'
         gradient={{ from: GT_COLORS.newHorizon, to: '#CC3333' }}
       >
         <IconX size={18} />
       </ThemeIcon>
     ),
-    styles: {
-      root: {
-        borderLeft: `4px solid ${GT_COLORS.newHorizon}`,
-      },
-      title: {
-        color: 'var(--mantine-color-text)',
-      },
-      description: {
-        color: 'var(--mantine-color-text)',
-      },
+    classNames: {
+      ...notificationText,
+      root: 'border-l-4 border-l-(--mantine-color-newHorizon-5)',
     },
   });
 }
@@ -89,23 +86,16 @@ export function notifyBookmarkAdded(courseId: string) {
     icon: (
       <ThemeIcon
         size={32}
-        radius="xl"
-        variant="gradient"
+        radius='xl'
+        variant='gradient'
         gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
       >
         <IconBookmarkFilled size={18} />
       </ThemeIcon>
     ),
-    styles: {
-      root: {
-        borderLeft: `4px solid ${GT_COLORS.techGold}`,
-      },
-      title: {
-        color: 'var(--mantine-color-text)',
-      },
-      description: {
-        color: 'var(--mantine-color-text)',
-      },
+    classNames: {
+      ...notificationText,
+      root: 'border-l-4 border-l-(--mantine-color-techGold-5)',
     },
   });
 }
@@ -118,20 +108,11 @@ export function notifyBookmarkRemoved(courseId: string) {
     autoClose: 3000,
     withCloseButton: true,
     icon: (
-      <ThemeIcon
-        size={32}
-        radius="xl"
-        variant="light"
-        color="gray"
-      >
+      <ThemeIcon size={32} radius='xl' variant='light' color='gray'>
         <IconBookmark size={18} />
       </ThemeIcon>
     ),
-    styles: {
-      root: {
-        borderLeft: `4px solid #868e96`,
-      },
-    },
+    classNames: { root: 'border-l-4 border-l-[#868e96]' },
   });
 }
 
@@ -145,23 +126,16 @@ export function notifyLinkCopied() {
     icon: (
       <ThemeIcon
         size={32}
-        radius="xl"
-        variant="gradient"
+        radius='xl'
+        variant='gradient'
         gradient={{ from: GT_COLORS.boldBlue, to: GT_COLORS.olympicTeal }}
       >
         <IconLink size={18} />
       </ThemeIcon>
     ),
-    styles: {
-      root: {
-        borderLeft: `4px solid ${GT_COLORS.boldBlue}`,
-      },
-      title: {
-        color: 'var(--mantine-color-text)',
-      },
-      description: {
-        color: 'var(--mantine-color-text)',
-      },
+    classNames: {
+      ...notificationText,
+      root: 'border-l-4 border-l-(--mantine-color-boldBlue-5)',
     },
   });
 }
@@ -174,19 +148,10 @@ export function notifyNoReviews() {
     autoClose: 3000,
     withCloseButton: true,
     icon: (
-      <ThemeIcon
-        size={32}
-        radius="xl"
-        variant="light"
-        color="yellow"
-      >
+      <ThemeIcon size={32} radius='xl' variant='light' color='yellow'>
         <IconAlertTriangle size={18} />
       </ThemeIcon>
     ),
-    styles: {
-      root: {
-        borderLeft: `4px solid ${GT_COLORS.buzzGold}`,
-      },
-    },
+    classNames: { root: 'border-l-4 border-l-(--mantine-color-buzzGold-5)' },
   });
 }

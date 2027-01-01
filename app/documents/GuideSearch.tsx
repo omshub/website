@@ -9,7 +9,10 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { StudentGuides } from '@/lib/studentResourceFields';
 import { searchGuides, searchLimit, type Suggestion } from './guideMatches';
-import styles from './documents.module.css';
+
+const browseControl =
+  'flex min-h-[3.375rem] cursor-pointer items-center justify-center gap-3 rounded-lg border-none bg-st-brand px-[1.125rem] py-2 [font:inherit] font-semibold text-st-on-brand max-[42em]:min-h-11 max-[42em]:bg-transparent max-[42em]:p-0 max-[42em]:text-st-link';
+const hint = 'px-3.5 py-2 text-[0.8125rem] text-st-muted';
 
 type Guides = StudentGuides['guides'];
 type Props = {
@@ -107,12 +110,13 @@ export default function GuideSearch({
 
   return (
     <nav
-      className={styles.index}
+      className='mx-auto mt-6 mb-4 max-w-[58rem] max-[42em]:my-3.5 print:hidden [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-st-line [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:[font-family:inherit] [&_kbd]:text-[0.8125rem]'
       id='documents-index'
       aria-label='Guide index'
       tabIndex={-1}
     >
       <form
+        className='flex items-start gap-3 max-[42em]:flex-col max-[42em]:gap-0'
         action='/documents'
         method='get'
         role='search'
@@ -122,9 +126,14 @@ export default function GuideSearch({
           setCursor(0);
         }}
       >
-        <div className={styles.field}>
-          <IconSearch aria-hidden size={22} />
+        <div className='relative min-w-0 flex-1 max-[42em]:w-full'>
+          <IconSearch
+            aria-hidden
+            size={22}
+            className='pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-st-muted'
+          />
           <input
+            className='block min-h-[3.375rem] w-full rounded-lg border border-st-edge bg-st-surface py-3 pr-4 pl-[3.125rem] [font-family:inherit] text-lg text-st-ink placeholder:text-st-muted placeholder:opacity-100 max-[42em]:min-h-12 max-[42em]:text-base'
             ref={input}
             name='q'
             type='search'
@@ -177,32 +186,40 @@ export default function GuideSearch({
             }}
           />
           {selected && <input type='hidden' name='topic' value={selected} />}
-          {mounted && !open && !value && <kbd aria-hidden>Alt + G</kbd>}
+          {mounted && !open && !value && (
+            <kbd
+              className='pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-st-muted max-[42em]:hidden'
+              aria-hidden
+            >
+              Alt + G
+            </kbd>
+          )}
           {results && (
             <div
-              className={styles.popup}
+              className='absolute inset-x-0 top-[calc(100%+0.5rem)] z-5 overflow-hidden rounded-[0.625rem] border border-st-edge bg-st-surface text-st-ink shadow-[0_1rem_2.25rem_#00152730]'
               onMouseDown={(event) => event.preventDefault()}
             >
               <div
                 id='guide-results'
+                className='max-h-[min(25rem,48dvh)] overflow-y-auto overscroll-contain p-1.5'
                 role='listbox'
                 aria-label='Handbook matches'
                 key={`${topic}:${value}`}
               >
                 {results.rows.map(({ guide, id, title, detail }, i) => (
                   <div key={id} role='presentation'>
-                    {i === 0 && (
-                      <div className={styles.group}>{topic || 'Guides'}</div>
-                    )}
+                    {i === 0 && <div className={hint}>{topic || 'Guides'}</div>}
                     {i === results.sectionStart && (
-                      <div className={styles.group}>Jump to a section</div>
+                      <div className={hint}>Jump to a section</div>
                     )}
                     <a
                       role='option'
                       tabIndex={-1}
                       id={`result-${id}`}
                       aria-selected={i === cursor}
-                      className={styles.option}
+                      className='flex scroll-m-0! items-center gap-3.5 rounded-md px-3.5 py-3 leading-[1.4] text-st-ink no-underline hover:bg-st-subtle aria-selected:bg-st-subtle
+                        max-[42em]:gap-2.5 max-[42em]:p-2.5 max-[42em]:text-[0.9375rem] [&_svg]:text-st-link
+                        [&_mark]:bg-transparent [&_mark]:font-bold [&_mark]:text-[light-dark(#795100,#ffe0a1)]'
                       href={`${guides.includes(guide) ? '' : '/documents'}#${id}`}
                       onClick={() => {
                         setCursor(null);
@@ -216,16 +233,27 @@ export default function GuideSearch({
                         <IconFileText aria-hidden size={20} />
                       )}
                       <span>
-                        <strong>{highlight(title, results.pattern)}</strong>
-                        <small>{highlight(detail, results.pattern)}</small>
+                        <strong className='font-semibold'>
+                          {highlight(title, results.pattern)}
+                        </strong>
+                        <small className='mt-0.75 block text-sm text-st-muted'>
+                          {highlight(detail, results.pattern)}
+                        </small>
                       </span>
-                      <IconChevronRight aria-hidden size={17} />
+                      <IconChevronRight
+                        aria-hidden
+                        size={17}
+                        className='ml-auto max-[42em]:hidden'
+                      />
                     </a>
                   </div>
                 ))}
               </div>
               {results.rows.length ? (
-                <div className={styles.hints} aria-hidden>
+                <div
+                  className={`${hint} flex flex-wrap items-center gap-x-6 border-t border-st-line py-3 max-[42em]:hidden`}
+                  aria-hidden
+                >
                   <span>
                     <kbd>↑</kbd> <kbd>↓</kbd> Move
                   </span>
@@ -237,7 +265,7 @@ export default function GuideSearch({
                   </span>
                 </div>
               ) : (
-                <p role='status'>
+                <p role='status' className={hint}>
                   No matches. Try a shorter phrase or a topic below.
                 </p>
               )}
@@ -245,21 +273,28 @@ export default function GuideSearch({
           )}
         </div>
         {mounted ? (
-          <button type='button' onClick={() => browseTopic('')}>
+          <button
+            className={browseControl}
+            type='button'
+            onClick={() => browseTopic('')}
+          >
             {browse}
             <IconChevronDown aria-hidden size={18} />
           </button>
         ) : (
           count > 0 && (
-            <details className={styles.directory}>
-              <summary>
+            <details className='open:w-[45%] max-[42em]:open:w-full'>
+              <summary
+                className={`${browseControl} [&::-webkit-details-marker]:hidden`}
+              >
                 {browse}
                 <IconChevronDown aria-hidden size={18} />
               </summary>
-              <ul>
+              <ul className='list-none p-0'>
                 {guides.map((guide) => (
                   <li key={guide.slug}>
                     <a
+                      className='block py-2.5 text-st-link'
                       href={`#guide-${guide.slug}`}
                       aria-describedby={`preview-${guide.slug}`}
                     >
@@ -272,7 +307,10 @@ export default function GuideSearch({
           )
         )}
       </form>
-      <div className={styles.topics}>
+      <div
+        className='mt-1 flex flex-wrap items-center gap-x-6 max-[42em]:mt-0 max-[42em]:grid max-[42em]:grid-cols-[auto_auto] max-[42em]:justify-start max-[42em]:gap-x-5
+        [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:text-sm [&_a]:font-[550] [&_a]:text-st-muted [&_a]:no-underline [&_a:hover]:text-st-link [&_a:hover]:underline'
+      >
         {topics.map((name) => (
           <a
             key={name}

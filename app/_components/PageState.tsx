@@ -28,10 +28,10 @@ export default function PageState({
         >
           {icon}
         </ThemeIcon>
-        <Title order={order} size='h3' style={{ textWrap: 'balance' }}>
+        <Title order={order} size='h3' className='text-balance'>
           {title}
         </Title>
-        <Text c='dimmed' maw={440} style={{ overflowWrap: 'anywhere' }}>
+        <Text c='dimmed' maw={440} className='wrap-anywhere'>
           {description}
         </Text>
         {children}

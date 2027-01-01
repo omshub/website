@@ -24,7 +24,6 @@ import {
 } from '@tabler/icons-react';
 import { useAuth } from '@/context/AuthContext';
 import { getClient } from '@/lib/supabase/client';
-import styles from './LoginDrawer.module.css';
 import { GT_COLORS } from '@/lib/theme';
 
 interface LoginDrawerProps {
@@ -43,25 +42,19 @@ export const loginProviders: Array<{
   name: 'google' | 'github';
   displayName: string;
   icon: typeof IconBrandGoogle;
-  color: string;
-  bg: string;
-  textColor: string;
+  className: string;
 }> = [
   {
     name: 'google',
     displayName: 'Google',
     icon: IconBrandGoogle,
-    color: '#4285F4',
-    bg: '#ffffff',
-    textColor: '#1f1f1f',
+    className: 'border border-solid border-[#dadce0] bg-[#fff] text-[#1f1f1f]',
   },
   {
     name: 'github',
     displayName: 'GitHub',
     icon: IconBrandGithub,
-    color: '#ffffff',
-    bg: '#24292e',
-    textColor: '#ffffff',
+    className: 'border-none bg-[#24292e] text-[#fff]',
   },
 ];
 
@@ -214,24 +207,19 @@ function LoginDialog({
         },
       }}
       closeButtonProps={{ 'aria-label': 'Close sign in' }}
-      classNames={{ content: styles.dialog }}
+      classNames={{
+        body: 'flex h-full flex-col',
+        content: `flex flex-col overscroll-contain wrap-anywhere [--mantine-color-error:var(--stat-color-red)]
+          [&_:focus-visible]:outline-3 [&_:focus-visible]:outline-solid [&_:focus-visible]:outline-offset-2
+          [&_:focus-visible]:outline-[#006da8] dark:[&_:focus-visible]:outline-[#ffd676]
+          [&_a]:text-[#005f91] dark:[&_a]:text-[#8fd5ff]`,
+      }}
       withinPortal
       zIndex={1000}
       lockScroll
       closeOnClickOutside={false}
-      styles={{
-        body: {
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-        },
-        content: {
-          display: 'flex',
-          flexDirection: 'column',
-        },
-      }}
     >
-      <Stack gap='lg' style={{ flex: 1 }}>
+      <Stack gap='lg' className='flex-1'>
         {/* Header with Logo */}
         <Box ta='center' pt='md'>
           <Group justify='center' gap='xs' mb='md'>
@@ -297,9 +285,10 @@ function LoginDialog({
                     },
                   })}
                   classNames={{
-                    root: styles.pin,
-                    pinInput: styles.digit,
-                    input: styles.input,
+                    root: 'w-[min(100%,22rem)]',
+                    pinInput:
+                      'h-11 min-w-0 flex-1 [&_input:focus-visible]:-outline-offset-2',
+                    input: 'size-full rounded-lg text-[1.125rem] font-semibold',
                   }}
                 />
 
@@ -343,20 +332,7 @@ function LoginDialog({
                 loading={pending === 'verify'}
                 disabled={isLoading || !isCompleteOtpCode(challenge.code)}
                 leftSection={<IconCheck size={20} />}
-                styles={{
-                  root: {
-                    backgroundColor: GT_COLORS.techGold,
-                    color: GT_COLORS.navy,
-                    height: 48,
-                    '&:hover': {
-                      backgroundColor: GT_COLORS.buzzGold,
-                    },
-                    '&:disabled': {
-                      backgroundColor: 'var(--mantine-color-gray-2)',
-                      color: 'var(--mantine-color-gray-5)',
-                    },
-                  },
-                }}
+                className='h-12 bg-(--mantine-color-techGold-5) text-(--mantine-color-navy-5) enabled:hover:bg-(--mantine-color-buzzGold-5) disabled:bg-(--mantine-color-gray-2) disabled:text-(--mantine-color-gray-5)'
               >
                 Verify Code
               </Button>
@@ -370,21 +346,13 @@ function LoginDialog({
                   <Button
                     type='button'
                     variant='transparent'
-                    className={styles.codeAction}
+                    className='font-semibold enabled:text-[#005f91] enabled:hover:underline dark:enabled:text-[#8fd5ff]'
                     size='compact-sm'
                     color='blue'
                     onClick={() => void signIn('send')}
                     loading={pending === 'send'}
                     disabled={isLoading}
                     p={0}
-                    styles={{
-                      root: {
-                        fontWeight: 600,
-                        '&:hover': {
-                          textDecoration: 'underline',
-                        },
-                      },
-                    }}
                   >
                     Resend code
                   </Button>
@@ -395,7 +363,7 @@ function LoginDialog({
                   fullWidth
                   variant='subtle'
                   color='gray'
-                  className={styles.codeAction}
+                  className='enabled:text-[#005f91] dark:enabled:text-[#8fd5ff]'
                   size='sm'
                   leftSection={<IconArrowLeft size={16} />}
                   onClick={() => {
@@ -447,19 +415,7 @@ function LoginDialog({
                 size='md'
                 disabled={isLoading}
                 loading={pending === 'send'}
-                styles={{
-                  root: {
-                    backgroundColor: GT_COLORS.techGold,
-                    color: GT_COLORS.navy,
-                    '&:hover': {
-                      backgroundColor: GT_COLORS.buzzGold,
-                    },
-                    '&:disabled': {
-                      backgroundColor: GT_COLORS.techGold,
-                      opacity: 0.6,
-                    },
-                  },
-                }}
+                className='bg-(--mantine-color-techGold-5) text-(--mantine-color-navy-5) enabled:hover:bg-(--mantine-color-buzzGold-5) disabled:opacity-60'
               >
                 Email me a code
               </Button>
@@ -482,29 +438,12 @@ function LoginDialog({
                   disabled={isLoading}
                   leftSection={
                     pending === provider.name ? (
-                      <Loader size={18} color={provider.textColor} />
+                      <Loader size={18} color='currentColor' />
                     ) : (
                       <provider.icon size={20} />
                     )
                   }
-                  styles={{
-                    root: {
-                      backgroundColor: provider.bg,
-                      color: provider.textColor,
-                      border:
-                        provider.name === 'google'
-                          ? '1px solid #dadce0'
-                          : 'none',
-                      '&:hover': {
-                        backgroundColor: provider.bg,
-                        opacity: 0.9,
-                      },
-                      '&:disabled': {
-                        backgroundColor: provider.bg,
-                        opacity: 0.6,
-                      },
-                    },
-                  }}
+                  className={`${provider.className} enabled:hover:opacity-90 disabled:opacity-60`}
                 >
                   Continue with {provider.displayName}
                 </Button>

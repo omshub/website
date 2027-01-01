@@ -49,18 +49,6 @@ describe('LoginDrawer helpers', () => {
       'google',
       'github',
     ]);
-    expect(loginProviders[0]).toMatchObject({
-      displayName: 'Google',
-      color: '#4285F4',
-      bg: '#ffffff',
-      textColor: '#1f1f1f',
-    });
-    expect(loginProviders[1]).toMatchObject({
-      displayName: 'GitHub',
-      color: '#ffffff',
-      bg: '#24292e',
-      textColor: '#ffffff',
-    });
 
     await expect(
       verifyEmailOtp('student@gatech.edu', '12345678'),

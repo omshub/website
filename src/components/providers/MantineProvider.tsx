@@ -3,7 +3,6 @@
 import {
   MantineProvider,
   createTheme,
-  rem,
   v8CssVariablesResolver,
 } from '@mantine/core';
 import type { CSSVariablesResolver, MantineColorsTuple } from '@mantine/core';
@@ -15,6 +14,18 @@ export const resolver: CSSVariablesResolver = (theme) => {
   colors.light['--mantine-color-placeholder'] = '#767676';
   colors.dark['--mantine-color-dimmed'] = '#a6a7ab';
   colors.dark['--mantine-color-placeholder'] = '#a6a7ab';
+  Object.assign(colors.light, {
+    '--stat-color-green': '#1e7b34',
+    '--stat-color-teal': '#0c7b7c',
+    '--stat-color-yellow': '#996600',
+    '--stat-color-red': '#c92a2a',
+  });
+  Object.assign(colors.dark, {
+    '--stat-color-green': '#8ce99a',
+    '--stat-color-teal': '#63e6be',
+    '--stat-color-yellow': '#ffe066',
+    '--stat-color-red': '#ffa8a8',
+  });
   return colors;
 };
 
@@ -192,9 +203,11 @@ const theme = createTheme({
     dark,
     gray,
   },
-  fontFamily: 'var(--font-inter), -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif',
+  fontFamily:
+    'var(--font-inter), -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif',
   headings: {
-    fontFamily: 'var(--font-inter), -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif',
+    fontFamily:
+      'var(--font-inter), -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif',
     fontWeight: '700',
   },
   defaultRadius: 'md',
@@ -225,7 +238,9 @@ const theme = createTheme({
   autoContrast: true,
   components: {
     Notification: {
-      defaultProps: { closeButtonProps: { 'aria-label': 'Dismiss notification' } },
+      defaultProps: {
+        closeButtonProps: { 'aria-label': 'Dismiss notification' },
+      },
     },
     Switch: {
       defaultProps: { withThumbIndicator: false },
@@ -237,11 +252,7 @@ const theme = createTheme({
       defaultProps: {
         radius: 'md',
       },
-      styles: {
-        root: {
-          fontWeight: 600,
-        },
-      },
+      classNames: { root: 'font-semibold' },
     },
     Card: {
       defaultProps: {
@@ -271,27 +282,26 @@ interface MantineThemeProviderProps {
   children: React.ReactNode;
 }
 
-export default function MantineThemeProvider({ children }: MantineThemeProviderProps) {
+export default function MantineThemeProvider({
+  children,
+}: MantineThemeProviderProps) {
   return (
-    <MantineProvider theme={theme} defaultColorScheme="auto" cssVariablesResolver={resolver}>
+    <MantineProvider
+      theme={theme}
+      defaultColorScheme='auto'
+      cssVariablesResolver={resolver}
+    >
       <Notifications
-        position="top-left"
+        position='top-left'
         autoClose={4000}
-        pauseResetOnHover="notification"
+        pauseResetOnHover='notification'
         containerWidth={380}
         notificationMaxHeight={200}
         limit={5}
         zIndex={1100}
-        styles={{
-          root: {
-            top: rem(80),
-            left: rem(16),
-            right: 'unset',
-            pointerEvents: 'none', // Allow clicks to pass through container
-          },
-          notification: {
-            pointerEvents: 'auto', // But notifications themselves are clickable
-          },
+        classNames={{
+          root: 'pointer-events-none top-20 right-auto left-4',
+          notification: 'pointer-events-auto',
         }}
       />
       {children}

@@ -2,6 +2,7 @@ import {
   Badge,
   Box,
   Group,
+  Paper,
   Progress,
   Table,
   Text,
@@ -14,8 +15,20 @@ import {
   IconSelector,
   IconStar,
 } from '@tabler/icons-react';
-import { CSS_STAT_COLORS } from '@/lib/theme';
-import { getSharedTableHeaderCellStyle } from './tableStyles';
+import type { ReactNode } from 'react';
+
+export const courseLinkClass =
+  'text-(color:--mantine-color-boldBlue-5)! dark:text-(color:--mantine-color-boldBlue-3)!';
+export const tableHeadClass =
+  'border-0 border-b-2 border-solid border-(--mantine-color-techGold-5) bg-(--mantine-color-navy-5)';
+
+export function TableFrame({ children }: { children: ReactNode }) {
+  return (
+    <Paper radius='lg' withBorder className='overflow-hidden'>
+      {children}
+    </Paper>
+  );
+}
 
 interface HeaderProps {
   children: string;
@@ -49,21 +62,16 @@ export function TableHeader({
       {children}
     </Text>
   );
+  const alignment =
+    ta === 'center' ? 'justify-center text-center' : 'justify-start text-left';
+  const cell = `h-[72px] rounded-none bg-(--mantine-color-navy-5) p-(--mantine-spacing-sm) text-white ${alignment}`;
   const content = onSort ? (
     <UnstyledButton
       onClick={onSort}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: ta === 'center' ? 'center' : 'flex-start',
-        width: '100%',
-        minHeight: 44,
-        gap: 4,
-        color: 'white',
-      }}
+      className={`flex min-h-[44px] w-full items-center gap-1 text-white ${alignment}`}
     >
       {label}
-      <Icon size={14} stroke={1.5} aria-hidden style={{ flexShrink: 0 }} />
+      <Icon size={14} stroke={1.5} aria-hidden className='shrink-0' />
     </UnstyledButton>
   ) : (
     label
@@ -72,21 +80,12 @@ export function TableHeader({
     <Box
       role='columnheader'
       aria-sort={direction}
-      style={getSharedTableHeaderCellStyle(ta, {
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: ta === 'center' ? 'center' : 'flex-start',
-        paddingInline: ta === 'center' ? 2 : 'var(--mantine-spacing-sm)',
-      })}
+      className={`${cell} flex items-center ${ta === 'center' ? 'px-0.5' : ''}`}
     >
       {content}
     </Box>
   ) : (
-    <Table.Th
-      scope='col'
-      aria-sort={direction}
-      style={getSharedTableHeaderCellStyle(ta)}
-    >
+    <Table.Th scope='col' aria-sort={direction} className={cell}>
       {content}
     </Table.Th>
   );
@@ -111,15 +110,15 @@ export function Difficulty({ value }: { value: Metric }) {
         —
       </Text>
     );
-  const [label, backgroundColor, color] =
+  const [label, tone] =
     value >= 4
-      ? ['Hard', '#FDE8E4', '#9E2A20']
+      ? ['Hard', 'bg-[#FDE8E4] text-[#9E2A20]']
       : value >= 2.5
-        ? ['Medium', '#FEF3E2', '#8B5A00']
-        : ['Easy', '#E8F5E9', '#256029'];
+        ? ['Medium', 'bg-[#FEF3E2] text-[#8B5A00]']
+        : ['Easy', 'bg-[#E8F5E9] text-[#256029]'];
   return (
     <Tooltip label={`${value.toFixed(1)} / 5`}>
-      <Badge size='sm' variant='filled' style={{ backgroundColor, color }}>
+      <Badge size='sm' variant='filled' className={tone}>
         {label}
       </Badge>
     </Tooltip>
@@ -135,10 +134,10 @@ export function Workload({ value }: { value: Metric }) {
     );
   const [color, progress] =
     value >= 20
-      ? [CSS_STAT_COLORS.orange, 'red']
+      ? ['text-(color:--stat-color-red)', 'red']
       : value >= 12
-        ? [CSS_STAT_COLORS.gold, 'yellow']
-        : [CSS_STAT_COLORS.teal, 'teal'];
+        ? ['text-(color:--stat-color-yellow)', 'yellow']
+        : ['text-(color:--stat-color-teal)', 'teal'];
   return (
     <Tooltip label={`${value.toFixed(1)} hours per week`}>
       <Box w={65}>
@@ -147,7 +146,7 @@ export function Workload({ value }: { value: Metric }) {
           fw={600}
           ta='center'
           mb={2}
-          style={{ color, fontVariantNumeric: 'tabular-nums' }}
+          className={`tabular-nums ${color}`}
         >
           {Math.round(value)}h/wk
         </Text>
@@ -172,18 +171,14 @@ export function Rating({ value }: { value: Metric }) {
     );
   const color =
     value >= 4
-      ? CSS_STAT_COLORS.lime
+      ? 'text-(color:--stat-color-green)'
       : value >= 3
-        ? CSS_STAT_COLORS.teal
-        : CSS_STAT_COLORS.orange;
+        ? 'text-(color:--stat-color-teal)'
+        : 'text-(color:--stat-color-red)';
   return (
     <Group gap={4} justify='center' wrap='nowrap'>
-      <IconStar size={14} aria-hidden style={{ color, fill: color }} />
-      <Text
-        size='sm'
-        fw={600}
-        style={{ color, fontVariantNumeric: 'tabular-nums' }}
-      >
+      <IconStar size={14} aria-hidden className={`fill-current ${color}`} />
+      <Text size='sm' fw={600} className={`tabular-nums ${color}`}>
         {value.toFixed(1)}
       </Text>
     </Group>

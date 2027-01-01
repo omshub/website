@@ -6,7 +6,7 @@ import {
   type Study,
   type StudyWindow,
 } from './_lib/study';
-import styles from './planner.module.css';
+import { field as inputField, PlanButton, PlanLabel } from './PlannerControls';
 
 type Forecast = StudyWindow & {
   finish: string | null;
@@ -37,7 +37,7 @@ export default function CoursePattern({
   const trial = candidate ? forecast(candidate) : calendar;
   return (
     <form
-      className={styles.pattern}
+      className='grid grid-cols-[minmax(0,20rem)_minmax(0,1fr)] items-end gap-x-4 gap-y-2 border-0 border-y border-solid border-st-line py-3 [@media(max-width:48em)]:grid-cols-1 print:hidden'
       onSubmit={(event) => {
         event.preventDefault();
         if (!candidate) return;
@@ -48,10 +48,11 @@ export default function CoursePattern({
         setInput('');
       }}
     >
-      <div className={styles.patternEntry}>
-        <label>
+      <div className='flex items-end gap-2'>
+        <PlanLabel className='flex-1'>
           Course pattern
           <input
+            className={`${inputField} w-full px-3 text-base font-[550] tracking-[0.1em] placeholder:tracking-normal placeholder:text-st-muted`}
             ref={field}
             type='text'
             inputMode='numeric'
@@ -62,13 +63,18 @@ export default function CoursePattern({
             aria-invalid={!!pattern?.error}
             aria-describedby='pattern-help pattern-preview'
           />
-        </label>
-        <button type='submit' className={styles.primary} disabled={!candidate}>
+        </PlanLabel>
+        <PlanButton
+          className='flex-none px-3!'
+          type='submit'
+          primary
+          disabled={!candidate}
+        >
           Apply once
-        </button>
+        </PlanButton>
         {input && (
-          <button
-            type='button'
+          <PlanButton
+            className='flex-none px-1!'
             aria-label='Clear pattern'
             onClick={() => {
               setInput('');
@@ -76,19 +82,24 @@ export default function CoursePattern({
             }}
           >
             Clear
-          </button>
+          </PlanButton>
         )}
       </div>
-      <p id='pattern-help' className={styles.caption}>
+      <p id='pattern-help' className='m-0 text-sm/normal text-st-muted'>
         Try any combination of 1, 2 or 3 courses per semester for up to{' '}
         {patternLimit} terms. Start in {getTermLabel(calendar.from)}, skipping
         breaks and completed terms. Clear to discard or apply once to save.
       </p>
-      <div id='pattern-preview' aria-live='polite' aria-atomic='true'>
+      <div
+        className='col-span-full empty:hidden [&_b]:text-st-brand'
+        id='pattern-preview'
+        aria-live='polite'
+        aria-atomic='true'
+      >
         {pattern?.error && <strong>{pattern.error}</strong>}
         {pattern?.preview && (
           <>
-            <p className={styles.finishTrial}>
+            <p className='m-0 flex flex-wrap gap-x-5 gap-y-0.5 py-1 text-base'>
               <span>
                 Current finish:{' '}
                 {calendar.finish
@@ -103,7 +114,7 @@ export default function CoursePattern({
                   ' (unchanged)'}
               </b>
             </p>
-            <ul>
+            <ul className='m-0 flex max-h-40 list-none flex-wrap gap-x-5 gap-y-1 overflow-auto p-0'>
               {pattern.preview.map((entry) => {
                 const excess = -trial.capacity(entry.term);
                 return (
@@ -124,7 +135,9 @@ export default function CoursePattern({
                 );
               })}
             </ul>
-            {!candidate && <p>These course loads are already set.</p>}
+            {!candidate && (
+              <p className='m-0'>These course loads are already set.</p>
+            )}
           </>
         )}
       </div>

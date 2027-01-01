@@ -68,7 +68,6 @@ import {
   IconCircleOff,
 } from '@tabler/icons-react';
 import { GT_COLORS } from '@/lib/theme';
-import styles from './TipTapEditor.module.css';
 
 const lowlight = createLowlight(common);
 
@@ -115,7 +114,11 @@ function ToolbarButton({
 }: ToolbarButtonProps) {
   const button = (
     <ActionIcon
-      className={styles.control}
+      className='bg-transparent text-(--mantine-color-gray-7) disabled:opacity-45 dark:text-(--mantine-color-gray-4)
+        enabled:not-aria-pressed:hover:bg-(--mantine-color-gray-2) dark:enabled:not-aria-pressed:hover:bg-(--mantine-color-dark-4)
+        aria-pressed:bg-(--mantine-color-techGold-1) aria-pressed:text-(--mantine-color-navy-5) aria-pressed:shadow-[inset_0_-2px_currentColor]
+        dark:aria-pressed:bg-(--mantine-color-navy-5) dark:aria-pressed:text-[#ffd676]
+        focus-visible:outline-3 focus-visible:outline-solid focus-visible:-outline-offset-3 focus-visible:outline-[#006da8] dark:focus-visible:outline-[#ffd676]'
       aria-label={label}
       aria-pressed={active}
       variant='subtle'
@@ -187,6 +190,8 @@ export default function TipTapEditor({
         role: 'textbox',
         'aria-label': 'Your review',
         'aria-multiline': 'true',
+        class:
+          'min-h-50 wrap-anywhere bg-white p-4 text-(--mantine-color-dark-7) dark:bg-(--mantine-color-dark-6) dark:text-(--mantine-color-dark-0) focus:outline-3 focus:outline-solid focus:-outline-offset-3 focus:outline-[#006da8] dark:focus:outline-[#ffd676]',
       },
     },
     onUpdate: ({ editor }) => {
@@ -205,12 +210,59 @@ export default function TipTapEditor({
   if (!editor) return null;
 
   return (
-    <Paper radius='md' withBorder className={styles.editor}>
+    <Paper
+      radius='md'
+      withBorder
+      className='overflow-hidden border-(--mantine-color-default-border)'
+    >
       <EditorToolbar editor={editor} />
-      <EditorContent editor={editor} />
+      {/* Keep presentation off the nodes serialized into a review. */}
+      <EditorContent
+        editor={editor}
+        className='[&_p]:m-0 [&_p]:mb-[0.75em] [&_p:last-child]:mb-0
+          [&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left
+          [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-(--mantine-color-dimmed)
+          [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)] [&_.is-editor-empty:first-child]:before:[text-align:inherit]
+
+          [&_:is(h1,h2,h3,h4)]:mx-0 [&_:is(h1,h2,h3,h4)]:mt-[1em] [&_:is(h1,h2,h3,h4)]:mb-[0.5em]
+          [&_:is(h1,h2,h3,h4)]:text-(--mantine-color-navy-5) [&_:is(h2,h3,h4)]:font-semibold
+          [&_h1]:text-[2em] [&_h1]:font-bold dark:[&_h1]:text-(--mantine-color-gray-0)
+          [&_h2]:text-[1.5em] dark:[&_h2]:text-(--mantine-color-gray-1)
+          [&_h3]:text-[1.25em] dark:[&_h3]:text-(--mantine-color-gray-2)
+          [&_h4]:text-[1.1em] dark:[&_h4]:text-(--mantine-color-gray-3)
+          [&_a]:text-[#005f91] dark:[&_a]:text-[#8fd5ff] [&_:is(a,u)]:underline
+          [&_blockquote]:mx-0 [&_blockquote]:my-[1em] [&_blockquote]:border-0 [&_blockquote]:border-l-4 [&_blockquote]:border-solid
+          [&_blockquote]:border-(--mantine-color-techGold-5) [&_blockquote]:pl-4 [&_blockquote]:italic
+          [&_blockquote]:text-(--mantine-color-gray-7) dark:[&_blockquote]:text-(--mantine-color-gray-4)
+          [&_hr]:mx-0 [&_hr]:my-[1.5em] [&_hr]:border-0 [&_hr]:border-t-2 [&_hr]:border-solid
+          [&_hr]:border-(--mantine-color-gray-3) dark:[&_hr]:border-(--mantine-color-dark-4)
+          [&_mark]:rounded-xs [&_mark]:bg-[#fff3b0] [&_mark]:px-[0.25em] [&_mark]:py-[0.125em] [&_mark]:text-inherit dark:[&_mark]:bg-[#5c4d1a]
+          [&_:is(sub,sup)]:text-[0.75em] [&_sub]:align-sub [&_sup]:align-super
+
+          [&_:is(ul,ol)]:mx-0 [&_:is(ul,ol)]:my-[0.5em] [&_:is(ul,ol)]:pl-6 [&_li]:mx-0 [&_li]:my-[0.25em]
+          [&_ul[data-type=taskList]]:list-none [&_ul[data-type=taskList]]:pl-0 [&_ul[data-type=taskList]_ul[data-type=taskList]]:ml-6
+          [&_ul[data-type=taskList]_li]:my-[0.5em] [&_ul[data-type=taskList]_li]:flex [&_ul[data-type=taskList]_li]:items-start [&_ul[data-type=taskList]_li]:gap-2
+          [&_ul[data-type=taskList]_li>label]:shrink-0 [&_ul[data-type=taskList]_li>label]:select-none
+          [&_ul[data-type=taskList]_input[type=checkbox]]:m-0 [&_ul[data-type=taskList]_input[type=checkbox]]:size-4.5
+          [&_ul[data-type=taskList]_input[type=checkbox]]:cursor-pointer [&_ul[data-type=taskList]_input[type=checkbox]]:accent-(--mantine-color-techGold-5)
+          [&_ul[data-type=taskList]_li>div]:flex-1 [&_li[data-checked=true]>div]:line-through [&_li[data-checked=true]>div]:opacity-60
+
+          [&_code]:rounded-sm [&_code]:bg-(--mantine-color-gray-1) [&_code]:px-1.5 [&_code]:py-0.5 dark:[&_code]:bg-(--mantine-color-dark-5)
+          [&_code]:font-[family-name:Monaco,Menlo,monospace] [&_code]:text-[0.9em]
+          [&_pre]:mx-0 [&_pre]:my-[1em] [&_pre]:overflow-auto [&_pre]:rounded-lg [&_pre]:bg-(--mantine-color-gray-0) [&_pre]:p-4 dark:[&_pre]:bg-(--mantine-color-dark-6)
+          [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[0.875em] dark:[&_pre_code]:bg-transparent
+          [&_pre_:is(.hljs-comment,.hljs-quote)]:text-[color:light-dark(#008000,#6a9955)]
+          [&_pre_:is(.hljs-keyword,.hljs-selector-tag,.hljs-addition)]:text-[color:light-dark(#0000ff,#569cd6)]
+          [&_pre_.hljs-string]:text-[color:light-dark(#a31515,#ce9178)]
+          [&_pre_:is(.hljs-number,.hljs-literal,.hljs-variable,.hljs-template-variable,.hljs-tag_.hljs-attr)]:text-[color:light-dark(#098658,#b5cea8)]
+          [&_pre_:is(.hljs-title,.hljs-section,.hljs-selector-id)]:text-[color:light-dark(#795e26,#dcdcaa)]'
+      />
     </Paper>
   );
 }
+
+const popoverFocus = `[&_:focus-visible]:outline-3 [&_:focus-visible]:outline-solid [&_:focus-visible]:-outline-offset-3
+  [&_:focus-visible]:outline-[#006da8] dark:[&_:focus-visible]:outline-[#ffd676] [&_button:focus-visible]:outline-offset-1`;
 
 function EditorToolbar({ editor }: { editor: Editor }) {
   const [linkPopoverOpened, setLinkPopoverOpened] = useState(false);
@@ -278,7 +330,10 @@ function EditorToolbar({ editor }: { editor: Editor }) {
   });
 
   return (
-    <Box p='xs' className={styles.toolbar}>
+    <Box
+      p='xs'
+      className='border-0 border-b border-solid border-(--mantine-color-default-border) bg-(--mantine-color-gray-0) dark:bg-(--mantine-color-dark-6)'
+    >
       <Group gap={4} wrap='wrap'>
         {/* Text formatting */}
         <Group gap={2}>
@@ -338,7 +393,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
               label='Text Color'
               onClick={() => setColorPopoverOpened(!colorPopoverOpened)}
             />
-            <Popover.Dropdown className={styles.popover}>
+            <Popover.Dropdown className={popoverFocus}>
               <Stack gap='xs'>
                 <Text size='sm' fw={500}>
                   Text Color
@@ -354,13 +409,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
                         color={color}
                         size={28}
                         onClick={() => setColor(color)}
-                        style={{
-                          cursor: 'pointer',
-                          border:
-                            active.color === color
-                              ? '2px solid var(--mantine-color-blue-5)'
-                              : '1px solid var(--mantine-color-default-border)',
-                        }}
+                        className='cursor-pointer border border-solid border-(--mantine-color-default-border) aria-pressed:border-2 aria-pressed:border-(--mantine-color-blue-5)'
                       />
                     </Tooltip>
                   ))}
@@ -508,7 +557,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
               active={active.link}
               onClick={openLinkPopover}
             />
-            <Popover.Dropdown className={styles.popover}>
+            <Popover.Dropdown className={popoverFocus}>
               <Stack gap='xs'>
                 <Text size='sm' fw={500}>
                   Insert Link
@@ -520,11 +569,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
                   value={linkUrl}
                   onChange={(e) => setLinkUrl(e.target.value)}
                   size='xs'
-                  styles={{
-                    input: {
-                      minWidth: 200,
-                    },
-                  }}
+                  classNames={{ input: 'min-w-50' }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -544,10 +589,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
                   <Button
                     size='xs'
                     onClick={setLink}
-                    style={{
-                      backgroundColor: GT_COLORS.techGold,
-                      color: GT_COLORS.navy,
-                    }}
+                    className='bg-(--mantine-color-techGold-5) text-(--mantine-color-navy-5)'
                   >
                     Apply
                   </Button>

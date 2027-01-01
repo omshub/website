@@ -12,7 +12,8 @@
     "db:start": "node scripts/local-supabase.js",
     "dev:debug": "cross-env NODE_OPTIONS=--inspect next dev",
     "build": "next build",
-    "check:ci": "pnpm test:ci --runInBand && pnpm lint && pnpm build",
+    "check:ui": "node .eslint/check-ui.mjs",
+    "check:ci": "pnpm check:ui && pnpm test:ci --runInBand && pnpm lint && pnpm build",
     "clean": "rm -rf .next node_modules",
     "postbuild": "next-sitemap",
     "start": "next start",
@@ -74,6 +75,7 @@
     "@jest/globals": "^30.5.2",
     "@next/eslint-plugin-next": "^16.5.3",
     "@omshub/eslint-config": "workspace:*",
+    "@tailwindcss/postcss": "4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -98,9 +100,8 @@
     "lodash": "^4.18.1",
     "next-sitemap": "^4.2.3",
     "postcss": "^8.5.35",
-    "postcss-preset-mantine": "^1.18.0",
-    "postcss-simple-vars": "^7.0.1",
     "prettier": "^3.10.3",
+    "tailwindcss": "4.3.5",
     "typescript": "^7.1.2"
   },
   "config": {
@@ -113,6 +114,7 @@
       "eslint --fix"
     ],
     "*": [
+      "node .eslint/check-ui.mjs",
       "prettier --write --ignore-unknown"
     ]
   }

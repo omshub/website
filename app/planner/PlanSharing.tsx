@@ -9,14 +9,21 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import tools from '@/components/StudentTools.module.css';
+import { studentTools as tools } from '@/components/studentTools';
 import { programs as labels } from '../costs/format';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import { programs, type Plan, type PlanItem } from './_lib';
 import { courseHours, studyLoad, type Workloads } from './_lib/workload';
 import { readPlanLink, shareSnapshot } from './planLink';
 import { catalog } from './storage';
-import styles from './sharing.module.css';
+import { field, PlanButton, PlanLabel, plannerModal } from './PlannerControls';
+
+const snapshotLayout =
+  'grid grid-cols-1 gap-4 leading-normal wrap-anywhere text-pretty [&>p]:m-0';
+const semester =
+  'grid break-inside-avoid gap-x-4 gap-y-1.5 border-0 border-t border-solid border-st-line py-3.5 min-[38rem]:grid-cols-[8rem_minmax(0,1fr)] min-[38rem]:[&_dd]:col-start-2 [&_dd]:m-0 [&_dt]:font-[650] [&_dt]:text-st-brand';
+const shareActions =
+  'flex flex-wrap gap-2 print:hidden [&_button]:border-0 [&_button]:px-4 [&_button]:text-base [&_button:disabled]:cursor-progress';
 
 type SnapshotProps = { plan: Plan; workloads?: Workloads };
 
@@ -30,7 +37,7 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
     (terms[item.term] ??= []).push(item);
   }
   return (
-    <div className={styles.snapshot}>
+    <div className='border-0 border-y border-solid border-st-line pt-3.5 tabular-nums [&_p]:m-0 [&_p+p]:mb-3.5 [&_p+p]:text-st-muted'>
       <p>
         <strong>
           {labels.find(({ value }) => value === plan.program)?.label}
@@ -52,7 +59,7 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
           semesters are open.
         </p>
       )}
-      <dl>
+      <dl className='m-0'>
         {Object.entries(terms)
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([term, items]) => {
@@ -65,7 +72,7 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
             );
             if (!items.length)
               return (
-                <div key={term} className={styles.semester}>
+                <div key={term} className={semester}>
                   <dt>{getTermLabel(term)}</dt>
                   <dd>{off ? 'Semester off' : 'No courses placed'}</dd>
                   {goal}
@@ -73,7 +80,7 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
               );
             const { known, label } = studyLoad(items, workloads);
             return (
-              <div key={term} className={styles.semester}>
+              <div key={term} className={semester}>
                 <dt>{getTermLabel(term)}</dt>
                 {goal}
                 <dd>
@@ -82,7 +89,9 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
                 </dd>
                 {items.map(({ courseId: id }) => (
                   <dd key={id}>
-                    <strong translate='no'>{catalog[id].code}</strong>{' '}
+                    <strong className='me-1 whitespace-nowrap' translate='no'>
+                      {catalog[id].code}
+                    </strong>{' '}
                     {catalog[id].title} · {courseHours(workloads[id])}
                   </dd>
                 ))}
@@ -112,18 +121,13 @@ function CopyLink({ hash, close }: { hash: string; close: () => void }) {
 
   return (
     <>
-      <div className={styles.actions}>
-        <button
-          type='button'
-          className={styles.primary}
-          onClick={copy}
-          disabled={status === 'copying'}
-        >
+      <div className={shareActions}>
+        <PlanButton primary onClick={copy} disabled={status === 'copying'}>
           {status === 'copying' ? 'Copying…' : 'Copy link'}
-        </button>
-        <button type='button' onClick={close}>
+        </PlanButton>
+        <PlanButton onClick={close}>
           {status === 'copied' ? 'Done' : 'Cancel'}
-        </button>
+        </PlanButton>
       </div>
       <p role='status'>
         {status === 'copied' && 'Link copied.'}
@@ -131,9 +135,10 @@ function CopyLink({ hash, close }: { hash: string; close: () => void }) {
           'Couldn’t copy the link. Copy the selected text instead.'}
       </p>
       {status === 'manual' && (
-        <label className={styles.manual}>
+        <PlanLabel className='grid gap-1.5 font-semibold'>
           Share link
           <input
+            className={`${field} w-full px-3 text-base`}
             type='text'
             name='share-link'
             autoComplete='off'
@@ -143,7 +148,7 @@ function CopyLink({ hash, close }: { hash: string; close: () => void }) {
             ref={(input) => input?.focus()}
             onFocus={(event) => event.currentTarget.select()}
           />
-        </label>
+        </PlanLabel>
       )}
     </>
   );
@@ -155,31 +160,25 @@ export function SharePlan({ plan, workloads }: SnapshotProps) {
   const share = open && shareSnapshot(plan);
   return (
     <>
-      <button
-        type='button'
+      <PlanButton
+        className='px-3!'
         aria-haspopup='dialog'
         onClick={() => setOpen(true)}
       >
         <IconLink aria-hidden size={18} /> Share plan
-      </button>
+      </PlanButton>
       <Modal
         opened={open}
         onClose={close}
         title='Share plan'
         closeButtonProps={{ 'aria-label': 'Close sharing' }}
-        classNames={{
-          root: styles.modal,
-          content: tools.drawer,
-          title: tools.drawerTitle,
-          header: tools.drawerHeader,
-          close: tools.close,
-        }}
+        classNames={plannerModal}
         size='lg'
         centered
       >
         {open && (
           <div
-            className={styles.preview}
+            className={`${snapshotLayout} [&_p:empty]:hidden`}
             data-clarity-mask='true'
             data-nosnippet=''
           >
@@ -243,7 +242,8 @@ export function PlanLinkBoundary({
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), [hash]);
 
-  if (hash === null) return <p>Enable JavaScript to view or edit a plan.</p>;
+  if (hash === null)
+    return <p className='m-0'>Enable JavaScript to view or edit a plan.</p>;
   if (
     !hash ||
     hash === '#saved' ||
@@ -264,13 +264,13 @@ export function PlanLinkBoundary({
 
   return (
     <section
-      className={styles.reader}
+      className={`${snapshotLayout} max-w-[46rem] border-0 border-t-2 border-solid border-st-brand py-5 print:max-w-none print:[&>p]:hidden`}
       aria-labelledby='shared-plan'
       data-clarity-mask='true'
       data-nosnippet=''
     >
       <h2
-        className={tools.sectionTitle}
+        className={`${tools.sectionTitle} scroll-my-24!`}
         id='shared-plan'
         ref={title}
         tabIndex={-1}
@@ -295,24 +295,18 @@ export function PlanLinkBoundary({
           address.
         </p>
       )}
-      <div className={styles.actions}>
+      <div className={shareActions}>
         {plan && (
-          <button
-            type='button'
-            className={styles.primary}
-            onClick={() => leave(plan)}
-          >
+          <PlanButton primary onClick={() => leave(plan)}>
             Make a copy on this device
-          </button>
+          </PlanButton>
         )}
         {plan && (
-          <button type='button' onClick={() => window.print()}>
+          <PlanButton onClick={() => window.print()}>
             Print shared plan
-          </button>
+          </PlanButton>
         )}
-        <button type='button' onClick={() => leave()}>
-          Open my planner
-        </button>
+        <PlanButton onClick={() => leave()}>Open my planner</PlanButton>
       </div>
     </section>
   );

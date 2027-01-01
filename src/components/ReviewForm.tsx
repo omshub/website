@@ -313,14 +313,7 @@ const ReviewForm = ({
           </Text>
         </Group>
 
-        <Box
-          style={{
-            display: 'grid',
-            gridTemplateColumns:
-              'repeat(auto-fit, minmax(min(12rem, 100%), 1fr))',
-            gap: '1rem',
-          }}
-        >
+        <Box className='grid grid-cols-[repeat(auto-fit,minmax(min(12rem,100%),1fr))] gap-4'>
           <Controller
             control={control}
             name='semesterId'
@@ -340,11 +333,7 @@ const ReviewForm = ({
                   // Trigger year validation when semester changes
                   trigger('year');
                 }}
-                styles={{
-                  input: {
-                    fontWeight: 500,
-                  },
-                }}
+                classNames={{ input: 'font-medium' }}
               />
             )}
             rules={{
@@ -389,11 +378,7 @@ const ReviewForm = ({
                 error={Boolean(errors.year)}
                 searchable
                 comboboxProps={{ withinPortal: true }}
-                styles={{
-                  input: {
-                    fontWeight: 500,
-                  },
-                }}
+                classNames={{ input: 'font-medium' }}
               />
             )}
             rules={{
@@ -485,18 +470,10 @@ const ReviewForm = ({
                     field.onChange(typeof val === 'number' ? val : null)
                   }
                   suffix=' hours/week'
-                  styles={{
-                    label: {
-                      display: 'flex',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: 'var(--mantine-spacing-xs)',
-                      marginBottom: 'var(--mantine-spacing-xs)',
-                    },
-                    input: {
-                      textAlign: 'center',
-                      fontWeight: 500,
-                    },
+                  classNames={{
+                    label:
+                      'mb-(--mantine-spacing-xs) flex flex-wrap items-center gap-(--mantine-spacing-xs)',
+                    input: 'text-center font-medium',
                   }}
                 />
               )}
@@ -566,11 +543,7 @@ const ReviewForm = ({
                     fullSymbol={
                       <IconBrain size={28} color={GT_COLORS.newHorizon} />
                     }
-                    styles={{
-                      symbolGroup: {
-                        gap: 8,
-                      },
-                    }}
+                    classNames={{ symbolGroup: 'gap-2' }}
                   />
                   <Group justify='space-between' mt='xs'>
                     <Text size='xs' c='dimmed'>
@@ -643,11 +616,7 @@ const ReviewForm = ({
                     fullSymbol={
                       <IconThumbUp size={28} color={GT_COLORS.canopyLime} />
                     }
-                    styles={{
-                      symbolGroup: {
-                        gap: 8,
-                      },
-                    }}
+                    classNames={{ symbolGroup: 'gap-2' }}
                   />
                   <Group justify='space-between' mt='xs'>
                     <Text size='xs' c='dimmed'>
@@ -715,10 +684,7 @@ const ReviewForm = ({
             variant='filled'
             leftSection={<IconCheck size={18} />}
             onClick={handleSubmit(onSubmit)}
-            style={{
-              backgroundColor: GT_COLORS.techGold,
-              color: GT_COLORS.navy,
-            }}
+            className='bg-(--mantine-color-techGold-5) text-(--mantine-color-navy-5)'
           >
             {reviewInput?.reviewId ? 'Update Review' : 'Submit Review'}
           </Button>

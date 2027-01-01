@@ -8,6 +8,8 @@ import {
   Button,
   Stack,
   Group,
+  Center,
+  Kbd,
   Box,
   Paper,
 } from '@mantine/core';
@@ -20,116 +22,96 @@ export default function NotFound() {
   const router = useRouter();
 
   return (
-    <Box
-      style={{
-        minHeight: 'calc(100vh - 60px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'linear-gradient(180deg, var(--mantine-color-dark-8) 0%, var(--mantine-color-dark-9) 100%)',
-      }}
-    >
-      <Container size="sm" py="xl">
+    <Center className='min-h-[calc(100vh-var(--site-header-height))] bg-linear-to-b/srgb from-(--mantine-color-dark-8) to-(--mantine-color-dark-9)'>
+      <Container size='sm' py='xl'>
         <Paper
-          p="xl"
-          radius="lg"
-          style={{
-            background: 'rgba(255, 255, 255, 0.03)',
-            backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-          }}
+          p='xl'
+          radius='lg'
+          className='border border-solid border-white/10 bg-white/3 backdrop-blur-[10px]'
         >
-          <Stack align="center" gap="lg">
+          <Stack align='center' gap='lg'>
             {/* 404 Display */}
-            <Box ta="center">
+            <Box ta='center'>
               <Text
                 fw={900}
-                style={{
-                  fontSize: '8rem',
-                  lineHeight: 1,
-                  background: 'linear-gradient(135deg, #B3A369 0%, #E5A823 50%, #B3A369 100%)',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
-                  backgroundClip: 'text',
-                }}
+                className='bg-linear-135/srgb from-(--mantine-color-techGold-5) via-[#E5A823] to-(--mantine-color-techGold-5) bg-clip-text text-[8rem] leading-none text-transparent'
               >
                 404
               </Text>
-              <Title order={2} c="white" mt="xs">
+              <Title order={2} c='white' mt='xs'>
                 Page Not Found
               </Title>
             </Box>
 
             {/* Message */}
-            <Text c="dimmed" ta="center" maw={400}>
-              Looks like this page got lost on the way to class. The page you're looking for doesn't exist or has been moved.
+            <Text c='dimmed' ta='center' maw={400}>
+              Looks like this page got lost on the way to class. The page you're
+              looking for doesn't exist or has been moved.
             </Text>
 
             {/* Search Suggestion */}
             <Paper
-              p="md"
-              radius="md"
+              p='md'
+              radius='md'
               withBorder
-              style={{
-                borderColor: 'var(--mantine-color-yellow-6)',
-                background: 'rgba(179, 163, 105, 0.1)',
-              }}
+              className='border-(--mantine-color-yellow-6) bg-(--mantine-color-techGold-5)/10'
             >
-              <Group gap="sm">
-                <IconSearch size={20} color="var(--mantine-color-yellow-5)" />
-                <Text size="sm" c="white">
-                  Try searching for a course using <kbd style={{
-                    background: 'rgba(255,255,255,0.1)',
-                    padding: '2px 6px',
-                    borderRadius: 4,
-                    fontSize: '12px'
-                  }}>Ctrl+K</kbd>
+              <Group gap='sm'>
+                <IconSearch size={20} color='var(--mantine-color-yellow-5)' />
+                <Text size='sm' c='white'>
+                  Try searching for a course using{' '}
+                  <Kbd
+                    size='xs'
+                    className='rounded border-0 bg-white/10 px-1.5 py-0.5 font-normal text-white'
+                  >
+                    Ctrl+K
+                  </Kbd>
                 </Text>
               </Group>
             </Paper>
 
             {/* Action Buttons */}
-            <Group gap="md" mt="md">
+            <Group gap='md' mt='md'>
               <Button
-                variant="outline"
-                color="gray"
+                variant='outline'
+                color='gray'
                 leftSection={<IconArrowLeft size={16} />}
                 onClick={() => router.back()}
               >
                 Go Back
               </Button>
               <Button
-                variant="gradient"
+                variant='gradient'
                 gradient={{ from: 'yellow', to: 'orange', deg: 90 }}
                 leftSection={<IconHome size={16} />}
                 component={SiteLink}
-                href="/"
+                href='/'
               >
                 Back to Home
               </Button>
             </Group>
 
             {/* Quick Links */}
-            <Stack gap="xs" align="center" mt="lg">
-              <Text size="xs" c="dimmed">
+            <Stack gap='xs' align='center' mt='lg'>
+              <Text size='xs' c='dimmed'>
                 Popular pages:
               </Text>
-              <Group gap="xs">
+              <Group gap='xs'>
                 <Button
-                  variant="subtle"
-                  color="gray"
-                  size="xs"
+                  variant='subtle'
+                  color='gray'
+                  size='xs'
                   component={SiteLink}
-                  href="/schedule"
+                  href='/schedule'
                 >
                   Course Schedule
                 </Button>
                 {studentResourceLinks.map(({ label, href }) => (
                   <Button
                     key={href}
-                    variant="subtle"
-                    color="gray"
-                    size="xs"
+                    variant='subtle'
+                    color='gray'
+                    size='xs'
                     component={SiteLink}
                     href={href}
                   >
@@ -137,9 +119,9 @@ export default function NotFound() {
                   </Button>
                 ))}
                 <Button
-                  variant="subtle"
-                  color="gray"
-                  size="xs"
+                  variant='subtle'
+                  color='gray'
+                  size='xs'
                   onClick={() => spotlight.open()}
                 >
                   Search Courses
@@ -149,6 +131,6 @@ export default function NotFound() {
           </Stack>
         </Paper>
       </Container>
-    </Box>
+    </Center>
   );
 }

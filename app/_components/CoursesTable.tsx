@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   Button,
   Container,
-  Paper,
   Table,
   Badge,
   Anchor,
@@ -21,19 +20,15 @@ import { IconExternalLink, IconTrash } from '@tabler/icons-react';
 import { useLocalStorage } from '@mantine/hooks';
 import {
   compareMetric,
+  courseLinkClass,
   Difficulty,
   Rating,
+  TableFrame,
   TableHeader,
+  tableHeadClass,
   Workload,
 } from './CourseTableCells';
 import type { CoursesTableProps } from './courseTableRows';
-import {
-  courseLinkColor,
-  getSharedTablePaperProps,
-  sharedTableBorderColor,
-  sharedTableHeaderBackground,
-  sharedTableHeaderBorderColor,
-} from './tableStyles';
 
 type SortField =
   'name' | 'courseId' | 'difficulty' | 'workload' | 'overall' | 'reviews';
@@ -121,22 +116,14 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
         </Button>
       </Group>
 
-      <Paper {...getSharedTablePaperProps()}>
+      <TableFrame>
         <Table.ScrollContainer minWidth={700} type='native'>
           <Table
             verticalSpacing='sm'
             highlightOnHover
-            style={{
-              minWidth: 700,
-              ['--table-border-color' as string]: sharedTableBorderColor,
-            }}
+            className='min-w-[700px] [--table-border-color:var(--mantine-color-default-border)]'
           >
-            <Table.Thead
-              style={{
-                backgroundColor: sharedTableHeaderBackground,
-                borderBottom: `2px solid ${sharedTableHeaderBorderColor}`,
-              }}
-            >
+            <Table.Thead className={tableHeadClass}>
               <Table.Tr>
                 <TableHeader
                   sorted={sortBy === 'name'}
@@ -182,7 +169,7 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
             <Table.Tbody>
               {sortedCourses.map((course) => (
                 <Table.Tr key={course.courseId}>
-                  <Table.Td style={{ minWidth: 200, maxWidth: 280 }}>
+                  <Table.Td className='min-w-[200px] max-w-[280px]'>
                     <Stack gap={2}>
                       <Anchor
                         component={Link}
@@ -190,7 +177,7 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
                         prefetch={false}
                         fw={500}
                         size='sm'
-                        style={{ color: courseLinkColor }}
+                        className={courseLinkClass}
                         underline='always'
                       >
                         {course.name}
@@ -209,16 +196,7 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
                               target='_blank'
                               rel='noopener noreferrer'
                               aria-label={`View ${course.name} on Georgia Tech website (opens in new tab)`}
-                              style={{
-                                color: courseLinkColor,
-                                lineHeight: 1,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                minWidth: 24,
-                                minHeight: 24,
-                                padding: 4,
-                              }}
+                              className={`${courseLinkClass} inline-flex min-h-6 min-w-6 items-center justify-center p-1 leading-none`}
                             >
                               <IconExternalLink size={14} aria-hidden='true' />
                             </Anchor>
@@ -242,12 +220,8 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
                     <Badge
                       variant='filled'
                       size='sm'
-                      style={{
-                        backgroundColor: course.numReviews
-                          ? '#1971c2'
-                          : '#54585a',
-                        color: 'white',
-                      }}
+                      color={course.numReviews ? '#1971c2' : 'grayMatter.5'}
+                      className='text-white'
                     >
                       {course.numReviews}
                     </Badge>
@@ -257,7 +231,7 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
             </Table.Tbody>
           </Table>
         </Table.ScrollContainer>
-      </Paper>
+      </TableFrame>
     </Container>
   );
 }

@@ -1,8 +1,7 @@
 /** @jest-environment-options {"customExportConditions":["node","node-addons"]} */
 
 import { afterEach, beforeEach, expect, it } from '@jest/globals';
-import fs from 'node:fs';
-import postcss from 'postcss';
+import { loadUtilities } from '@/lib/testUtilities';
 import {
   fireEvent,
   render,
@@ -60,20 +59,6 @@ async function open(params = {}) {
   document.body.innerHTML = renderToStaticMarkup(page);
   // Resolve the initial fragment against the server markup, not the empty body.
   if (location.hash) location.replace(location.href);
-}
-
-// Select the mobile or print rules independently of jsdom's fixed viewport.
-function applyStyles(media) {
-  const css = postcss.parse(
-    fs.readFileSync('app/documents/documents.module.css', 'utf8'),
-  );
-  css.walkAtRules('media', (rule) => {
-    if (rule.params === media) rule.replaceWith(...rule.nodes);
-    else rule.remove();
-  });
-  const sheet = document.createElement('style');
-  sheet.textContent = css.toString();
-  document.body.append(sheet);
 }
 
 beforeEach(() => {
@@ -172,7 +157,7 @@ it.each([
   async (hash, title) => {
     window.history.replaceState(null, '', `/documents${hash}`);
     await open();
-    applyStyles();
+    await loadUtilities(() => false);
     const article = screen.getByRole('article');
     expect(article).toHaveAccessibleName(title);
     expect(article).toBeVisible();
@@ -200,7 +185,7 @@ it.each([
   async (hash, params, titles) => {
     window.history.replaceState(null, '', `/documents${hash}`);
     await open(params);
-    applyStyles('print');
+    await loadUtilities((query) => query === 'print');
     expect(
       screen
         .getAllByRole('article')
@@ -222,7 +207,7 @@ it.each(['', '#documents-index', '#guide-index'])(
   async (hash) => {
     window.history.replaceState(null, '', `/documents${hash}`);
     await open();
-    applyStyles('(max-width: 52em)');
+    await loadUtilities((query) => /(?:42|52)em/.test(query));
     expect(screen.getByRole('searchbox')).toBeVisible();
     expect(screen.getByText('Browse 2 guides')).toBeVisible();
     expect(screen.getByRole('article')).toBeVisible();

@@ -13,7 +13,6 @@ import {
 } from '@mantine/core';
 import { IconAlertTriangle, IconRefresh, IconHome } from '@tabler/icons-react';
 import Link from 'next/link';
-import { GT_COLORS } from '@/lib/theme';
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -27,23 +26,18 @@ export default function Error({ error, reset }: ErrorProps) {
   }, [error]);
 
   return (
-    <Container size="sm" py={80}>
-      <Paper radius="lg" p="xl" withBorder>
-        <Stack align="center" gap="lg">
-          <ThemeIcon
-            size={80}
-            radius="xl"
-            variant="light"
-            color="red"
-          >
+    <Container size='sm' py={80}>
+      <Paper radius='lg' p='xl' withBorder>
+        <Stack align='center' gap='lg'>
+          <ThemeIcon size={80} radius='xl' variant='light' color='red'>
             <IconAlertTriangle size={40} />
           </ThemeIcon>
 
-          <Stack align="center" gap="xs">
-            <Title order={2} ta="center">
+          <Stack align='center' gap='xs'>
+            <Title order={2} ta='center'>
               Something went wrong
             </Title>
-            <Text c="dimmed" ta="center" maw={400}>
+            <Text c='dimmed' ta='center' maw={400}>
               We encountered an unexpected error. Please try again or return to
               the home page.
             </Text>
@@ -51,15 +45,12 @@ export default function Error({ error, reset }: ErrorProps) {
 
           {process.env.NODE_ENV === 'development' && error.message && (
             <Paper
-              p="md"
-              radius="md"
+              p='md'
+              radius='md'
               withBorder
-              style={{
-                backgroundColor: 'var(--mantine-color-red-0)',
-                borderColor: 'var(--mantine-color-red-3)',
-              }}
+              className='border-(--mantine-color-red-3) bg-(--mantine-color-red-0)'
             >
-              <Text size="sm" c="red.8" style={{ fontFamily: 'monospace' }}>
+              <Text size='sm' c='red.8' className='font-mono'>
                 {error.message}
               </Text>
             </Paper>
@@ -67,28 +58,20 @@ export default function Error({ error, reset }: ErrorProps) {
 
           <Group>
             <Button
-              variant="filled"
+              variant='filled'
               leftSection={<IconRefresh size={18} />}
               onClick={reset}
-              styles={{
-                root: {
-                  backgroundColor: GT_COLORS.techGold,
-                  color: GT_COLORS.navy,
-                  '&:hover': {
-                    backgroundColor: '#EAAA00',
-                  },
-                },
-              }}
+              className='bg-(--mantine-color-techGold-5) text-(color:--mantine-color-navy-5) hover:bg-(--mantine-color-buzzGold-5)'
             >
               Try again
             </Button>
             <Button
               component={Link}
-              href="/"
+              href='/'
               prefetch={false}
-              variant="outline"
+              variant='outline'
               leftSection={<IconHome size={18} />}
-              color="dark"
+              color='dark'
             >
               Go home
             </Button>

@@ -2,18 +2,24 @@ import {
   IconBookmark,
   IconBookmarkFilled,
   IconCheck,
-  IconGripVertical,
   IconSearch,
   IconX,
 } from '@tabler/icons-react';
 import { useMemo, useRef, useState, type RefObject } from 'react';
-import tools from '@/components/StudentTools.module.css';
+import { studentTools as tools } from '@/components/studentTools';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import { courses } from './_lib';
 import { formerIds } from './_lib/courses';
 import { courseHours } from './_lib/workload';
 import type { Editor } from './Timeline';
-import styles from './planner.module.css';
+import { UnstyledButton } from '@mantine/core';
+import {
+  actions,
+  DragHandle,
+  PlanButton,
+  PlanLabel,
+  PlanSelect,
+} from './PlannerControls';
 
 function searchKey(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -84,7 +90,7 @@ export default function CoursePicker({
   return (
     <section
       aria-labelledby='explore'
-      className={styles.picker}
+      className='mt-6 border-0 border-t border-solid border-st-line py-6 print:hidden'
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -93,20 +99,18 @@ export default function CoursePicker({
         }
       }}
     >
-      <div className={styles.timelineHeading}>
+      <div className='flex flex-wrap items-center justify-between gap-2 mb-3'>
         <h2 id='explore' className={tools.sectionTitle}>
           Explore courses
         </h2>
-        <div className={styles.actions}>
-          <button
-            type='button'
+        <div className={actions}>
+          <PlanButton
             aria-pressed={!!selection}
             onClick={(event) => selectCourses(event.currentTarget)}
           >
             Select courses
-          </button>
-          <button
-            type='button'
+          </PlanButton>
+          <PlanButton
             aria-pressed={saved}
             onClick={() => {
               setSaved(!saved);
@@ -120,23 +124,22 @@ export default function CoursePicker({
               <IconBookmark size={18} aria-hidden />
             )}{' '}
             Shortlist ({shortlist.length})
-          </button>
+          </PlanButton>
         </div>
       </div>
       {preferred && (
-        <div className={styles.actions}>
+        <div className={actions}>
           <strong>Choosing for {getTermLabel(preferred)}</strong>
-          <button type='button' onClick={clearPreferred}>
-            Clear semester
-          </button>
+          <PlanButton onClick={clearPreferred}>Clear semester</PlanButton>
         </div>
       )}
-      <div className={styles.filters}>
+      <div className='mb-4 grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] *:min-w-0 gap-4'>
         <div>
-          <label htmlFor='search-courses'>Search courses</label>
-          <span className={styles.search}>
+          <PlanLabel htmlFor='search-courses'>Search courses</PlanLabel>
+          <span className='mt-1 flex items-center rounded-lg border border-solid border-st-edge bg-st-surface pr-1 pl-3.5 text-st-muted max-[38rem]:pr-0 max-[38rem]:pl-2'>
             <IconSearch aria-hidden size={20} />
             <input
+              className='min-h-[48px] min-w-0 max-w-full flex-1 scroll-mt-32! rounded-md border-0 bg-transparent px-2.5 py-2 [font-family:inherit] text-base text-st-ink placeholder:text-st-muted placeholder:opacity-100 focus-visible:-outline-offset-3! max-[38rem]:px-1.5 [&::-webkit-search-cancel-button]:hidden'
               id='search-courses'
               type='search'
               placeholder='Try CS 6515 or a title…'
@@ -168,8 +171,7 @@ export default function CoursePicker({
               }}
             />
             {query && (
-              <button
-                type='button'
+              <PlanButton
                 aria-label='Clear search'
                 onClick={() => {
                   setQuery('');
@@ -177,13 +179,13 @@ export default function CoursePicker({
                 }}
               >
                 <IconX aria-hidden size={20} />
-              </button>
+              </PlanButton>
             )}
           </span>
         </div>
-        <label>
+        <PlanLabel>
           Missing requirement
-          <select
+          <PlanSelect
             value={group?.id ?? ''}
             onChange={(event) => {
               setRequirement(event.currentTarget.value);
@@ -197,10 +199,10 @@ export default function CoursePicker({
                 {label} ({required - matched.length} left)
               </option>
             ))}
-          </select>
-        </label>
+          </PlanSelect>
+        </PlanLabel>
       </div>
-      <p className={styles.caption} aria-live='polite'>
+      <p className='m-0 text-sm/normal text-st-muted' aria-live='polite'>
         {!matches.length
           ? saved && !shortlist.length
             ? 'Shortlist a course to compare it later.'
@@ -212,7 +214,7 @@ export default function CoursePicker({
       </p>
       {visible.length > 0 && (
         <ul
-          className={styles.results}
+          className='mx-0 my-3 list-none p-0'
           ref={results}
           aria-label='Matching courses'
         >
@@ -221,10 +223,14 @@ export default function CoursePicker({
             const term = scheduled.get(id);
             const selected = selection?.has(id) ?? courseId === id;
             return (
-              <li key={id}>
-                <button
+              <li
+                className='flex items-center gap-2 border-0 border-b border-solid border-st-line py-2'
+                key={id}
+              >
+                <UnstyledButton
+                  unstyled
                   type='button'
-                  className={styles.result}
+                  className='grid min-h-[48px] min-w-0 max-w-full flex-1 cursor-pointer touch-manipulation items-center justify-stretch gap-2 rounded-md border border-solid border-transparent bg-transparent px-3 py-2 text-left [font-family:inherit] text-base font-medium text-st-ink hover:bg-st-subtle active:inset-ring-2 active:inset-ring-st-edge aria-pressed:border-st-brand aria-pressed:bg-st-subtle aria-pressed:text-st-brand max-[38rem]:px-1 md:grid-cols-[minmax(0,1fr)_14rem_8rem]'
                   aria-pressed={selected}
                   onClick={() => select(id)}
                   onKeyDown={(event) => {
@@ -241,12 +247,13 @@ export default function CoursePicker({
                   }}
                 >
                   <span>
-                    <strong>{code}</strong> {title}
+                    <strong className='mr-1.5 text-st-brand'>{code}</strong>{' '}
+                    {title}
                   </span>
-                  <span>
+                  <span className='text-sm/normal text-st-muted'>
                     {credits} credits · {courseHours(workloads[id])}
                   </span>
-                  <span>
+                  <span className='flex items-center gap-1 text-sm/normal font-[650] text-st-link'>
                     {selected ? (
                       <>
                         <IconCheck size={17} aria-hidden />{' '}
@@ -260,20 +267,15 @@ export default function CoursePicker({
                       'Compare'
                     )}
                   </span>
-                </button>
+                </UnstyledButton>
                 {selection && selected && (
-                  <button
-                    type='button'
-                    className={styles.grip}
+                  <DragHandle
                     aria-label={`Move ${selection.size} selected from ${code}`}
                     {...placement.grip(id)}
-                  >
-                    <IconGripVertical aria-hidden size={18} />
-                  </button>
+                  />
                 )}
                 {!selection && !term && (
-                  <button
-                    type='button'
+                  <PlanButton
                     aria-label={`Shortlist ${code}`}
                     aria-pressed={inList}
                     onClick={() => {
@@ -292,29 +294,26 @@ export default function CoursePicker({
                     ) : (
                       <IconBookmark aria-hidden size={21} />
                     )}
-                  </button>
+                  </PlanButton>
                 )}
               </li>
             );
           })}
         </ul>
       )}
-      <div className={styles.actions}>
+      <div className={actions}>
         {matches.length > 6 && (
-          <button
-            type='button'
+          <PlanButton
             onClick={() => {
               if (expanded) search.current?.focus();
               setExpanded(!expanded);
             }}
           >
             {expanded ? 'Show fewer' : `Show all ${matches.length} courses`}
-          </button>
+          </PlanButton>
         )}
         {(query || saved || group) && (
-          <button type='button' onClick={reset}>
-            Reset filters
-          </button>
+          <PlanButton onClick={reset}>Reset filters</PlanButton>
         )}
       </div>
     </section>

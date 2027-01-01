@@ -8,7 +8,7 @@ import {
   type CompareScheduleTerm,
   type CompareYesNoCounts,
 } from '@/lib/courseCompare';
-import styles from './CourseCompare.module.css';
+import { CompareAction, CompareBadge, CompareNote } from './CompareControls';
 
 interface CompareCourseCardProps {
   row: CompareCourseRow;
@@ -32,9 +32,17 @@ function MetricRow({
   value: string;
 }) {
   return (
-    <div className={styles.metric} data-compare-metric={metric}>
-      <dt>{label}</dt>
-      <dd data-compare-value>{value}</dd>
+    <div
+      className='grid grid-cols-[fit-content(60%)_minmax(0,1fr)] items-baseline gap-3 border-0 border-b border-solid border-st-line py-[0.45rem] text-[0.875rem] leading-[1.4] last:border-b-0'
+      data-compare-metric={metric}
+    >
+      <dt className='min-w-0 text-st-muted'>{label}</dt>
+      <dd
+        className='m-0 min-w-0 text-right font-semibold text-st-ink tabular-nums'
+        data-compare-value
+      >
+        {value}
+      </dd>
     </div>
   );
 }
@@ -94,49 +102,48 @@ export default function CompareCourseCard({
 
   return (
     <article
-      className={styles.card}
+      className='row-span-9 grid min-w-0 grid-cols-1 grid-rows-subgrid gap-0 rounded-lg border border-t-3 border-solid border-st-line border-t-st-gold bg-st-surface p-4 md:p-4.5'
       aria-labelledby={titleId}
       data-compare-course={row.courseId}
     >
-      <header className={styles.cardHeader}>
-        <div className={styles.courseIdentity}>
-          <div className={styles.badges}>
-            <span className={`${styles.badge} ${styles.courseBadge}`}>
-              {row.courseId}
-            </span>
-            {row.isFoundational && (
-              <span className={styles.badge}>Foundational</span>
-            )}
-            {isAnchor && <span className={styles.badge}>This course</span>}
+      <header className='flex items-start justify-between gap-2'>
+        <div className='min-w-0'>
+          <div className='mb-1.5 flex flex-wrap gap-1.5'>
+            <CompareBadge course>{row.courseId}</CompareBadge>
+            {row.isFoundational && <CompareBadge>Foundational</CompareBadge>}
+            {isAnchor && <CompareBadge>This course</CompareBadge>}
           </div>
-          <h3 className={styles.cardTitle} id={titleId}>
+          <h3
+            className='m-0 text-[1.0625rem] leading-[1.3] font-[650] text-balance'
+            id={titleId}
+          >
             {isAnchor ? (
               row.name
             ) : (
-              <Link href={`/course/${row.courseId}`} prefetch={false}>
+              <Link
+                className='text-st-link underline-offset-[0.18em] hover:decoration-2'
+                href={`/course/${row.courseId}`}
+                prefetch={false}
+              >
                 {row.name}
               </Link>
             )}
           </h3>
         </div>
         {!isAnchor && (
-          <button
-            type='button'
-            className={styles.iconButton}
+          <CompareAction
+            variant='icon'
             aria-label={`Remove ${row.courseId} from comparison`}
             onClick={onRemove}
             ref={removeButtonRef}
           >
             <IconX size={18} aria-hidden />
-          </button>
+          </CompareAction>
         )}
       </header>
 
-      <button
-        type='button'
-        className={
-          isSaved ? `${styles.button} ${styles.savedAction}` : styles.button
-        }
+      <CompareAction
+        variant='save'
         aria-pressed={isSaved}
         aria-label={
           isSaved
@@ -151,9 +158,9 @@ export default function CompareCourseCard({
           <IconBookmark size={16} aria-hidden />
         )}
         {isSaved ? 'Saved in shortlist' : 'Save to shortlist'}
-      </button>
+      </CompareAction>
 
-      <dl className={styles.metrics}>
+      <dl className='row-span-6 m-0 mt-3 grid grid-cols-1 grid-rows-subgrid border-0 border-t border-solid border-st-line'>
         <MetricRow
           label='Average workload'
           metric='workload'
@@ -182,26 +189,29 @@ export default function CompareCourseCard({
         />
       </dl>
 
-      <section aria-labelledby={logisticsTitleId}>
-        <h4 className={styles.subheading} id={logisticsTitleId}>
+      <section className='mt-3' aria-labelledby={logisticsTitleId}>
+        <h4
+          className='m-0 mt-0.5 text-[1rem] leading-[1.3] text-st-ink'
+          id={logisticsTitleId}
+        >
           Reported logistics
         </h4>
         {!reviewDataAvailable || row.logistics === null ? (
-          <p className={styles.muted} data-compare-logistics='unavailable'>
+          <CompareNote data-compare-logistics='unavailable'>
             Reported logistics unavailable.
-          </p>
+          </CompareNote>
         ) : row.logistics.reportedReviews === 0 ? (
-          <p className={styles.muted} data-compare-logistics='none'>
+          <CompareNote data-compare-logistics='none'>
             No course logistics reported yet.
-          </p>
+          </CompareNote>
         ) : (
           <>
-            <p className={styles.reportNote}>
+            <p className='my-1.5 text-[0.8125rem] leading-[1.45] text-st-muted'>
               Based on {row.logistics.reportedReviews} review
               {row.logistics.reportedReviews === 1 ? '' : 's'} that reported
               course details.
             </p>
-            <dl className={styles.metrics}>
+            <dl className='m-0 grid border-0 border-t border-solid border-st-line'>
               <MetricRow
                 label='Group work'
                 metric='group-work'

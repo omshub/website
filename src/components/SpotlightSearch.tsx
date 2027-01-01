@@ -2,7 +2,7 @@
 
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { rem, Group, Text, Badge } from '@mantine/core';
+import { Group, Text, Badge, type BadgeProps } from '@mantine/core';
 import { Spotlight, SpotlightActionData } from '@mantine/spotlight';
 import {
   IconSearch,
@@ -13,7 +13,6 @@ import {
 } from '@tabler/icons-react';
 import { TCourseId } from '@/lib/types';
 import { getCourseCatalog, getCourseStats } from '@/lib/courseData';
-import classes from './SpotlightSearch.module.css';
 
 interface SimpleCourse {
   courseId: string;
@@ -32,7 +31,7 @@ interface SpotlightSearchProps {
 }
 
 export const mapInitialCourses = (
-  initialCourses?: SpotlightCourses
+  initialCourses?: SpotlightCourses,
 ): SimpleCourse[] =>
   initialCourses
     ? Object.values(initialCourses)
@@ -71,72 +70,87 @@ export const fetchSimpleCourses = async (): Promise<SimpleCourse[]> => {
     });
 };
 
-export const formatSpotlightRating = (value: number | null | undefined): string => {
+export const formatSpotlightRating = (
+  value: number | null | undefined,
+): string => {
   if (value === null || value === undefined) return '-';
   return value.toFixed(1);
 };
 
+function CourseMetric({ color, leftSection, children }: BadgeProps) {
+  return (
+    <Badge
+      size='xs'
+      variant='light'
+      color={color}
+      leftSection={leftSection}
+      className='[button:is([data-selected],:hover,:focus-visible)_&]:bg-transparent [button:is([data-selected],:hover,:focus-visible)_&]:text-(--mantine-color-navy-5)'
+    >
+      {children}
+    </Badge>
+  );
+}
+
 export const buildSpotlightActions = (
   simpleCourses: SimpleCourse[],
-  router: ReturnType<typeof useRouter>
+  router: ReturnType<typeof useRouter>,
 ) => {
   if (simpleCourses.length === 0) return [];
 
   return simpleCourses
     .map((course) => {
       // Format aliases like: (IIS) or (GIOS, IOS, OS)
-      const aliasStr = course.aliases?.length ? ` (${course.aliases.join(', ')})` : '';
+      const aliasStr = course.aliases?.length
+        ? ` (${course.aliases.join(', ')})`
+        : '';
 
       // Build description with icons for metrics
       const hasStats = course.numReviews && course.numReviews > 0;
 
       const description = (
-        <Group gap="xs" wrap="wrap">
-          <Text size="xs" className={classes.courseId}>{course.courseId}{aliasStr}</Text>
+        <Group gap='xs' wrap='wrap'>
+          <Text
+            size='xs'
+            className='text-(--mantine-color-dimmed) [button:is([data-selected],:hover,:focus-visible)_&]:text-(--mantine-color-navy-5)'
+          >
+            {course.courseId}
+            {aliasStr}
+          </Text>
           {hasStats && (
             <>
-              {course.avgDifficulty !== null && course.avgDifficulty !== undefined && (
-                <Badge
-                  size="xs"
-                  variant="light"
-                  color="orange"
-                  className={classes.metric}
-                  leftSection={<IconFlame size={10} />}
-                >
-                  {formatSpotlightRating(course.avgDifficulty)}
-                </Badge>
-              )}
-              {course.avgWorkload !== null && course.avgWorkload !== undefined && (
-                <Badge
-                  size="xs"
-                  variant="light"
-                  color="cyan"
-                  className={classes.metric}
-                  leftSection={<IconClock size={10} />}
-                >
-                  {Math.round(course.avgWorkload)}h/wk
-                </Badge>
-              )}
-              {course.avgOverall !== null && course.avgOverall !== undefined && (
-                <Badge
-                  size="xs"
-                  variant="light"
-                  color="yellow"
-                  className={classes.metric}
-                  leftSection={<IconStar size={10} />}
-                >
-                  {formatSpotlightRating(course.avgOverall)}
-                </Badge>
-              )}
-              <Badge
-                size="xs"
-                variant="light"
-                color="gray"
-                className={classes.metric}
+              {course.avgDifficulty !== null &&
+                course.avgDifficulty !== undefined && (
+                  <CourseMetric
+                    color='orange'
+                    leftSection={<IconFlame size={10} />}
+                  >
+                    {formatSpotlightRating(course.avgDifficulty)}
+                  </CourseMetric>
+                )}
+              {course.avgWorkload !== null &&
+                course.avgWorkload !== undefined && (
+                  <CourseMetric
+                    color='cyan'
+                    leftSection={<IconClock size={10} />}
+                  >
+                    {Math.round(course.avgWorkload)}h/wk
+                  </CourseMetric>
+                )}
+              {course.avgOverall !== null &&
+                course.avgOverall !== undefined && (
+                  <CourseMetric
+                    color='yellow'
+                    leftSection={<IconStar size={10} />}
+                  >
+                    {formatSpotlightRating(course.avgOverall)}
+                  </CourseMetric>
+                )}
+              <CourseMetric
+                color='gray'
                 leftSection={<IconMessageCircle size={10} />}
               >
                 {course.numReviews}
-              </Badge>
+              </CourseMetric>
             </>
           )}
         </Group>
@@ -145,8 +159,8 @@ export const buildSpotlightActions = (
       // Keywords with aliases FIRST for higher search priority
       // Mantine Spotlight searches keywords in order, so aliases first = higher priority
       const keywords = [
-        ...(course.aliases || []).map(a => a.toUpperCase()), // Uppercase aliases
-        ...(course.aliases || []).map(a => a.toLowerCase()), // Lowercase aliases
+        ...(course.aliases || []).map((a) => a.toUpperCase()), // Uppercase aliases
+        ...(course.aliases || []).map((a) => a.toLowerCase()), // Lowercase aliases
         ...(course.aliases || []), // Original case aliases
         course.courseId.toUpperCase(),
         course.courseId.toLowerCase(),
@@ -174,7 +188,7 @@ export const buildSpotlightActions = (
 export const filterSpotlightActions = (
   query: string,
   actions: SpotlightActionData[],
-  simpleCourses: SimpleCourse[]
+  simpleCourses: SimpleCourse[],
 ): SpotlightActionData[] => {
   const normalizedQuery = query.toLowerCase().trim();
   if (!normalizedQuery) return actions;
@@ -190,11 +204,15 @@ export const filterSpotlightActions = (
         score = 1000;
       }
       // High priority: Alias starts with query
-      else if (course.aliases.some((a) => a.toLowerCase().startsWith(normalizedQuery))) {
+      else if (
+        course.aliases.some((a) => a.toLowerCase().startsWith(normalizedQuery))
+      ) {
         score = 900;
       }
       // High priority: Alias contains query
-      else if (course.aliases.some((a) => a.toLowerCase().includes(normalizedQuery))) {
+      else if (
+        course.aliases.some((a) => a.toLowerCase().includes(normalizedQuery))
+      ) {
         score = 800;
       }
       // Medium priority: Course ID exact match
@@ -218,7 +236,10 @@ export const filterSpotlightActions = (
         score = 300;
       }
       // Lowest priority: Any keyword match
-      else if (Array.isArray(action.keywords) && action.keywords.some((k) => k.toLowerCase().includes(normalizedQuery))) {
+      else if (
+        Array.isArray(action.keywords) &&
+        action.keywords.some((k) => k.toLowerCase().includes(normalizedQuery))
+      ) {
         score = 100;
       }
     }
@@ -239,15 +260,19 @@ export const filterSpotlightActions = (
     .map((item) => item.action);
 };
 
-export default function SpotlightSearch({ courses: initialCourses }: SpotlightSearchProps) {
+export default function SpotlightSearch({
+  courses: initialCourses,
+}: SpotlightSearchProps) {
   const router = useRouter();
-  const hasInitialCourses = Boolean(initialCourses && Object.keys(initialCourses).length > 0);
+  const hasInitialCourses = Boolean(
+    initialCourses && Object.keys(initialCourses).length > 0,
+  );
   const [simpleCourses, setSimpleCourses] = useState<SimpleCourse[]>(() =>
-    mapInitialCourses(initialCourses)
+    mapInitialCourses(initialCourses),
   );
-  const [loadState, setLoadState] = useState<'idle' | 'loading' | 'ready' | 'error'>(
-    hasInitialCourses ? 'ready' : 'idle'
-  );
+  const [loadState, setLoadState] = useState<
+    'idle' | 'loading' | 'ready' | 'error'
+  >(hasInitialCourses ? 'ready' : 'idle');
   const requestInFlightRef = useRef(false);
 
   useEffect(() => {
@@ -278,7 +303,10 @@ export default function SpotlightSearch({ courses: initialCourses }: SpotlightSe
   }, [simpleCourses, router]);
 
   // Custom filter function that prioritizes alias matches
-  const filter: (query: string, actions: SpotlightActionData[]) => SpotlightActionData[] = (query, actions) => {
+  const filter: (
+    query: string,
+    actions: SpotlightActionData[],
+  ) => SpotlightActionData[] = (query, actions) => {
     return filterSpotlightActions(query, actions, simpleCourses);
   };
 
@@ -299,24 +327,20 @@ export default function SpotlightSearch({ courses: initialCourses }: SpotlightSe
       attributes={{ content: { 'aria-label': 'Course search' } }}
       searchProps={{
         'aria-label': 'Search courses',
-        leftSection: <IconSearch aria-hidden style={{ width: rem(20), height: rem(20) }} stroke={1.5} />,
+        leftSection: <IconSearch aria-hidden className='size-5' stroke={1.5} />,
         placeholder: 'Search courses...',
       }}
       shortcut={['mod + k', '/']}
       limit={10}
-      classNames={{ action: classes.action }}
-      styles={{
-        action: {
-          padding: 'var(--mantine-spacing-md)',
-          borderRadius: 'var(--mantine-radius-sm)',
-        },
-        actionLabel: {
-          fontWeight: 600,
-          fontSize: 'var(--mantine-font-size-md)',
-        },
-        actionDescription: {
-          fontSize: 'var(--mantine-font-size-sm)',
-        },
+      classNames={{
+        // Mantine dims selected descriptions. Keep navy at full opacity on gold.
+        action: `rounded-(--mantine-radius-sm) p-(--mantine-spacing-md)
+          [&:is([data-selected],:hover,:focus-visible)]:bg-(--mantine-primary-color-filled)
+          [&:is([data-selected],:hover,:focus-visible)]:text-(--mantine-color-navy-5)
+          [&:is([data-selected],:hover,:focus-visible)]:[--action-description-color:var(--mantine-color-navy-5)]
+          [&:is([data-selected],:hover,:focus-visible)]:[--action-description-opacity:1]`,
+        actionLabel: 'text-(length:--mantine-font-size-md) font-semibold',
+        actionDescription: 'text-(length:--mantine-font-size-sm)',
       }}
     />
   );

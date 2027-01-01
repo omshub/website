@@ -10,7 +10,6 @@ import {
 } from '@mantine/core';
 import { IconSearch, IconX } from '@tabler/icons-react';
 import type { ReviewSearchState as Search } from './useReviewSearch';
-import styles from './ReviewSearch.module.css';
 
 function feedback(
   { status, query, filtered, reviews, hasMore }: Search,
@@ -48,7 +47,13 @@ export function ReviewSearch({
   }
   const message = feedback(search, Boolean(children));
   return (
-    <Paper className={styles.controls} p='md' radius='lg' withBorder mb='xl'>
+    <Paper
+      p='md'
+      radius='lg'
+      withBorder
+      mb='xl'
+      className='[&_button_svg]:text-(--mantine-color-text) [&_:is(input,button):focus-visible]:outline-2 [&_:is(input,button):focus-visible]:outline-solid [&_:is(input,button):focus-visible]:outline-offset-2 [&_:is(input,button):focus-visible]:outline-(--mantine-color-text)'
+    >
       <TextInput
         ref={input}
         label='Search reviews'
