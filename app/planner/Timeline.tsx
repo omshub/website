@@ -14,7 +14,7 @@ import { courseHours, studyLoad, type Workloads } from './_lib/workload';
 import { pricePlan, type Estimate } from './PlanCost';
 import { catalog } from './storage';
 import { place } from './_lib/placement';
-import { toggleBreak, type Study } from './_lib/study';
+import { isOff, toggleBreak, type Study } from './_lib/study';
 import type { Placement } from './usePlacement';
 import SelectionBar, { ChooseSpot } from './SelectionBar';
 import styles from './planner.module.css';
@@ -440,7 +440,7 @@ export function Timeline({
             missing,
           }) => {
             const label = getTermLabel(term);
-            const off = study?.breaks.includes(term);
+            const off = isOff(study, term);
             const breakButton =
               study &&
               !selection &&
@@ -731,6 +731,13 @@ export function Timeline({
         </p>
       )}
       <div className={styles.printOnly} aria-hidden='true'>
+        {study?.skipSummers && (
+          <p>
+            Summers off
+            {study.openSummers &&
+              ` except ${study.openSummers.map(getTermLabel).join(', ')}`}
+          </p>
+        )}
         {study && study.breaks.length > 0 && (
           <p>Semesters off: {study.breaks.map(getTermLabel).join(', ')}</p>
         )}

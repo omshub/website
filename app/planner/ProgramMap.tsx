@@ -1,18 +1,34 @@
-import { useMemo, useState } from 'react';
+import {
+  IconArrowBackUp,
+  IconChevronDown,
+  IconLayoutGrid,
+  IconList,
+  IconListCheck,
+  IconMoon,
+  IconPlus,
+  IconSchool,
+} from '@tabler/icons-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import tools from '@/components/StudentTools.module.css';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import type { Plan, Progress } from './_lib';
-import { project, seasons, terms, toggleBreak, type Study } from './_lib/study';
-import CoursePattern from './CoursePattern';
+import { scheduleEdit } from './_lib/scheduleEdit';
+import {
+  isOff,
+  project,
+  seasons,
+  terms,
+  toggleBreak,
+  years,
+  type Study,
+} from './_lib/study';
 import { studyLoad, type Workloads } from './_lib/workload';
+import CoursePattern from './CoursePattern';
 import type { Estimate } from './PlanCost';
+import ScheduleDialog, { type CalendarSelection } from './ScheduleDialog';
+import SemesterCell, { seasonHeaders, type CellAction } from './SemesterCell';
 import type { Placement } from './usePlacement';
 import styles from './planner.module.css';
-
-const startOptions = terms.map((term) => (
-  <option key={term} value={term}>
-    {getTermLabel(term)}
-  </option>
-));
 
 export default function ProgramMap({
   plan,
@@ -22,9 +38,13 @@ export default function ProgramMap({
   current,
   estimate,
   workloads,
+  target,
   placement,
   jump,
-  edit,
+  change,
+  undo,
+  browse,
+  actions,
 }: {
   plan: Plan;
   progress: Progress;
@@ -33,11 +53,34 @@ export default function ProgramMap({
   current: string;
   estimate: Estimate;
   workloads: Workloads;
+  target: number;
   placement: Placement;
   jump: (term: string) => void;
-  edit?: (study: Study, message: string) => void;
+  change?: (plan: Plan, message: string) => void;
+  undo?: () => void;
+  browse: () => void;
+  actions?: ReactNode;
 }) {
-  const [mode, setMode] = useState<'view' | 'breaks' | 'loads'>('view');
+  const [mode, setMode] = useState<CellAction['kind']>('view');
+  const [detailed, setDetailed] = useState(false);
+  const [through, setThrough] = useState('');
+  const [selection, setSelection] = useState<CalendarSelection>();
+  const [failedPlan, setFailedPlan] = useState<Plan>();
+  const origin = useRef<{ button: HTMLButtonElement; year: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (through) document.getElementById(`year-${through}`)?.focus();
+  }, [through]);
+  useEffect(() => {
+    if (selection || !origin.current) return;
+    const { button, year } = origin.current;
+    origin.current = null;
+    const fallback =
+      document.getElementById(`year-${year}`) ??
+      document.getElementById('semesters');
+    (button.isConnected ? button : fallback)?.focus();
+  }, [selection]);
   const { start, pace, breaks, targets } = study;
   const targetTerms = Object.keys(targets ?? {});
   const result = useMemo(
@@ -49,18 +92,39 @@ export default function ProgramMap({
   const semesters = new Map(
     estimate.semesters.map((semester) => [semester.term, semester]),
   );
-  const shown = new Set([year, start.slice(0, 4)]);
+  const first = estimate.semesters[0]?.term;
+  const begin = first && first < start ? first : start;
+  const end = finish ?? terms[terms.length - 1];
+  const span = Number(end.slice(0, 4)) - Number(begin.slice(0, 4)) + 1;
+  let breaksTaken = 0;
+  for (const term of terms) {
+    if (term > end) break;
+    if (term >= begin && isOff(study, term)) breaksTaken++;
+  }
+
+  let firstYear = year;
+  let lastYear = through > year ? through : year;
   for (const term of [
+    start,
     ...semesters.keys(),
     ...projected.keys(),
     ...breaks,
     ...targetTerms,
-  ])
-    shown.add(term.slice(0, 4));
-  const rows = [...shown].sort();
+    ...(study.openSummers ?? []),
+  ]) {
+    const value = term.slice(0, 4);
+    if (value < firstYear) firstYear = value;
+    if (value > lastYear) lastYear = value;
+  }
+  const limit = years.indexOf(lastYear) + 1;
+  const rows = years.slice(years.indexOf(firstYear), limit);
+  const nextYear = years[limit];
+
+  function edit(next: Study, message: string) {
+    change?.({ ...plan, study: next }, message);
+  }
 
   function setCount(term: string, value: number) {
-    if (!edit) return;
     const counts = { ...targets };
     if (value === 1 || value === 2 || value === 3) counts[term] = value;
     else delete counts[term];
@@ -72,70 +136,118 @@ export default function ProgramMap({
       `${getTermLabel(term)} course goal: ${value || `Auto (${pace})`}. Courses kept.`,
     );
   }
+
+  function toggle(term: string) {
+    const next = toggleBreak(plan, study, term);
+    if (next !== plan)
+      change?.(
+        next,
+        `${getTermLabel(term)} ${isOff(study, term) ? 'reopened' : 'marked off'}.`,
+      );
+  }
+
+  function open(selection: CalendarSelection, button: HTMLButtonElement) {
+    origin.current = {
+      button,
+      year:
+        selection.kind === 'term' ? selection.term.slice(0, 4) : selection.year,
+    };
+    setSelection(selection);
+  }
+
   const { dragging } = placement;
-  const additions =
-    dragging && Array.from(dragging.ids, (courseId) => ({ courseId }));
-  const summers = terms
-    .filter((term) => term >= start && term.endsWith('05'))
-    .slice(0, 6);
-  const available = summers.filter(
-    (term) => !semesters.has(term) && !breaks.includes(term),
-  );
+  const drop =
+    dragging?.target && !semesters.has(dragging.target.term)
+      ? studyLoad(
+          Array.from(dragging.ids, (courseId) => ({ courseId })),
+          workloads,
+        ).label
+      : undefined;
+  const action: CellAction =
+    dragging || !change
+      ? { kind: 'view' }
+      : mode === 'loads'
+        ? { kind: mode, setCount }
+        : mode === 'breaks'
+          ? { kind: mode, toggle }
+          : {
+              kind: 'view',
+              edit: (term, button) => open({ kind: 'term', term }, button),
+            };
+  const available =
+    mode === 'breaks'
+      ? rows
+          .map((value) => `${value}05`)
+          .filter(
+            (term) =>
+              term >= result.from &&
+              !semesters.has(term) &&
+              !isOff(study, term),
+          )
+      : [];
+
+  function addYear() {
+    if (nextYear) setThrough(nextYear);
+  }
 
   return (
     <section className={styles.map} aria-label='Program timeline'>
       <div className={styles.mapHeader}>
-        <div aria-live='polite' aria-atomic='true'>
-          <h3>
-            {remaining ? 'Estimated finish' : 'Requirements covered'}:{' '}
-            <span>{finish ? getTermLabel(finish) : 'Beyond Fall 2099'}</span>
-          </h3>
-          <p>
-            {completed} of {total} courses complete · {matched - completed}{' '}
-            planned · {remaining} to place
-            {finish &&
-              ` · ${active} study ${active === 1 ? 'term' : 'terms'} left`}
-          </p>
-        </div>
-        {edit && (
-          <div className={styles.mapControls}>
-            <label>
-              Starting semester
-              <select
-                value={start}
-                onChange={(event) => {
-                  const next = event.currentTarget.value;
-                  edit(
-                    { ...study, start: next },
-                    `Start set to ${getTermLabel(next)}. Existing courses and breaks kept.`,
-                  );
-                }}
-              >
-                {startOptions}
-              </select>
-            </label>
-            <label>
-              Study pace
-              <select
-                value={pace}
-                onChange={(event) => {
-                  const next = Number(event.currentTarget.value);
-                  if (next === 1 || next === 2 || next === 3)
-                    edit(
-                      { ...study, pace: next },
-                      'Study pace updated. Courses kept.',
-                    );
-                }}
-              >
-                <option value='1'>1 course / term</option>
-                <option value='2'>2 courses / term</option>
-                <option value='3'>3 courses / term</option>
-              </select>
-            </label>
+        <div className={styles.timelineHeading}>
+          <div>
+            <h2 id='semesters' tabIndex={-1} className={tools.sectionTitle}>
+              Semester plan
+            </h2>
+            <p className={styles.caption}>
+              {completed} of {total} courses complete · {matched - completed}{' '}
+              planned · {remaining} to place
+            </p>
           </div>
-        )}
+          <button
+            type='button'
+            onClick={() => document.getElementById('requirements')?.focus()}
+          >
+            <IconListCheck aria-hidden size={18} /> Requirements
+          </button>
+          <button type='button' className={styles.find} onClick={browse}>
+            Find a course
+          </button>
+        </div>
+        <div
+          className={styles.mapSummary}
+          aria-live='polite'
+          aria-atomic='true'
+        >
+          <div className={styles.mapStats}>
+            <span>
+              <b>
+                {matched}
+                <small> / {total}</small>
+              </b>{' '}
+              courses
+            </span>
+            <span>
+              <b>{active}</b> study {active === 1 ? 'term' : 'terms'} left
+            </span>
+            <span>
+              <b>{breaksTaken}</b> {breaksTaken === 1 ? 'term' : 'terms'} off
+            </span>
+            <span>
+              <b>{span}</b> {span === 1 ? 'year' : 'years'}
+            </span>
+          </div>
+          <h3 className={styles.mapFinish}>
+            <IconSchool size={30} aria-hidden />
+            <span>
+              {remaining ? 'Estimated finish' : 'Requirements covered'}:{' '}
+              <strong>
+                {finish ? getTermLabel(finish) : 'Beyond Fall 2099'}
+              </strong>
+            </span>
+          </h3>
+        </div>
       </div>
-      <p className={edit ? styles.printOnly : styles.caption}>
+      <p className={change ? styles.printOnly : styles.caption}>
         Start: {getTermLabel(start)} · Pace: {pace}{' '}
         {pace === 1 ? 'course' : 'courses'} per term
         {targets && (
@@ -145,183 +257,241 @@ export default function ProgramMap({
             {targetTerms
               .map(
                 (term) =>
-                  `${getTermLabel(term)}: ${targets[term]}${breaks.includes(term) ? ' (off)' : ''}`,
+                  `${getTermLabel(term)}: ${targets[term]}${isOff(study, term) ? ' (off)' : ''}`,
               )
               .join(' · ')}
           </>
         )}
       </p>
-      {!edit && (
+      {!change && (
         <p className={styles.caption}>
           Use a browser plan to set your start, pace and semesters off.
         </p>
       )}
-      <div className={styles.mapBar}>
-        <p className={styles.caption}>
-          {mode === 'breaks' &&
-            'Select an open term to take it off, or an off term to reopen it. Move courses first.'}
-          {mode === 'view' &&
-            'Choose a semester to view it. Open terms are available, not breaks.'}
-          {mode === 'loads' &&
-            `Choose counts in the grid or apply a pattern. Auto follows your study pace (${pace}). Other counts stay fixed.`}
-        </p>
-        {edit && (
-          <button
-            type='button'
-            aria-pressed={mode === 'loads'}
-            onClick={() => setMode(mode === 'loads' ? 'view' : 'loads')}
+      <div className={styles.calendar}>
+        <div className={styles.mapBar}>
+          <div
+            className={styles.viewMode}
+            role='group'
+            aria-label='Timeline view'
           >
-            {mode === 'loads' ? 'Done editing loads' : 'Edit course loads'}
-          </button>
+            <button
+              type='button'
+              aria-pressed={!detailed}
+              onClick={() => setDetailed(false)}
+            >
+              <IconLayoutGrid size={16} aria-hidden /> Compact
+            </button>
+            <button
+              type='button'
+              aria-pressed={detailed}
+              onClick={() => setDetailed(true)}
+            >
+              <IconList size={17} aria-hidden /> Detailed
+            </button>
+          </div>
+          {change && (
+            <>
+              <button
+                type='button'
+                role='switch'
+                className={styles.skip}
+                aria-checked={!!study.skipSummers}
+                onClick={() => {
+                  const skip = !study.skipSummers;
+                  const next = scheduleEdit(plan, study, current, {
+                    kind: 'summers',
+                    skip,
+                  });
+                  if (!next) return setFailedPlan(plan);
+                  setFailedPlan(undefined);
+                  change(
+                    next,
+                    skip ? 'Skipping summers.' : 'Summer study available.',
+                  );
+                }}
+              >
+                <span aria-hidden /> Skip summers
+              </button>
+              <div className={styles.actions}>
+                <button
+                  type='button'
+                  aria-pressed={mode === 'loads'}
+                  onClick={() => setMode(mode === 'loads' ? 'view' : 'loads')}
+                >
+                  {mode === 'loads'
+                    ? 'Done editing loads'
+                    : 'Edit course loads'}
+                </button>
+                <button
+                  type='button'
+                  aria-pressed={mode === 'breaks'}
+                  onClick={() => setMode(mode === 'breaks' ? 'view' : 'breaks')}
+                >
+                  {mode === 'breaks' ? 'Done editing breaks' : 'Edit breaks'}
+                </button>
+              </div>
+            </>
+          )}
+          <div className={styles.mapActions}>
+            <button type='button' disabled={!undo} onClick={undo}>
+              <IconArrowBackUp size={18} aria-hidden /> Undo
+            </button>
+            <button type='button' disabled={!nextYear} onClick={addYear}>
+              <IconPlus size={17} aria-hidden /> Add year
+            </button>
+            {actions && <div className={styles.mapShare}>{actions}</div>}
+          </div>
+        </div>
+        {failedPlan === plan && (
+          <p className={styles.notice} role='alert'>
+            Cannot reschedule summers without moving past or completed courses
+            or going beyond Fall 2099.
+          </p>
         )}
-        {edit && (
-          <button
-            type='button'
-            aria-pressed={mode === 'breaks'}
-            onClick={() => setMode(mode === 'breaks' ? 'view' : 'breaks')}
-          >
-            {mode === 'breaks' ? 'Done editing breaks' : 'Edit breaks'}
-          </button>
+        {change && mode === 'breaks' && (
+          <div className={styles.mapBar}>
+            <p className={styles.caption}>
+              Select an open term to take it off, or an off term to reopen it.
+              Move courses first.
+            </p>
+            {available.length > 0 && (
+              <button
+                type='button'
+                onClick={() => {
+                  const next = available.reduce(
+                    (result, term) =>
+                      toggleBreak(result, result.study ?? study, term),
+                    plan,
+                  );
+                  change(
+                    next,
+                    `${available.length} open summers marked off. Courses kept.`,
+                  );
+                }}
+              >
+                Take open summers off through {lastYear}
+              </button>
+            )}
+          </div>
         )}
-        {edit && mode === 'breaks' && available.length > 0 && (
-          <button
-            type='button'
-            onClick={() =>
-              edit(
-                { ...study, breaks: [...breaks, ...available].sort() },
-                `${available.length} open summers marked off. Courses kept.`,
-              )
-            }
-          >
-            Take open summers off through {summers.at(-1)?.slice(0, 4)}
-          </button>
+        {change && mode === 'loads' && (
+          <div className={styles.mapBar}>
+            <p className={styles.caption}>
+              Choose counts in the grid or apply a pattern. Auto follows your
+              study pace ({pace}). Other counts stay fixed.
+            </p>
+            <CoursePattern
+              key={start}
+              study={study}
+              calendar={result}
+              forecast={(candidate) =>
+                project(plan, progress, candidate, current)
+              }
+              edit={edit}
+            />
+          </div>
         )}
+        <div className={styles.grid}>
+          <div className={styles.mapRow}>
+            <strong>Year</strong>
+            {seasonHeaders.map(({ label, icon: Icon, theme }) => (
+              <strong key={label} className={theme}>
+                <Icon size={18} aria-hidden /> {label}
+              </strong>
+            ))}
+          </div>
+          {rows.map((value) => {
+            const off = seasons.every((code) => isOff(study, value + code));
+            const yearAction = (button: HTMLButtonElement) =>
+              change
+                ? open({ kind: 'year', year: value, off: !off }, button)
+                : jump(value + seasons[0]);
+            return (
+              <div
+                className={styles.mapRow}
+                key={value}
+                data-current={year === value}
+              >
+                <button
+                  type='button'
+                  id={`year-${value}`}
+                  aria-label={`${change ? 'Edit' : 'View'} ${value}`}
+                  aria-haspopup={change ? 'dialog' : undefined}
+                  className={styles.mapYear}
+                  onClick={(event) => yearAction(event.currentTarget)}
+                >
+                  {value}
+                  {change && <IconChevronDown size={14} aria-hidden />}
+                </button>
+                {off && change && mode === 'view' ? (
+                  <button
+                    type='button'
+                    className={styles.yearBreak}
+                    aria-label={`Full year off, ${value}`}
+                    aria-haspopup='dialog'
+                    onClick={(event) => yearAction(event.currentTarget)}
+                  >
+                    <IconMoon size={18} aria-hidden />
+                    Full year off <span>Spring, summer and fall</span>
+                  </button>
+                ) : (
+                  seasons.map((code, index) => {
+                    const term = value + code;
+                    return (
+                      <SemesterCell
+                        key={term}
+                        {...{
+                          term,
+                          study,
+                          workloads,
+                          target,
+                          detailed,
+                          action,
+                          jump,
+                        }}
+                        season={seasonHeaders[index]}
+                        semester={semesters.get(term)}
+                        forecast={projected.get(term)}
+                        excess={-result.capacity(term)}
+                        drop={
+                          dragging?.target?.term === term ? drop : undefined
+                        }
+                      />
+                    );
+                  })
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className={styles.mapFooter}>
+          {nextYear && (
+            <button type='button' onClick={addYear}>
+              <IconPlus size={17} aria-hidden /> Add {nextYear}
+            </button>
+          )}
+          <p className={styles.caption}>
+            {change && mode === 'view'
+              ? 'Select a semester to change its course count or take a break.'
+              : 'Choose a semester to view its courses.'}
+          </p>
+        </div>
       </div>
-      {edit && mode === 'loads' && (
-        <CoursePattern
-          key={start}
-          study={study}
-          calendar={result}
-          forecast={(candidate) => project(plan, progress, candidate, current)}
-          edit={edit}
+      {selection && change && (
+        <ScheduleDialog
+          {...{ selection, plan, study, current, workloads, change, jump }}
+          semester={
+            selection.kind === 'term'
+              ? semesters.get(selection.term)
+              : undefined
+          }
+          close={() => setSelection(undefined)}
         />
       )}
-      <div className={styles.grid}>
-        <div className={styles.mapRow}>
-          <span />
-          <strong className={styles.spring}>Spring</strong>
-          <strong className={styles.summer}>Summer</strong>
-          <strong className={styles.fall}>Fall</strong>
-        </div>
-        {rows.map((value, index) => (
-          <div
-            className={styles.mapRow}
-            key={value}
-            data-current={year === value}
-          >
-            <strong>
-              {index > 0 && Number(value) > Number(rows[index - 1]) + 1 && (
-                <small>…</small>
-              )}
-              {value}
-            </strong>
-            {seasons.map((code) => {
-              const term = value + code;
-              const label = getTermLabel(term);
-              const items = semesters.get(term)?.items ?? [];
-              const done = items.filter((item) => item.completed).length;
-              const planned = items.length - done;
-              const off = breaks.includes(term);
-              const forecast = projected.get(term);
-              const placed = [
-                done && `${done} done`,
-                planned && `${planned} planned`,
-              ]
-                .filter(Boolean)
-                .join(' · ');
-              const unfilled = forecast ? `${forecast} to place` : '';
-              const status =
-                placed ||
-                unfilled ||
-                (off ? 'Off' : term < start ? 'Before start' : 'Open');
-              const mixed = placed && unfilled;
-              const custom = targets?.[term];
-              const excess = -result.capacity(term);
-              const load =
-                custom || excess > 0
-                  ? `${custom && (off || done) ? 'Saved' : 'Goal'} ${custom ?? pace}`
-                  : '';
-              const over = excess > 0 ? `Over by ${excess}` : '';
-              const summary = [status, mixed && unfilled, load, over]
-                .filter(Boolean)
-                .join(', ');
-              if (edit && mode === 'loads' && !off && !done && !dragging) {
-                return (
-                  <label key={term} className={styles.courseLoad}>
-                    <select
-                      aria-label={`Course count for ${label}`}
-                      aria-describedby={`load-${term}`}
-                      value={custom ?? ''}
-                      onChange={(event) =>
-                        setCount(term, Number(event.currentTarget.value))
-                      }
-                    >
-                      <option value=''>Auto</option>
-                      <option value='1'>1</option>
-                      <option value='2'>2</option>
-                      <option value='3'>3</option>
-                    </select>
-                    <span id={`load-${term}`}>
-                      {status}
-                      {mixed && ` · ${unfilled}`}
-                      {over && ` · ${over}`}
-                    </span>
-                  </label>
-                );
-              }
-              const action =
-                mode === 'breaks' && edit
-                  ? off
-                    ? 'Reopen'
-                    : items.length
-                      ? 'View courses to move in'
-                      : 'Take off'
-                  : 'View';
-              const drop = dragging?.target?.term === term && !items.length;
-              return (
-                <button
-                  key={term}
-                  type='button'
-                  data-open-term={!off && !items.length ? term : undefined}
-                  data-drop-target={drop || undefined}
-                  data-state={off ? 'off' : items.length ? 'occupied' : 'open'}
-                  data-forecast={forecast}
-                  aria-label={`${action} ${label}: ${summary}`}
-                  onClick={() => {
-                    if (!edit || mode !== 'breaks' || items.length)
-                      return jump(term);
-                    const next = toggleBreak(plan, study, term);
-                    if (next.study)
-                      edit(
-                        next.study,
-                        `${label} ${off ? 'reopened' : 'marked off'}.`,
-                      );
-                  }}
-                >
-                  {drop && additions
-                    ? `Drop · ${studyLoad(additions, workloads).label}`
-                    : status}
-                  {mixed && <span>{unfilled}</span>}
-                  {load && <strong className={styles.goal}>{load}</strong>}
-                  {over && <span>{over}</span>}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
       <p className={styles.caption}>
-        “To place” shows projected spots, not scheduled courses. Estimates cover
+        <b>Open</b> leaves room for a course. <b>Off</b> reserves a break. “To
+        place” shows projected spots, not scheduled courses. Estimates cover
         requirements, not graduation or registration.
       </p>
       {plan.items.some((item) => item.term < current && !item.completed) && (

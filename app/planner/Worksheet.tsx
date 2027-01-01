@@ -1,8 +1,13 @@
-import { IconListCheck } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import ProgramMap from './ProgramMap';
-import { firstPlacement, studySettings, years, type Study } from './_lib/study';
-import tools from '@/components/StudentTools.module.css';
+import {
+  firstPlacement,
+  isOff,
+  studySettings,
+  terms,
+  years,
+  type Study,
+} from './_lib/study';
 import type { TuitionSchedule } from '@/lib/studentResources';
 import { programs as labels, residencies } from '../costs/format';
 import type { Residency } from '../costs/pricing';
@@ -17,6 +22,12 @@ import { usePlacement } from './usePlacement';
 import CoursePicker from './CoursePicker';
 import PlanCost, { pricePlan } from './PlanCost';
 import styles from './planner.module.css';
+
+const startOptions = terms.map((term) => (
+  <option key={term} value={term}>
+    {getTermLabel(term)}
+  </option>
+));
 
 export type PlannerData = {
   schedule: TuitionSchedule | null;
@@ -111,7 +122,7 @@ function ProgramPlan({
 
   function change(next: Plan, announcement: string) {
     if (next === plan) return;
-    if (next.study?.breaks.includes(preferred)) setPreferred('');
+    if (isOff(next.study, preferred)) setPreferred('');
     setPrevious(plan);
     const preserveStart =
       browserPlan &&
@@ -171,6 +182,16 @@ function ProgramPlan({
     change({ ...plan, study: next }, announcement);
   }
 
+  function undo() {
+    if (!previous) return;
+    close(null);
+    placement.clear();
+    update(previous);
+    setPrevious(undefined);
+    setMessage('Last change undone.');
+    document.getElementById('semesters')?.focus({ preventScroll: true });
+  }
+
   function setTarget(value: number) {
     if (value !== target)
       change(
@@ -197,13 +218,6 @@ function ProgramPlan({
 
   return (
     <>
-      <button
-        type='button'
-        className={`${styles.primary} ${styles.find}`}
-        onClick={() => browse()}
-      >
-        Find a course
-      </button>
       <div className={styles.settings}>
         <div className={styles.pair}>
           {switchProgram ? (
@@ -247,6 +261,43 @@ function ProgramPlan({
             </select>
           </label>
         </div>
+        {browserPlan && (
+          <div className={styles.mapControls}>
+            <label>
+              Starting semester
+              <select
+                value={study.start}
+                onChange={(event) => {
+                  const start = event.currentTarget.value;
+                  editStudy(
+                    { ...study, start },
+                    `Start set to ${getTermLabel(start)}. Existing courses and breaks kept.`,
+                  );
+                }}
+              >
+                {startOptions}
+              </select>
+            </label>
+            <label>
+              Study pace
+              <select
+                value={study.pace}
+                onChange={(event) => {
+                  const pace = Number(event.currentTarget.value);
+                  if (pace === 1 || pace === 2 || pace === 3)
+                    editStudy(
+                      { ...study, pace },
+                      'Study pace updated. Courses kept.',
+                    );
+                }}
+              >
+                <option value='1'>1 course / term</option>
+                <option value='2'>2 courses / term</option>
+                <option value='3'>3 courses / term</option>
+              </select>
+            </label>
+          </div>
+        )}
         <CreditKey progress={progress} credits={program.credits} />
       </div>
       <p className={styles.printOnly}>
@@ -258,42 +309,33 @@ function ProgramPlan({
       <section
         aria-labelledby='semesters'
         onKeyDown={(event) => {
-          if (event.key === 'Escape' && course && !placement.choosing) cancel();
+          if (
+            event.key === 'Escape' &&
+            event.target instanceof Node &&
+            event.currentTarget.contains(event.target) &&
+            course &&
+            !placement.choosing
+          )
+            cancel();
         }}
       >
-        <div className={styles.timelineHeading}>
-          <h2 id='semesters' className={tools.sectionTitle}>
-            Semester plan
-          </h2>
-          <div className={styles.actions}>
-            <button
-              type='button'
-              onClick={() => document.getElementById('requirements')?.focus()}
-            >
-              <IconListCheck aria-hidden size={18} /> Requirements
-            </button>
-            <button
-              type='button'
-              disabled={!previous}
-              onClick={() => {
-                if (!previous) return;
-                close(heading.current);
-                placement.clear();
-                update(previous);
-                setPrevious(undefined);
-                setMessage('Last change undone.');
-                heading.current?.focus();
-              }}
-            >
-              Undo
-            </button>
-          </div>
-        </div>
         <div ref={placement.timeline}>
           <ProgramMap
-            {...{ plan, progress, study, year, estimate, workloads, placement }}
+            {...{
+              plan,
+              progress,
+              study,
+              year,
+              estimate,
+              workloads,
+              target,
+              placement,
+              actions,
+            }}
             current={calendar.current}
-            edit={browserPlan ? editStudy : undefined}
+            change={browserPlan ? change : undefined}
+            undo={previous ? undo : undefined}
+            browse={() => browse()}
             jump={(term) => {
               changeYear(term.slice(0, 4));
               setJumpTo(term);
@@ -521,7 +563,6 @@ function ProgramPlan({
           residency={residency}
         />
         <div className={styles.tools}>
-          {actions}
           <button type='button' onClick={() => window.print()}>
             Print plan
           </button>

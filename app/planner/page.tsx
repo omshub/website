@@ -40,11 +40,9 @@ export default async function PlannerPage() {
   return (
     <div className={`${tools.workspace} ${styles.page}`}>
       <header className={styles.masthead}>
-        <h1 className={tools.title}>Degree planner</h1>
-        <p className={tools.subtitle}>
-          Compare semesters and check your degree requirements. No account
-          required.
-        </p>
+        <h1 id='planner-title' tabIndex={-1} className={tools.title}>
+          Degree planner
+        </h1>
       </header>
       {resources === undefined ? (
         <BrowserPlanner />

@@ -8,7 +8,7 @@ import type { Residency } from '../costs/pricing';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import type { Plan } from './_lib';
 import { gaps, place } from './_lib/placement';
-import { terms } from './_lib/study';
+import { isOff, terms } from './_lib/study';
 import { studyLoad, type Workloads } from './_lib/workload';
 import { pricePlan } from './PlanCost';
 import { catalog } from './storage';
@@ -39,7 +39,7 @@ export function ChooseSpot({
   first,
 }: Omit<Props, 'samePlace'> & { first: string }) {
   const [term, setTerm] = useState(() => {
-    const open = terms.filter((value) => !plan.study?.breaks.includes(value));
+    const open = terms.filter((value) => !isOff(plan.study, value));
     return (
       (open.includes(preferred) && preferred) ||
       open.find((value) => value.slice(0, 4) >= year) ||
@@ -97,16 +97,15 @@ export function ChooseSpot({
               setBefore('');
             }}
           >
-            {terms.map((value) => (
-              <option
-                key={value}
-                value={value}
-                disabled={plan.study?.breaks.includes(value)}
-              >
-                {getTermLabel(value)}
-                {plan.study?.breaks.includes(value) ? ' · Off' : ''}
-              </option>
-            ))}
+            {terms.map((value) => {
+              const off = isOff(plan.study, value);
+              return (
+                <option key={value} value={value} disabled={off}>
+                  {getTermLabel(value)}
+                  {off ? ' · Off' : ''}
+                </option>
+              );
+            })}
           </select>
         </label>
         <div>
@@ -134,7 +133,7 @@ export function ChooseSpot({
           )}
         </div>
         <p aria-live='polite'>
-          {!term || plan.study?.breaks.includes(term)
+          {!term || isOff(plan.study, term)
             ? 'Reopen a semester before placing courses.'
             : next === plan
               ? 'Already in this position.'

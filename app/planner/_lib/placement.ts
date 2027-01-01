@@ -1,5 +1,5 @@
 import { courses, programs, type Plan, type PlanItem } from './index';
-import { terms } from './study';
+import { isOff, terms } from './study';
 
 export type DropTarget = { term: string; index: number };
 
@@ -14,12 +14,7 @@ export function place(
   const track = programs[plan.program].tracks.find(
     ({ id }) => id === plan.track,
   );
-  if (
-    !track ||
-    !ids.size ||
-    !terms.includes(term) ||
-    plan.study?.breaks.includes(term)
-  )
+  if (!track || !ids.size || !terms.includes(term) || isOff(plan.study, term))
     return plan;
   const moving: PlanItem[] = [];
   const remaining: PlanItem[] = [];
