@@ -14,6 +14,10 @@ import {
 import { loadUtilities } from '@/lib/testUtilities';
 import CourseContent from './CourseContent';
 
+jest.mock('@/lib/compareSelection', () => ({
+  ...jest.requireActual('@/lib/compareSelection'),
+  COURSE_COMPARE_ENABLED: true,
+}));
 jest.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ user: null, loading: false }),
 }));

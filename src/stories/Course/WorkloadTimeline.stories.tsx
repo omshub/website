@@ -1,16 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { Paper } from '@mantine/core';
 import WorkloadTimeline from '../../../app/course/[courseid]/_components/WorkloadTimeline';
-import { WorkloadPanel } from '../../../app/course/[courseid]/_components/WorkloadReading';
 
 const meta = {
   title: 'Course/WorkloadTimeline',
   component: WorkloadTimeline,
   render: (args) => (
-    <Paper className='mx-auto max-w-[42rem] overflow-hidden' withBorder>
-      <WorkloadPanel title='Weekly workload (synthetic course data)'>
-        <WorkloadTimeline {...args} />
-      </WorkloadPanel>
+    <Paper className='mx-auto max-w-[69.25rem]' withBorder>
+      <WorkloadTimeline {...args} />
     </Paper>
   ),
 } satisfies Meta<typeof WorkloadTimeline>;
@@ -36,8 +33,6 @@ export const SyntheticCourse: Story = {
         responses: 37,
       },
     ],
-    averageHours: '12.00',
-    review: { hours: '11.0', count: 16 },
     reports: {
       [2024 * 3 + 2]: [[8, 2]],
       [2025 * 3]: [
@@ -49,6 +44,38 @@ export const SyntheticCourse: Story = {
         [16, 1],
       ],
       [2026 * 3]: [[18, 1]],
+    },
+  },
+};
+
+export const SingleSemester: Story = {
+  args: {
+    terms: [
+      {
+        term: 'Fall 2023',
+        slot: 2023 * 3 + 2,
+        section: 'O01',
+        hours: 0,
+        responses: 48,
+      },
+    ],
+    reports: null,
+  },
+};
+
+export const DenseHistory: Story = {
+  args: {
+    terms: SyntheticCourse.args.terms,
+    reports: {
+      [2014 * 3 + 2]: [[0, 1]],
+      [2016 * 3]: [[50, 1]],
+      [2020 * 3 + 1]: [
+        [10, 12],
+        [20, 41],
+        [30, 6],
+      ],
+      [2025 * 3 + 2]: [[14, 10]],
+      [2026 * 3]: [[100, 1]],
     },
   },
 };

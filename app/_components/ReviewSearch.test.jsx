@@ -178,13 +178,28 @@ describe.each(['course', 'recent'])('%s reviews', (page) => {
   });
 });
 
+it('keeps review search usable without opening a shared comparison', () => {
+  window.history.replaceState(
+    null,
+    '',
+    '/course/CS-6250?compare=CS-6250,CS-6200',
+  );
+  try {
+    show('course');
+    expect(screen.getByLabelText('Search reviews')).toBeVisible();
+    expect(screen.queryByText('Compare courses')).toBeNull();
+    expect(global.fetch).not.toHaveBeenCalled();
+  } finally {
+    window.history.replaceState(null, '', '/');
+  }
+});
+
 it('keeps all course workload reports while paging and filtering review cards', async () => {
   const slot = 2019 * 3;
   const timeline = {
     terms: [
       { slot, term: 'Spring 2019', hours: 8, section: 'O01', responses: 15 },
     ],
-    averageHours: '8',
     reports: {
       [slot]: [
         [0, 1],
@@ -199,13 +214,11 @@ it('keeps all course workload reports while paging and filtering review cards', 
         initialReviews={[review]}
         initialHasMore
         totalReviewCount={9}
-        historicalWorkload={{ timeline, content: null }}
+        historicalWorkload={timeline}
       />
     </MantineProvider>,
   );
-  const selected = await screen.findByRole('status', {
-    name: 'Selected semester',
-  });
+  const summary = await screen.findByLabelText('Weekly workload summary');
   global.fetch.mockResolvedValueOnce(
     response({
       second: { ...review, reviewId: 'second', body: 'Group work' },
@@ -215,12 +228,12 @@ it('keeps all course workload reports while paging and filtering review cards', 
     fireEvent.click(screen.getByRole('button', { name: 'Load more reviews' })),
   );
   expect(screen.getByText('Group work')).toBeVisible();
-  expect(selected).toHaveTextContent('9 OMSHub reports');
+  expect(summary).toHaveTextContent(/Median\s*20 h/);
   global.fetch.mockResolvedValueOnce(response({}));
   await search('nothing');
   expect(screen.queryByRole('article')).toBeNull();
-  expect(selected).toHaveTextContent('20 × 8');
-  expect(selected).toHaveTextContent('Spring 2019');
+  expect(summary).toHaveTextContent(/Spring\s*20 h/);
+  expect(summary).toHaveTextContent(/Median\s*20 h/);
 });
 
 it('does not append a page from the previous query to new results', async () => {
