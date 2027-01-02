@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import MantineThemeProvider from '@/components/providers/MantineProvider';
+import { courseSpecializations } from '../../_components/coursePrograms';
 import ScheduleContent, {
   compareScheduleSections,
   filterAndSortScheduleSections,
@@ -205,14 +206,6 @@ const specializations = {
   },
 };
 
-const programs = {
-  cs: {
-    programId: 'cs',
-    name: 'Computer Science',
-    url: 'https://example.test/cs',
-  },
-};
-
 const courseStats = {
   'CS-6035': {
     numReviews: 10,
@@ -243,6 +236,7 @@ const courseStats = {
 type TestSection = {
   crn: string;
   courseId: string;
+  catalogued: boolean;
   name: string;
   aliases: string[];
   instructor: string;
@@ -264,6 +258,7 @@ const section = (
 ): TestSection => ({
   crn: `crn-${courseId}`,
   courseId,
+  catalogued: true,
   name: metadata[courseId as keyof typeof metadata].name,
   aliases: metadata[courseId as keyof typeof metadata].aliases,
   instructor: 'Instructor',
@@ -379,13 +374,6 @@ const setupFetch = () => {
           json: async () => specializations,
         });
       }
-      if (url.endsWith('/static/programs.json')) {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: async () => programs,
-        });
-      }
       return Promise.resolve({ ok: false, status: 404 });
     });
   global.fetch = fetchMock as unknown as typeof fetch;
@@ -395,7 +383,10 @@ const setupFetch = () => {
 const renderSchedule = async (stats = courseStats) => {
   render(
     <MantineThemeProvider>
-      <ScheduleContent courseStats={stats} />
+      <ScheduleContent
+        courseStats={stats}
+        specializations={courseSpecializations}
+      />
     </MantineThemeProvider>,
   );
   await screen.findByText('CS-6035');
@@ -562,11 +553,11 @@ describe('schedule sorting and foundational filtering', () => {
       expect(visibleCourseIds()).toEqual(['CS-6035', 'CS-6200']),
     );
 
-    const select = screen.getByPlaceholderText('All Courses');
+    const select = screen.getByRole('combobox', { name: 'Specialization' });
     fireEvent.mouseDown(select);
     fireEvent.click(select);
     const option = await screen.findByRole('option', {
-      name: 'Computer Science - Test Track',
+      name: 'Test Track',
     });
     fireEvent.click(option);
 

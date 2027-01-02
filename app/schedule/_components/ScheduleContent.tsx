@@ -33,7 +33,6 @@ import {
   IconListCheck,
   IconSchool,
   IconAlertCircle,
-  IconBriefcase,
   IconStar,
   IconBookmark,
   IconCopy,
@@ -56,15 +55,25 @@ import {
   tableHeadClass,
   Workload,
 } from '../../_components/CourseTableCells';
+import { programNames, programs } from '../../costs/format';
+import type { Program } from '../../costs/pricing';
 import HeroStat from '../../_components/HeroStat';
 import PageIntro from '../../_components/PageIntro';
 import PageState from '../../_components/PageState';
+import SpecializationSelect from '../../_components/SpecializationSelect';
+import ScheduleDelayIcon from './ScheduleDelayIcon';
+import {
+  getSpecializationCourses,
+  mergeSpecializations,
+  resolveSpecialization,
+  type Specialization,
+  type SpecializationMap,
+} from '../../_components/specializations';
 import {
   formatPublishedTimestamp,
   getCourseCatalog,
   getCourseStats,
   getLatestPublishedTimestamp,
-  getPrograms,
   getPublishedTermsIndex,
   getRegistrationWindows,
   getSpecializations,
@@ -74,7 +83,7 @@ import {
   type PublishedTermsResult,
   type TermSnapshot,
 } from '@/lib/courseData';
-import { isScheduleOffering } from '../_lib/offering';
+import { isScheduleOffering, sectionProgram } from '../_lib/offering';
 import { watchSchedule } from '../_lib/watchSchedule';
 import {
   saveScheduleReturnState,
@@ -88,7 +97,6 @@ import {
   getRegistrationStatus as getRegistrationCalendarStatus,
   getScheduleSemesterOptions,
   getTermLabel,
-  type SemesterOption,
 } from '../_lib/semesters';
 
 // Decode HTML entities from API data
@@ -101,8 +109,21 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&amp;/g, '&');
 }
 
-type ScheduleIndexState =
-  PublishedTermsResult | { status: 'unavailable'; error: string };
+function OverdueCheck({ lastChecked }: { lastChecked: string }) {
+  const [overdue, setOverdue] = useState(false);
+
+  useEffect(() => {
+    const remaining = Date.parse(lastChecked) + 75 * 60_000 - Date.now();
+    if (remaining < 0) {
+      setOverdue(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setOverdue(true), remaining + 1);
+    return () => window.clearTimeout(timer);
+  }, [lastChecked]);
+
+  return overdue ? <ScheduleDelayIcon /> : null;
+}
 
 interface ScheduleNotice {
   title: string;
@@ -126,39 +147,11 @@ interface CourseMetadataMap {
   [courseId: string]: CourseMetadata;
 }
 
-// Specialization types
-interface CoreCourseGroup {
-  name: string;
-  pickCount: number;
-  courseIds: string[];
-}
-
-interface Specialization {
-  specializationId: string;
-  name: string;
-  programId: string;
-  coreCourses?: CoreCourseGroup[];
-  electiveCourseIds?: string[];
-}
-
-interface SpecializationMap {
-  [specId: string]: Specialization;
-}
-
-interface Program {
-  programId: string;
-  name: string;
-  url: string;
-}
-
-interface ProgramMap {
-  [programId: string]: Program;
-}
-
 // Processed section for display
 interface CourseSection {
   crn: string;
   courseId: string;
+  catalogued: boolean;
   name: string;
   aliases: string[];
   instructor: string;
@@ -185,6 +178,7 @@ interface GroupedScheduleSections {
 interface ScheduleContentProps {
   courseStats?: TCourseStats;
   initialData?: InitialScheduleData;
+  specializations?: SpecializationMap;
 }
 
 interface LoadedSchedule {
@@ -199,10 +193,12 @@ function hasMissingOffering(
   catalog?: CourseMetadataMap,
 ) {
   for (const id in snapshot.courses) {
+    const course = snapshot.courses[id];
     if (
       !Object.hasOwn(previous, id) &&
       (!catalog || (catalog[id] && !catalog[id].isDeprecated)) &&
-      isScheduleOffering(id, snapshot.courses[id])
+      isScheduleOffering(id, course) &&
+      !course.name?.trim()
     )
       return true;
   }
@@ -213,6 +209,7 @@ export function buildScheduleSections(
   metadata: TPayloadCoursesDataStatic,
   snapshot: { courses: Record<string, unknown> },
   courseStats: TCourseStats,
+  program: Program,
 ): CourseSection[] {
   const metadataMap: CourseMetadataMap = metadata;
   const combinedSections: CourseSection[] = [];
@@ -220,27 +217,29 @@ export function buildScheduleSections(
   for (const [courseId, rawCourseData] of Object.entries(snapshot.courses)) {
     if (!isScheduleOffering(courseId, rawCourseData)) continue;
 
-    const courseInfo = metadataMap[courseId];
-    if (!courseInfo || courseInfo.isDeprecated) {
-      continue;
-    }
+    // OSCAR can still offer sections after a course's review page retires.
+    const entry = metadataMap[courseId];
+    const courseInfo = entry?.isDeprecated ? undefined : entry;
+    if (!courseInfo && !rawCourseData.name?.trim()) continue;
+    const stats = courseInfo ? courseStats[courseId as TCourseId] : undefined;
     for (const section of rawCourseData.sections) {
-      const stats = courseStats[courseId as TCourseId];
+      if (sectionProgram(section.sectionNumber) !== program) continue;
       combinedSections.push({
         crn: section.crn,
         courseId,
+        catalogued: Boolean(courseInfo),
         name: decodeHtmlEntities(
-          courseInfo.name || rawCourseData.name || courseId,
+          courseInfo?.name || rawCourseData.name || courseId,
         ),
-        aliases: courseInfo.aliases || [],
+        aliases: courseInfo?.aliases || [],
         instructor: section.instructor || 'TBA',
         sectionNumber: section.sectionNumber,
         capacity: section.capacity,
         enrolled: section.enrolled,
         seatsAvailable: section.seatsAvailable,
         waitlist: section.waitCount || 0,
-        url: courseInfo.url || null,
-        isFoundational: Boolean(courseInfo.isFoundational),
+        url: courseInfo?.url || null,
+        isFoundational: program === 'cs' && Boolean(courseInfo?.isFoundational),
         avgDifficulty: stats?.avgDifficulty ?? null,
         avgWorkload: stats?.avgWorkload ?? null,
         avgOverall: stats?.avgOverall ?? null,
@@ -421,37 +420,52 @@ export function filterAndSortScheduleSections(
     .map((item) => item.section);
 }
 
+function countCourses(sections: CourseSection[]) {
+  if (!sections.length) return 0;
+  const ids = new Set<string>();
+  for (const section of sections) ids.add(section.courseId);
+  return ids.size;
+}
+
 const emptyStats: TCourseStats = {};
+const emptySpecializations: SpecializationMap = {};
 
 export default function ScheduleContent({
   courseStats = emptyStats,
   initialData,
+  specializations: curriculum = emptySpecializations,
 }: ScheduleContentProps) {
   const pastSemesters = useMemo(() => getPastSemesters(), []);
   const initialActiveSemester = getInitialActiveSemester(pastSemesters);
   const initialSnapshot = initialData?.snapshot ?? null;
   const initialTerm = initialSnapshot?.term ?? '';
   const initialPublishedTerms = initialData?.publishedTerms ?? null;
-  const initialSemesters = useMemo(() => {
-    if (initialPublishedTerms && initialPublishedTerms.terms.length > 0) {
-      return initialPublishedTerms.terms.map((term) => ({
-        value: term.term,
-        label: term.termName || getTermLabel(term.term),
+  const [published, setPublished] = useState<PublishedTermsResult | null>(
+    initialPublishedTerms
+      ? { status: 'fresh', index: initialPublishedTerms }
+      : null,
+  );
+  const [fallbackTerm, setFallbackTerm] = useState(initialTerm);
+  const semesters = useMemo(() => {
+    if (published) {
+      return published.index.terms.map(({ term, termName }) => ({
+        value: term,
+        label: termName,
       }));
     }
-    if (
-      !initialTerm ||
-      pastSemesters.some((semester) => semester.value === initialTerm)
-    ) {
-      return pastSemesters;
-    }
-    return getScheduleSemesterOptions(pastSemesters, [initialTerm]);
-  }, [initialPublishedTerms, initialTerm, pastSemesters]);
-  const [semesters, setSemesters] = useState(initialSemesters);
+    return fallbackTerm
+      ? getScheduleSemesterOptions(pastSemesters, [fallbackTerm])
+      : pastSemesters;
+  }, [published, fallbackTerm, pastSemesters]);
   const [activeSemester, setActiveSemester] = useState(initialTerm);
-  const [latestAvailableSemester, setLatestAvailableSemester] = useState(
-    initialPublishedTerms?.terms[0]?.term || initialTerm,
+  const activeEntry = published?.index.terms.find(
+    ({ term }) => term === activeSemester,
   );
+  const unpublished = published?.status === 'fresh' && !activeEntry;
+  const latestAvailableSemester =
+    published?.index.terms[0]?.term || fallbackTerm;
+  const [program, setProgram] = useState<Program>('cs');
+  const programLabel = programNames[program];
   const [isDiscoveringSemester, setIsDiscoveringSemester] =
     useState(!initialSnapshot);
   const [searchQuery, setSearchQuery] = useState('');
@@ -475,20 +489,31 @@ export default function ScheduleContent({
       : null,
   );
   const [stale, setStale] = useState(false);
-  const lastUpdated = schedule?.snapshot.lastUpdated;
+  const displayedSchedule =
+    schedule?.snapshot.term === activeSemester ? schedule : null;
+  const lastUpdated = displayedSchedule?.snapshot.lastUpdated;
+  const lastChecked =
+    lastUpdated && lastUpdated === activeEntry?.lastUpdated
+      ? activeEntry.lastChecked
+      : undefined;
   const sections = useMemo(
     () =>
-      schedule
+      displayedSchedule
         ? buildScheduleSections(
-            schedule.metadata,
-            schedule.snapshot,
-            schedule.statsByCourse,
+            displayedSchedule.metadata,
+            displayedSchedule.snapshot,
+            displayedSchedule.statsByCourse,
+            program,
           )
         : [],
-    [schedule],
+    [displayedSchedule, program],
   );
-  const [specializations, setSpecializations] = useState<SpecializationMap>({});
-  const [programs, setPrograms] = useState<ProgramMap>({});
+  const [publishedSpecs, setPublishedSpecs] =
+    useState<SpecializationMap>(emptySpecializations);
+  const specializations = useMemo(
+    () => mergeSpecializations(curriculum, publishedSpecs),
+    [curriculum, publishedSpecs],
+  );
   const [selectedSpecialization, setSelectedSpecialization] = useState<
     string | null
   >(null);
@@ -498,19 +523,13 @@ export default function ScheduleContent({
   const [indexNotice, setIndexNotice] = useState<ScheduleNotice | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const userSelectedSemesterRef = useRef(false);
-  const filtersRef = useRef<HTMLDivElement>(null);
-  const publishedTermsRef = useRef<ScheduleIndexState | null>(
-    initialPublishedTerms
-      ? { status: 'fresh', index: initialPublishedTerms }
-      : null,
-  );
   const catalogPromiseRef = useRef<Promise<TPayloadCoursesDataStatic> | null>(
     null,
   );
-  const skipInitialTermFetchRef = useRef(
-    Boolean(initialSnapshot && initialData?.catalog),
-  );
-  const loading = dataState === 'idle' || dataState === 'loading';
+  const loading =
+    dataState === 'idle' ||
+    dataState === 'loading' ||
+    (dataState === 'ready' && !displayedSchedule);
 
   useEffect(() => {
     if (courseStats && Object.keys(courseStats).length > 0) {
@@ -527,6 +546,7 @@ export default function ScheduleContent({
       userSelectedSemesterRef.current = true;
       setActiveSemester(restored.term);
     }
+    setProgram(restored.program);
     setSearchQuery(restored.query);
     setShowFoundationalOnly(restored.foundationalOnly);
     setSelectedSpecialization(restored.specialization);
@@ -546,12 +566,7 @@ export default function ScheduleContent({
 
     void getSpecializations<SpecializationMap>()
       .then((data) => {
-        if (!cancelled) setSpecializations(data);
-      })
-      .catch(() => {});
-    void getPrograms<ProgramMap>()
-      .then((data) => {
-        if (!cancelled) setPrograms(data);
+        if (!cancelled) setPublishedSpecs(data);
       })
       .catch(() => {});
 
@@ -575,15 +590,12 @@ export default function ScheduleContent({
 
       setRegistrationCalendar(calendar);
 
-      let available: string[] = [];
-      let active = initialActiveSemester;
-      let nextSemesters: SemesterOption[];
-      let nextLatest: string;
+      let active: string;
       let notice: ScheduleNotice | null = null;
 
       if (indexOutcome.ok) {
         const result = indexOutcome.result;
-        publishedTermsRef.current = result;
+        setPublished(result);
 
         if (result.status === 'stale') {
           const latestTimestamp = formatPublishedTimestamp(
@@ -595,45 +607,27 @@ export default function ScheduleContent({
           };
         }
 
-        nextSemesters = result.index.terms.map((term) => ({
-          value: term.term,
-          label: term.termName || getTermLabel(term.term),
-        }));
-        available = result.index.terms
+        const available = result.index.terms
           .map((term) => term.term)
           .filter((term) => term > initialActiveSemester);
-        nextLatest = nextSemesters[0]?.value || initialActiveSemester;
         active = getRegistrationDefaultTerm(available, calendar);
-        if (!nextSemesters.some((semester) => semester.value === active)) {
-          active = nextSemesters[0]?.value || initialActiveSemester;
+        if (!result.index.terms.some(({ term }) => term === active)) {
+          active = result.index.terms[0].term;
         }
       } else {
         const errorMessage =
           indexOutcome.error instanceof Error
             ? indexOutcome.error.message
             : 'Unknown error';
-        publishedTermsRef.current = {
-          status: 'unavailable',
-          error: errorMessage,
-        };
-        const fallbackTerm = getRegistrationFallbackTerm(calendar);
-        active = fallbackTerm;
-        const fallbackIsFuture = !pastSemesters.some(
-          (semester) => semester.value === fallbackTerm,
-        );
-        nextSemesters = fallbackIsFuture
-          ? getScheduleSemesterOptions(pastSemesters, [fallbackTerm])
-          : pastSemesters;
-        nextLatest = fallbackTerm;
+        active = getRegistrationFallbackTerm(calendar);
+        setFallbackTerm(active);
         notice = {
           title: 'Published term list unavailable',
-          message: `Could not load the published term list (${errorMessage}). Using the current registration term ${getTermLabel(fallbackTerm)}.`,
+          message: `Could not load the published term list (${errorMessage}). Using the current registration term ${getTermLabel(active)}.`,
         };
       }
 
       setIndexNotice(notice);
-      setSemesters(nextSemesters);
-      setLatestAvailableSemester(nextLatest);
       setIsDiscoveringSemester(false);
       if (!userSelectedSemesterRef.current) {
         setActiveSemester(active);
@@ -654,21 +648,11 @@ export default function ScheduleContent({
   ]);
 
   useEffect(() => {
-    if (!activeSemester) return;
-
-    if (skipInitialTermFetchRef.current) {
-      if (reloadToken === 0 && activeSemester === initialTerm) return;
-      skipInitialTermFetchRef.current = false;
-    }
-
-    const indexState = publishedTermsRef.current;
-    const isListed =
-      indexState?.status === 'fresh' || indexState?.status === 'stale'
-        ? indexState.index.terms.some((term) => term.term === activeSemester)
-        : true;
+    // SSR or the watcher may already have installed this term.
+    if (!activeSemester || displayedSchedule) return;
 
     setStale(false);
-    if (indexState?.status === 'fresh' && !isListed) {
+    if (unpublished) {
       setSchedule(null);
       setError(null);
       setMissingReason('unpublished');
@@ -693,9 +677,10 @@ export default function ScheduleContent({
         const [metadata, snapshot, statsByCourse] = await Promise.all([
           catalogPromise,
           getTermSnapshot(activeSemester, { signal: controller.signal }),
-          process.env.browserCourseData === 'true'
-            ? getCourseStats()
-            : courseStats,
+          schedule?.statsByCourse ??
+            (process.env.browserCourseData === 'true'
+              ? getCourseStats()
+              : courseStats),
         ]);
 
         if (cancelled) return;
@@ -725,7 +710,7 @@ export default function ScheduleContent({
       cancelled = true;
       controller.abort();
     };
-  }, [activeSemester, reloadToken, initialSnapshot, initialTerm]);
+  }, [activeSemester, reloadToken, unpublished]);
 
   useEffect(() => {
     if (
@@ -739,8 +724,7 @@ export default function ScheduleContent({
     return watchSchedule({
       snapshot: schedule?.snapshot ?? { term: activeSemester },
       currentOrUpcoming: activeSemester >= initialActiveSemester,
-      initialFilters:
-        schedule?.snapshot === initialSnapshot ? filtersRef.current : null,
+      serverRendered: schedule?.snapshot === initialSnapshot,
       onStale: () => setStale(true),
       async onFresh(index, snapshot, signal) {
         const current = snapshot ?? schedule?.snapshot;
@@ -775,21 +759,23 @@ export default function ScheduleContent({
           setError(null);
         }
 
-        publishedTermsRef.current = { status: 'fresh', index };
+        setPublished((previous) => {
+          if (
+            previous?.status === 'fresh' &&
+            previous.index.terms.length === index.terms.length &&
+            previous.index.terms.every(
+              (entry, i) =>
+                entry.term === index.terms[i].term &&
+                entry.lastUpdated === index.terms[i].lastUpdated &&
+                entry.lastChecked === index.terms[i].lastChecked,
+            )
+          ) {
+            return previous;
+          }
+          return { status: 'fresh', index };
+        });
         setIndexNotice(null);
         setStale(!catalog);
-        setSemesters((previous) => {
-          if (
-            previous.length === index.terms.length &&
-            previous.every(({ value }, i) => value === index.terms[i].term)
-          )
-            return previous;
-          return index.terms.map(({ term, termName }) => ({
-            value: term,
-            label: termName,
-          }));
-        });
-        setLatestAvailableSemester(index.terms[0].term);
       },
     });
   }, [
@@ -802,44 +788,15 @@ export default function ScheduleContent({
     courseStats,
   ]);
 
-  // Build specialization options for dropdown (flat list with program prefix)
-  const specializationOptions = useMemo(() => {
-    const options: { value: string; label: string }[] = [];
-
-    Object.values(specializations).forEach((spec) => {
-      // Only include specializations that have course data
-      if (spec.coreCourses?.length || spec.electiveCourseIds?.length) {
-        const programName =
-          programs[spec.programId]?.name || spec.programId.toUpperCase();
-        options.push({
-          value: spec.specializationId,
-          label: `${decodeHtmlEntities(programName)} - ${decodeHtmlEntities(spec.name)}`,
-        });
-      }
-    });
-
-    return options.sort((a, b) => a.label.localeCompare(b.label));
-  }, [specializations, programs]);
-
-  // Get selected specialization data
-  const selectedSpec = selectedSpecialization
-    ? specializations[selectedSpecialization]
-    : null;
-
-  // Get all core course IDs for selected specialization
-  const coreCourseIds = useMemo(() => {
-    if (!selectedSpec?.coreCourses) return new Set<string>();
-    const ids = new Set<string>();
-    selectedSpec.coreCourses.forEach((group) => {
-      (group.courseIds || []).forEach((id) => ids.add(id));
-    });
-    return ids;
-  }, [selectedSpec]);
-
-  // Get elective course IDs for selected specialization
-  const electiveCourseIds = useMemo(() => {
-    return new Set(selectedSpec?.electiveCourseIds || []);
-  }, [selectedSpec]);
+  const selectedSpec = resolveSpecialization(
+    specializations,
+    program,
+    selectedSpecialization,
+  );
+  const { coreCourseIds, electiveCourseIds } = useMemo(
+    () => getSpecializationCourses(selectedSpec),
+    [selectedSpec],
+  );
 
   // Filter and sort with alias priority
   const filteredAndSortedSections = useMemo(
@@ -870,15 +827,15 @@ export default function ScheduleContent({
   const rememberScheduleState = () => {
     saveScheduleReturnState({
       term: activeSemester,
+      program,
       query: searchQuery,
       foundationalOnly: showFoundationalOnly,
-      specialization: selectedSpecialization,
+      specialization: selectedSpec?.specializationId ?? null,
       sortBy,
       reverseSortDirection,
     });
   };
 
-  // Group sections by core/elective/free when specialization is selected
   const groupedSections = useMemo(() => {
     return getGroupedScheduleSections(
       filteredAndSortedSections,
@@ -897,16 +854,30 @@ export default function ScheduleContent({
     [groupedSections],
   );
   const registrationStatus = useMemo(
-    () => getRegistrationCalendarStatus(activeSemester, registrationCalendar),
-    [activeSemester, registrationCalendar],
+    () =>
+      getRegistrationCalendarStatus(
+        activeSemester,
+        registrationCalendar,
+        new Date(),
+        program,
+      ),
+    [activeSemester, registrationCalendar, program],
   );
 
-  // Calculate stats
-  const safeSections = sections || [];
-  const totalEnrolled = safeSections.reduce((sum, s) => sum + s.enrolled, 0);
-  const totalWaitlist = safeSections.reduce((sum, s) => sum + s.waitlist, 0);
-  const uniqueCourses = new Set(safeSections.map((s) => s.courseId)).size;
-  const hasScheduleData = dataState === 'ready';
+  const totalEnrolled = displayedSections.reduce(
+    (sum, s) => sum + s.enrolled,
+    0,
+  );
+  const totalWaitlist = displayedSections.reduce(
+    (sum, s) => sum + s.waitlist,
+    0,
+  );
+  const coreCount = countCourses(groupedSections.core);
+  const electiveCount = countCourses(groupedSections.electives);
+  const uniqueCourses = selectedSpec
+    ? coreCount + electiveCount
+    : countCourses(displayedSections);
+  const hasScheduleData = dataState === 'ready' && sections.length > 0;
 
   // Get registration status based on enrollment data
   const getRegistrationStatus = (section: CourseSection) => {
@@ -961,10 +932,7 @@ export default function ScheduleContent({
     : 'grid-cols-[100px_minmax(250px,2fr)_minmax(120px,1fr)_90px_85px_75px_120px_75px]';
 
   // Reusable table row renderer
-  const renderSectionRow = (
-    section: CourseSection,
-    showCoreElectiveBadge = false,
-  ) => {
+  const renderSectionRow = (section: CourseSection) => {
     const regStatus = getRegistrationStatus(section);
     const ratio = section.enrolled / section.capacity;
     const enrollmentPercentage =
@@ -1024,17 +992,21 @@ export default function ScheduleContent({
         <Box role='cell' px='sm' py='sm'>
           <Stack gap={4}>
             <Group gap='xs'>
-              <Anchor
-                component={Link}
-                href={`/course/${section.courseId}`}
-                prefetch={false}
-                onClick={rememberScheduleState}
-                fw={600}
-                className={`${courseLinkClass} whitespace-nowrap`}
-                underline='always'
-              >
-                {section.courseId}
-              </Anchor>
+              {section.catalogued ? (
+                <Anchor
+                  component={Link}
+                  href={`/course/${section.courseId}`}
+                  prefetch={false}
+                  onClick={rememberScheduleState}
+                  fw={600}
+                  className={`${courseLinkClass} whitespace-nowrap`}
+                  underline='always'
+                >
+                  {section.courseId}
+                </Anchor>
+              ) : (
+                <Text fw={600}>{section.courseId}</Text>
+              )}
               {section.url && (
                 <Tooltip label='View on Georgia Tech website' withArrow>
                   <ActionIcon
@@ -1052,21 +1024,6 @@ export default function ScheduleContent({
                   </ActionIcon>
                 </Tooltip>
               )}
-              {showCoreElectiveBadge && coreCourseIds.has(section.courseId) && (
-                <Tooltip label='Core course for this specialization'>
-                  <Badge variant='filled' size='xs' color='violet'>
-                    Core
-                  </Badge>
-                </Tooltip>
-              )}
-              {showCoreElectiveBadge &&
-                electiveCourseIds.has(section.courseId) && (
-                  <Tooltip label='Elective for this specialization'>
-                    <Badge variant='filled' size='xs' color='teal'>
-                      Elective
-                    </Badge>
-                  </Tooltip>
-                )}
               {section.aliases.length > 0 && (
                 <Tooltip label='Common abbreviations for this course'>
                   <Badge
@@ -1170,10 +1127,7 @@ export default function ScheduleContent({
   };
 
   // Reusable table component
-  const renderTable = (
-    sectionsList: CourseSection[],
-    showCoreElectiveBadge = false,
-  ) => (
+  const renderTable = (sectionsList: CourseSection[]) => (
     <Box className='overflow-x-auto'>
       <Box
         role='table'
@@ -1234,11 +1188,7 @@ export default function ScheduleContent({
             Waitlist
           </TableHeader>
         </Box>
-        <Box role='rowgroup'>
-          {(sectionsList || []).map((section) =>
-            renderSectionRow(section, showCoreElectiveBadge),
-          )}
-        </Box>
+        <Box role='rowgroup'>{sectionsList.map(renderSectionRow)}</Box>
       </Box>
     </Box>
   );
@@ -1254,7 +1204,7 @@ export default function ScheduleContent({
           <HeroStat
             icon={<IconSchool size={24} />}
             value={hasScheduleData ? uniqueCourses : '—'}
-            label='Courses Offered'
+            label={uniqueCourses === 1 ? 'Course Offered' : 'Courses Offered'}
           />
           <HeroStat
             icon={<IconUsers size={24} />}
@@ -1311,8 +1261,22 @@ export default function ScheduleContent({
         )}
 
         {/* Filters */}
-        <Paper ref={filtersRef} p='md' mb='xl' radius='lg' withBorder>
-          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing='md'>
+        <Paper p='md' mb='xl' radius='lg' withBorder>
+          <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing='md'>
+            <Select<Program>
+              label='Program'
+              data={programs}
+              value={program}
+              onChange={(value) => {
+                if (!value || value === program) return;
+                setProgram(value);
+                setSelectedSpecialization(null);
+                setShowFoundationalOnly(false);
+                setSearchQuery('');
+              }}
+              leftSection={<IconSchool size={16} aria-hidden />}
+              allowDeselect={false}
+            />
             <Stack gap={4}>
               <Select
                 label='Semester'
@@ -1343,31 +1307,23 @@ export default function ScheduleContent({
               )}
             </Stack>
 
-            <Select
-              label='Specialization'
-              data={[
-                { value: '', label: 'All Courses' },
-                ...specializationOptions,
-              ]}
-              value={selectedSpecialization || ''}
-              onChange={(value) => setSelectedSpecialization(value || null)}
-              leftSection={<IconBriefcase size={16} />}
-              searchable
-              clearable
-              placeholder='All Courses'
-              comboboxProps={{ withinPortal: true }}
+            <SpecializationSelect
+              program={program}
+              specializations={specializations}
+              value={selectedSpec?.specializationId ?? null}
+              onChange={setSelectedSpecialization}
             />
 
             <TextInput
               label='Search'
-              placeholder='Search by CRN, course ID, name, or alias...'
+              placeholder='CRN, course ID, name, or alias'
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               leftSection={<IconSearch size={16} />}
             />
           </SimpleGrid>
 
-          {!selectedSpec && (
+          {program === 'cs' && !selectedSpec && (
             <Group justify='flex-end' mt='md'>
               <Switch
                 label='Foundational courses only'
@@ -1384,10 +1340,10 @@ export default function ScheduleContent({
           {selectedSpec && (
             <Group gap='xs' mt='md'>
               <Badge variant='light' color='blue' size='sm'>
-                {coreCourseIds.size} Core Courses
+                {coreCount} {coreCount === 1 ? 'Core Course' : 'Core Courses'}
               </Badge>
               <Badge variant='light' color='teal' size='sm'>
-                {electiveCourseIds.size} Electives
+                {electiveCount} {electiveCount === 1 ? 'Elective' : 'Electives'}
               </Badge>
               <Text size='xs' c='dimmed'>
                 in {decodeHtmlEntities(selectedSpec.name)}
@@ -1405,23 +1361,50 @@ export default function ScheduleContent({
                 : 'Course Schedule'}
             </Title>
             <Group gap='xs' role='status' aria-atomic='true'>
-              <Text size='sm' c='dimmed' className='text-balance'>
-                {dataState === 'ready'
-                  ? lastUpdated
-                    ? `Availability last changed ${formatPublishedTimestamp(lastUpdated) ?? lastUpdated}`
-                    : 'Update time unavailable'
-                  : dataState === 'missing'
-                    ? 'Course data unavailable'
+              {hasScheduleData ? (
+                <>
+                  <Group gap={6} wrap='nowrap'>
+                    {stale ? (
+                      <ScheduleDelayIcon />
+                    ) : (
+                      activeSemester >= initialActiveSemester &&
+                      lastChecked && (
+                        <OverdueCheck
+                          key={lastChecked}
+                          lastChecked={lastChecked}
+                        />
+                      )
+                    )}
+                    <Text size='sm' c='dimmed'>
+                      Last checked:{' '}
+                      {formatPublishedTimestamp(lastChecked) ?? 'Unavailable'}
+                    </Text>
+                  </Group>
+                  <Text size='sm' c='dimmed'>
+                    Last changed:{' '}
+                    {formatPublishedTimestamp(lastUpdated) ?? 'Unavailable'}
+                  </Text>
+                </>
+              ) : (
+                <Text size='sm' c='dimmed'>
+                  {loading
+                    ? 'Data from OSCAR'
                     : dataState === 'error'
                       ? 'Refresh failed'
-                      : 'Data from OSCAR'}
-              </Text>
-              {stale && <Text size='sm'>Data may be out of date</Text>}
+                      : 'Course data unavailable'}
+                </Text>
+              )}
+              {!hasScheduleData && stale && (
+                <Text size='sm'>Data may be out of date</Text>
+              )}
             </Group>
           </div>
-          <Badge variant='filled' color='dark' size='lg'>
-            {displayedSections.length} sections
-          </Badge>
+          {hasScheduleData && (
+            <Badge variant='filled' color='dark' size='lg'>
+              {displayedSections.length}{' '}
+              {displayedSections.length === 1 ? 'section' : 'sections'}
+            </Badge>
+          )}
         </Group>
 
         {/* Table(s) */}
@@ -1465,11 +1448,11 @@ export default function ScheduleContent({
                   No data available
                 </Title>
                 <Text c='dimmed' size='sm' ta='center' maw={400}>
-                  {missingReason === 'unpublished'
-                    ? `${getTermLabel(activeSemester)} is not in the published term list. Try selecting a different semester.`
-                    : dataState === 'missing'
-                      ? `Course availability data for ${getTermLabel(activeSemester)} is not available yet. Try selecting a different semester.`
-                      : `No sections are available for ${getTermLabel(activeSemester)}. Try selecting a different semester.`}
+                  {dataState === 'ready'
+                    ? `${programLabel} sections are not published for ${getTermLabel(activeSemester)}. Try another program or semester.`
+                    : missingReason === 'unpublished'
+                      ? `${getTermLabel(activeSemester)} is not in the published term list. Try selecting a different semester.`
+                      : `Course availability data for ${getTermLabel(activeSemester)} is not available yet. Try selecting a different semester.`}
                 </Text>
               </Stack>
             </Center>
@@ -1478,7 +1461,7 @@ export default function ScheduleContent({
           // Grouped view for specialization
           <Stack gap='xl'>
             {/* Core Courses Section */}
-            {groupedSections.core && groupedSections.core.length > 0 && (
+            {coreCount > 0 && (
               <div>
                 <Group gap='sm' mb='md'>
                   <ThemeIcon
@@ -1493,8 +1476,7 @@ export default function ScheduleContent({
                     Core Courses
                   </Title>
                   <Badge variant='light' color='violet' size='sm'>
-                    {new Set(groupedSections.core.map((s) => s.courseId)).size}{' '}
-                    courses
+                    {coreCount} {coreCount === 1 ? 'course' : 'courses'}
                   </Badge>
                 </Group>
                 <TableFrame>{renderTable(groupedSections.core)}</TableFrame>
@@ -1502,53 +1484,38 @@ export default function ScheduleContent({
             )}
 
             {/* Elective Courses Section */}
-            {groupedSections.electives &&
-              groupedSections.electives.length > 0 && (
-                <div>
-                  <Group gap='sm' mb='md'>
-                    <ThemeIcon
-                      size={28}
-                      radius='md'
-                      variant='light'
-                      color='teal'
-                    >
-                      <IconBookmark size={16} />
-                    </ThemeIcon>
-                    <Title order={3} size='h4'>
-                      Elective Courses
-                    </Title>
-                    <Badge variant='light' color='teal' size='sm'>
-                      {
-                        new Set(
-                          groupedSections.electives.map((s) => s.courseId),
-                        ).size
-                      }{' '}
-                      courses
-                    </Badge>
-                  </Group>
-                  <TableFrame>
-                    {renderTable(groupedSections.electives)}
-                  </TableFrame>
-                </div>
-              )}
+            {electiveCount > 0 && (
+              <div>
+                <Group gap='sm' mb='md'>
+                  <ThemeIcon size={28} radius='md' variant='light' color='teal'>
+                    <IconBookmark size={16} />
+                  </ThemeIcon>
+                  <Title order={3} size='h4'>
+                    Elective Courses
+                  </Title>
+                  <Badge variant='light' color='teal' size='sm'>
+                    {electiveCount} {electiveCount === 1 ? 'course' : 'courses'}
+                  </Badge>
+                </Group>
+                <TableFrame>
+                  {renderTable(groupedSections.electives)}
+                </TableFrame>
+              </div>
+            )}
 
             {/* No courses found for this specialization */}
-            {(!groupedSections.core || groupedSections.core.length === 0) &&
-              (!groupedSections.electives ||
-                groupedSections.electives.length === 0) &&
-              (!groupedSections.freeElectives ||
-                groupedSections.freeElectives.length === 0) && (
-                <PageState
-                  icon={<IconCalendar size={30} />}
-                  order={3}
-                  title='No courses available'
-                  description={
-                    searchQuery
-                      ? `No ${decodeHtmlEntities(selectedSpec.name)} courses match "${searchQuery}" in ${getTermLabel(activeSemester)}.`
-                      : `No courses for ${decodeHtmlEntities(selectedSpec.name)} are offered in ${getTermLabel(activeSemester)}.`
-                  }
-                />
-              )}
+            {displayedSections.length === 0 && (
+              <PageState
+                icon={<IconCalendar size={30} />}
+                order={3}
+                title='No courses available'
+                description={
+                  searchQuery
+                    ? `No ${decodeHtmlEntities(selectedSpec.name)} courses match "${searchQuery}" in ${getTermLabel(activeSemester)}.`
+                    : `No courses for ${decodeHtmlEntities(selectedSpec.name)} are offered in ${getTermLabel(activeSemester)}.`
+                }
+              />
+            )}
           </Stack>
         ) : (
           // Default ungrouped view
@@ -1572,8 +1539,9 @@ export default function ScheduleContent({
 
         {/* Data Source Attribution */}
         <Text size='xs' c='dimmed' ta='center' mt='xl'>
-          OMSHub checks Georgia Tech OSCAR for schedule changes. The date shows
-          when availability last changed, not when OMSHub last checked.
+          OMSHub checks Georgia Tech OSCAR for schedule changes. Times are
+          Eastern and apply to the entire semester, across all published
+          programs.
         </Text>
       </Container>
     </>

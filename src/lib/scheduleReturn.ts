@@ -1,13 +1,13 @@
+import type { Program } from '../../app/costs/pricing';
+
 export const SCHEDULE_RETURN_STORAGE_KEY = 'omshub:schedule-return:v1';
 
 export type ScheduleSortField =
-  | 'courseId'
-  | 'difficulty'
-  | 'workload'
-  | 'overall';
+  'courseId' | 'difficulty' | 'workload' | 'overall';
 
 export interface ScheduleReturnState {
   term: string;
+  program: Program;
   query: string;
   foundationalOnly: boolean;
   specialization: string | null;
@@ -31,6 +31,7 @@ export function parseScheduleReturnState(
   }
   const state = value as Record<string, unknown>;
   const term = state.term;
+  const program = state.program === undefined ? 'cs' : state.program;
   const query = state.query;
   const foundationalOnly = state.foundationalOnly;
   const specialization = state.specialization;
@@ -39,6 +40,7 @@ export function parseScheduleReturnState(
 
   if (
     typeof term !== 'string' ||
+    (program !== 'cs' && program !== 'a' && program !== 'cy') ||
     (term !== '' && !TERM_PATTERN.test(term)) ||
     typeof query !== 'string' ||
     query.length > 200 ||
@@ -57,8 +59,9 @@ export function parseScheduleReturnState(
 
   return {
     term,
+    program,
     query,
-    foundationalOnly,
+    foundationalOnly: program === 'cs' && foundationalOnly,
     specialization,
     sortBy: sortBy as ScheduleSortField | null,
     reverseSortDirection,

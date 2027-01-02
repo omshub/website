@@ -23,12 +23,12 @@ export const metadata: Metadata = {
     template: TITLE_TEMPLATE,
   },
   description:
-    "Community-driven course reviews for Georgia Tech Online Master's programs. Read honest student reviews, ratings, and workload estimates for OMSCS, OMSA, and OMSCyber courses.",
+    "Community-driven course reviews for Georgia Tech Online Master's programs. Read honest student reviews, ratings, and workload estimates for OMSCS, OMSA, and OMSCY courses.",
   keywords: [
     'Georgia Tech',
     'OMSCS',
     'OMSA',
-    'OMSCyber',
+    'OMSCY',
     'online masters',
     'course reviews',
     'computer science',

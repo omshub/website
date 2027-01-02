@@ -14,7 +14,7 @@ function serializeJsonLd(schema: unknown): string {
 function JsonLd({ schema }: { schema: unknown }) {
   return (
     <script
-      type="application/ld+json"
+      type='application/ld+json'
       dangerouslySetInnerHTML={{ __html: serializeJsonLd(schema) }}
     />
   );
@@ -28,7 +28,9 @@ interface CourseSchemaProps {
 // Course schema for the review page, with official links kept as sameAs.
 export function CourseSchema({ course, reviews = [] }: CourseSchemaProps) {
   const reviewCount = course.numReviews || 0;
-  const aliases = Array.isArray(course.aliases) ? course.aliases.filter(Boolean) : [];
+  const aliases = Array.isArray(course.aliases)
+    ? course.aliases.filter(Boolean)
+    : [];
   const facts = [
     reviewCount > 0
       ? `Based on ${reviewCount} student reviews.`
@@ -110,7 +112,7 @@ export function OrganizationSchema() {
     '@type': 'Organization',
     name: 'OMSHub',
     description:
-      "Community-driven course reviews for Georgia Tech Online Master's programs (OMSCS, OMSA, OMSCyber)",
+      "Community-driven course reviews for Georgia Tech Online Master's programs (OMSCS, OMSA, OMSCY)",
     url: SITE_URL,
     logo: `${SITE_URL}/logo.png`,
     sameAs: [

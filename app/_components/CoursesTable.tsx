@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Button,
@@ -12,11 +12,14 @@ import {
   Box,
   Stack,
   Group,
+  Select,
   Title,
   Tooltip,
 } from '@mantine/core';
 import { IconExternalLink, IconTrash } from '@tabler/icons-react';
 import { useLocalStorage } from '@mantine/hooks';
+import { programNames, programs } from '../costs/format';
+import type { Program } from '../costs/pricing';
 import {
   compareMetric,
   courseLinkClass,
@@ -28,9 +31,20 @@ import {
   Workload,
 } from './CourseTableCells';
 import type { CoursesTableProps } from './courseTableRows';
+import SpecializationSelect from './SpecializationSelect';
+import {
+  getSpecializationCourses,
+  resolveSpecialization,
+} from './specializations';
 
 type SortField =
   'name' | 'courseId' | 'difficulty' | 'workload' | 'overall' | 'reviews';
+
+type ProgramFilter = Program | 'all';
+const programOptions = [
+  { value: 'all', label: 'All programs' } as const,
+  ...programs,
+];
 
 const COURSES_TABLE_SETTINGS_STORAGE_KEY = 'omshub:courses-table:settings';
 
@@ -42,7 +56,26 @@ const DEFAULT_TABLE_SETTINGS: {
   reverseSortDirection: false,
 };
 
-export default function CoursesTable({ rows }: CoursesTableProps) {
+export default function CoursesTable({
+  rows,
+  coursePrograms,
+  specializations,
+}: CoursesTableProps) {
+  const [program, setProgram] = useState<ProgramFilter>('all');
+  const [specializationId, setSpecializationId] = useState<string | null>(null);
+  const specialization = resolveSpecialization(
+    specializations,
+    program,
+    specializationId,
+  );
+  const specializationCourses = useMemo(
+    () => specialization && getSpecializationCourses(specialization),
+    [specialization],
+  );
+  const changeProgram = (value: ProgramFilter | null) => {
+    setProgram(value ?? 'all');
+    setSpecializationId(null);
+  };
   const [tableSettings, setTableSettings, clearSavedTableSettings] =
     useLocalStorage({
       key: COURSES_TABLE_SETTINGS_STORAGE_KEY,
@@ -51,7 +84,18 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
   const { sortBy, reverseSortDirection } = tableSettings;
 
   const sortedCourses = useMemo(() => {
-    return [...rows].sort((a, b) => {
+    const courses =
+      program === 'all' && !specializationCourses
+        ? [...rows]
+        : rows.filter(
+            ({ courseId }) =>
+              (program === 'all' ||
+                coursePrograms[courseId]?.includes(program)) &&
+              (!specializationCourses ||
+                specializationCourses.coreCourseIds.has(courseId) ||
+                specializationCourses.electiveCourseIds.has(courseId)),
+          );
+    return courses.sort((a, b) => {
       switch (sortBy) {
         case 'difficulty':
           return compareMetric(
@@ -87,7 +131,14 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
             : a.name.localeCompare(b.name);
       }
     });
-  }, [rows, sortBy, reverseSortDirection]);
+  }, [
+    rows,
+    coursePrograms,
+    program,
+    specializationCourses,
+    sortBy,
+    reverseSortDirection,
+  ]);
 
   const setSorting = (field: SortField) => {
     const reversed = field === sortBy ? !reverseSortDirection : false;
@@ -97,19 +148,45 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
   return (
     <>
       <Group justify='space-between' align='flex-end' gap='md' mb='lg'>
-        <Box>
-          <Title order={2} size='h3' fw={600}>
-            All Courses
-          </Title>
-          <Text size='sm' c='dimmed'>
-            {sortedCourses.length} courses available across all OMS programs
-          </Text>
-        </Box>
+        <Group align='flex-start' gap='sm' className='w-full min-w-0 lg:w-auto'>
+          <Box className='min-w-0 flex-1 sm:w-64 sm:flex-none'>
+            <Title order={2} size='h3' fw={600}>
+              {specialization ? 'Core & Electives' : 'All Courses'}
+            </Title>
+            <Text size='sm' c='dimmed' role='status'>
+              {sortedCourses.length}{' '}
+              {sortedCourses.length === 1 ? 'course' : 'courses'}{' '}
+              {specialization
+                ? `in ${specialization.name}`
+                : program === 'all'
+                  ? 'across all OMS programs'
+                  : `in ${programNames[program]}`}
+            </Text>
+          </Box>
+          <Select<ProgramFilter>
+            label='Program'
+            data={programOptions}
+            value={program}
+            onChange={changeProgram}
+            allowDeselect={false}
+            className='w-36 sm:w-40'
+          />
+          <SpecializationSelect
+            program={program}
+            specializations={specializations}
+            value={specializationId}
+            onChange={setSpecializationId}
+            className='w-full min-w-0 lg:w-96'
+          />
+        </Group>
         <Button
           variant='default'
           size='sm'
           leftSection={<IconTrash size={14} aria-hidden />}
-          onClick={clearSavedTableSettings}
+          onClick={() => {
+            changeProgram('all');
+            clearSavedTableSettings();
+          }}
         >
           Clear saved table settings
         </Button>

@@ -9,6 +9,10 @@ import PageLayout from '../../../app/_components/PageLayout';
 import PageState from '../../../app/_components/PageState';
 import BrowserCourseData from '../../../app/_components/BrowserCourseData';
 import CoursesTable from '../../../app/_components/CoursesTable';
+import {
+  coursePrograms,
+  courseSpecializations,
+} from '../../../app/_components/coursePrograms';
 import { courses } from '../../../.storybook/courses';
 
 const meta = {
@@ -67,7 +71,13 @@ function RetryableCatalog() {
   });
   return (
     <BrowserCourseData load={load}>
-      {(rows) => <CoursesTable rows={rows} />}
+      {(rows) => (
+        <CoursesTable
+          rows={rows}
+          coursePrograms={coursePrograms}
+          specializations={courseSpecializations}
+        />
+      )}
     </BrowserCourseData>
   );
 }

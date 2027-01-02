@@ -32,7 +32,7 @@ test.each([true, false])(
     expect(html.replace(/<noscript>.*?<\/noscript>/gs, '')).toContain(
       'Enable JavaScript',
     );
-    for (const program of ['OMSCS', 'OMSA', 'OMSCyber'])
+    for (const program of ['OMSCS', 'OMSA', 'OMSCY'])
       expect(html).toContain(`<dt>${program} `);
     expect(html).toContain('30 credits');
     expect(html).toContain('href="/costs"');
@@ -52,7 +52,7 @@ test('indexes the public page, never query variants or supplied course IDs', asy
   const clean = await generateMetadata({ searchParams: Promise.resolve({}) });
   expect(clean.alternates.canonical).toBe('https://www.omshub.org/planner');
   expect(clean.robots?.index).not.toBe(false);
-  expect(clean.title).toMatch(/OMSCS.*OMSA.*OMSCyber/);
+  expect(clean.title).toMatch(/OMSCS.*OMSA.*OMSCY/);
   const variant = await generateMetadata({
     searchParams: Promise.resolve({ course: ['CS-6515', 'CS-7641'] }),
   });

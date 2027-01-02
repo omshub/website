@@ -122,7 +122,7 @@ it('includes every guide in plain server HTML with keyboard-reachable index and 
     expect(index).toHaveFocus();
   }
   expect(screen.getByText(/OMSCS, OMSA · Spring 2028/)).toBeVisible();
-  expect(screen.getByText('OMSCyber')).toBeVisible();
+  expect(screen.getByText('OMSCY')).toBeVisible();
   expect(within(index).getByRole('link', { name: 'Notes' })).toHaveAttribute(
     'href',
     '/documents?topic=Notes',
@@ -303,6 +303,7 @@ it('submits a local GET with the keyword and topic and supports clearing empty r
 
 it.each([
   [{ q: '  cONFLicts   OMSA ' }, 'Compare options'],
+  [{ q: 'omscy' }, 'Create an index'],
   [{ q: 'spring 2028' }, 'Compare options'],
   [{ q: 'Notebook', topic: 'Notes' }, 'Create an index'],
   [{ topic: 'Planning' }, 'Compare options'],

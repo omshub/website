@@ -1,3 +1,5 @@
+import type { Program } from '../../costs/pricing';
+
 export type SemesterCode = 'sp' | 'sm' | 'fa';
 
 export interface SemesterOption {
@@ -10,10 +12,17 @@ export function getTermCode(year: number, semester: SemesterCode): string {
   return `${year}${semesterCodes[semester]}`;
 }
 
-export function parseTermCode(termCode: string): { year: number; semester: string } {
+export function parseTermCode(termCode: string): {
+  year: number;
+  semester: string;
+} {
   const year = parseInt(termCode.substring(0, 4));
   const semCode = termCode.substring(4);
-  const semesterMap: Record<string, string> = { '02': 'Spring', '05': 'Summer', '08': 'Fall' };
+  const semesterMap: Record<string, string> = {
+    '02': 'Spring',
+    '05': 'Summer',
+    '08': 'Fall',
+  };
   return { year, semester: semesterMap[semCode] || 'Unknown' };
 }
 
@@ -22,7 +31,10 @@ export function getTermLabel(termCode: string): string {
   return `${semester} ${year}`;
 }
 
-export function getCurrentSemester(now = new Date()): { year: number; semester: SemesterCode } {
+export function getCurrentSemester(now = new Date()): {
+  year: number;
+  semester: SemesterCode;
+} {
   const month = now.getMonth() + 1;
   const year = now.getFullYear();
 
@@ -81,14 +93,22 @@ export function getFutureCandidates(n: number, now = new Date()): string[] {
   return candidates;
 }
 
-export function getInitialActiveSemester(baseSemesters: SemesterOption[]): string {
+export function getInitialActiveSemester(
+  baseSemesters: SemesterOption[],
+): string {
   return baseSemesters[0]?.value || '';
 }
 
-export function getScheduleSemesterOptions(baseSemesters: SemesterOption[], availableFutureTermCodes: string[]): SemesterOption[] {
+export function getScheduleSemesterOptions(
+  baseSemesters: SemesterOption[],
+  availableFutureTermCodes: string[],
+): SemesterOption[] {
   const seen = new Set(baseSemesters.map((semester) => semester.value));
   const futureOptions = availableFutureTermCodes
-    .filter((termCode, index, allTermCodes) => allTermCodes.indexOf(termCode) === index)
+    .filter(
+      (termCode, index, allTermCodes) =>
+        allTermCodes.indexOf(termCode) === index,
+    )
     .filter((termCode) => !seen.has(termCode))
     .map((termCode) => ({
       value: termCode,
@@ -121,11 +141,16 @@ export interface RegistrationStatus {
 }
 
 function isDateOnly(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return false;
 
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
 }
 
 function localCalendarDate(now: Date): string {
@@ -134,34 +159,52 @@ function localCalendarDate(now: Date): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-function isCompatibleRegistrationCalendar(calendar: unknown): calendar is RegistrationCalendar {
-  return typeof calendar === 'object'
-    && calendar !== null
-    && (calendar as RegistrationCalendar).schemaVersion === 1
-    && Array.isArray((calendar as RegistrationCalendar).terms);
+function isCompatibleRegistrationCalendar(
+  calendar: unknown,
+): calendar is RegistrationCalendar {
+  return (
+    typeof calendar === 'object' &&
+    calendar !== null &&
+    (calendar as RegistrationCalendar).schemaVersion === 1 &&
+    Array.isArray((calendar as RegistrationCalendar).terms)
+  );
 }
 
 function isRegistrationTerm(term: unknown): term is RegistrationTerm {
   return typeof term === 'object' && term !== null;
 }
 
-function isWithinPhase(phase: RegistrationPhase | undefined, today: string): boolean {
-  return Boolean(phase && isDateOnly(phase.start) && isDateOnly(phase.end) && phase.start <= today && today <= phase.end);
+function isWithinPhase(
+  phase: RegistrationPhase | undefined,
+  today: string,
+): boolean {
+  return Boolean(
+    phase &&
+    isDateOnly(phase.start) &&
+    isDateOnly(phase.end) &&
+    phase.start <= today &&
+    today <= phase.end,
+  );
 }
 
 export function getRegistrationDefaultTerm(
   availableFutureTermCodes: string[],
   calendar: unknown,
-  now = new Date()
+  now = new Date(),
 ): string {
   const fallback = getInitialActiveSemester(getPastSemesters(now));
   if (!isCompatibleRegistrationCalendar(calendar)) return fallback;
 
   const today = localCalendarDate(now);
   const availableTerms = new Set(availableFutureTermCodes);
-  const eligible = calendar.terms!
-    .filter(isRegistrationTerm)
-    .filter((term) => availableTerms.has(term.term || '') && isDateOnly(term.phase1?.start) && term.phase1.start <= today)
+  const eligible = calendar
+    .terms!.filter(isRegistrationTerm)
+    .filter(
+      (term) =>
+        availableTerms.has(term.term || '') &&
+        isDateOnly(term.phase1?.start) &&
+        term.phase1.start <= today,
+    )
     .map((term) => term.term as string)
     .sort((a, b) => b.localeCompare(a));
 
@@ -175,19 +218,19 @@ export function getRegistrationDefaultTerm(
  */
 export function getRegistrationFallbackTerm(
   calendar: unknown,
-  now = new Date()
+  now = new Date(),
 ): string {
   const currentTerm = getInitialActiveSemester(getPastSemesters(now));
   if (!isCompatibleRegistrationCalendar(calendar)) return currentTerm;
 
-  const candidates = calendar.terms!
-    .filter(isRegistrationTerm)
+  const candidates = calendar
+    .terms!.filter(isRegistrationTerm)
     .map((term) => term.term)
     .filter(
       (term): term is string =>
         typeof term === 'string' &&
         /^\d{4}(02|05|08)$/.test(term) &&
-        term >= currentTerm
+        term >= currentTerm,
     );
 
   if (candidates.length === 0) return currentTerm;
@@ -197,17 +240,23 @@ export function getRegistrationFallbackTerm(
 export function getRegistrationStatus(
   activeTermCode: string,
   calendar: unknown,
-  now = new Date()
+  now = new Date(),
+  program: Program = 'cs',
 ): RegistrationStatus | null {
   if (!isCompatibleRegistrationCalendar(calendar)) return null;
 
-  const term = calendar.terms!.filter(isRegistrationTerm).find((candidate) => candidate.term === activeTermCode);
+  const term = calendar
+    .terms!.filter(isRegistrationTerm)
+    .find((candidate) => candidate.term === activeTermCode);
   if (!term) return null;
 
   const today = localCalendarDate(now);
   const phases: Array<[RegistrationPhase | undefined, string]> = [
     [term.phase1, 'Phase I registration open'],
-    [term.continuingOmscs, 'Continuing OMSCS registration open'],
+    [
+      program === 'cs' ? term.continuingOmscs : undefined,
+      'Continuing OMSCS registration open',
+    ],
     [term.phase2, 'Phase II registration open'],
   ];
   const activePhase = phases.find(([phase]) => isWithinPhase(phase, today));

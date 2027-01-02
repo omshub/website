@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, fireEvent, fn, within } from 'storybook/test';
+import { courseSpecializations } from '../../../app/_components/coursePrograms';
 import ScheduleContent from '../../../app/schedule/_components/ScheduleContent';
 import { courseStats, initialData, serveSchedule } from './fixtures';
 
@@ -9,8 +10,9 @@ const meta = {
   title: 'Schedule/ScheduleContent',
   component: ScheduleContent,
   parameters: { layout: 'fullscreen', docs: { story: { inline: false } } },
-  args: { initialData, courseStats },
+  args: { initialData, courseStats, specializations: courseSpecializations },
   argTypes: {
+    specializations: { control: false },
     initialData: { control: false },
     courseStats: { control: false },
   },
@@ -18,11 +20,7 @@ const meta = {
     scheduleRequest.mockClear();
     return serveSchedule({
       onRequest(path) {
-        // Only the two filter lists are absent from the initial page payload.
-        if (
-          path !== '/api/course-data/static/programs.json' &&
-          path !== '/api/course-data/static/specializations.json'
-        ) {
+        if (path !== '/api/course-data/static/specializations.json') {
           scheduleRequest(path);
         }
       },
@@ -35,6 +33,12 @@ type Story = StoryObj<typeof meta>;
 
 export const PublishedSections: Story = {
   play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText(/Last checked: .*12:30:00 PM EDT/),
+    ).toBeVisible();
+    await expect(
+      canvas.getByText(/Last changed: .*12:00:00 PM EDT/),
+    ).toBeVisible();
     const waitlisted = within(canvas.getByRole('row', { name: /27511/ }));
     await expect(waitlisted.getByText('1 seat left')).toBeVisible();
     await expect(waitlisted.getByText('Waitlist')).toBeVisible();
@@ -71,6 +75,65 @@ export const SortByWorkload: Story = {
   },
 };
 
+export const SwitchProgram: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const program = canvas.getByRole('combobox', { name: 'Program' });
+    await expect(program).toHaveValue('OMSCS');
+    await userEvent.click(program);
+    await userEvent.click(
+      await within(document.body).findByRole('option', { name: 'OMSA' }),
+    );
+    await expect(canvas.getByText('27514')).toBeVisible();
+    await expect(canvas.queryByText('27511')).toBeNull();
+    await expect(canvas.queryByRole('link', { name: 'MGT-6033' })).toBeNull();
+    await userEvent.click(program);
+    await userEvent.click(
+      await within(document.body).findByRole('option', { name: 'OMSCY' }),
+    );
+    await expect(canvas.getByText('27515')).toBeVisible();
+    await expect(canvas.queryByText('27514')).toBeNull();
+    await expect(scheduleRequest).not.toHaveBeenCalled();
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Semester' }));
+    await userEvent.click(
+      await within(document.body).findByRole('option', { name: 'Summer 2025' }),
+    );
+    await expect(
+      await canvas.findByText(/OMSCY sections are not published/),
+    ).toBeVisible();
+    await expect(scheduleRequest).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const AnalyticsAndCybersecurityTracks: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const choose = async (label: string, name: string) => {
+      await userEvent.click(canvas.getByRole('combobox', { name: label }));
+      await userEvent.click(
+        await within(document.body).findByRole('option', { name }),
+      );
+    };
+    await choose('Program', 'OMSA');
+    await choose('Specialization', 'Business Analytics');
+    const [core, electives] = canvas.getAllByRole('table');
+    await expect(within(core).getByText('CSE-6040')).toBeVisible();
+    await expect(within(electives).getByText('MGT-6033')).toBeVisible();
+
+    await choose('Program', 'OMSCY');
+    await expect(canvas.getAllByRole('table')).toHaveLength(1);
+    await expect(canvas.getByText('27516')).toBeVisible();
+    await choose('Specialization', 'Cyber-Physical Systems');
+    await expect(canvas.getByText('27515')).toBeVisible();
+    await expect(canvas.queryByText('27516')).toBeNull();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Clear specialization' }),
+    );
+    await expect(canvas.getByText('27516')).toBeVisible();
+    await expect(canvas.getByText('27515')).toBeVisible();
+    await expect(canvas.getAllByRole('table')).toHaveLength(1);
+    await expect(scheduleRequest).not.toHaveBeenCalled();
+  },
+};
+
 export const FilterByCrn: Story = {
   play: async ({ canvas }) => {
     const search = canvas.getByRole('textbox', { name: 'Search' });
@@ -104,10 +167,12 @@ export const SpecializationAfterFoundationalFilter: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByText('Foundational courses only'));
     await expect(canvas.queryByText('CS-6603')).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByLabelText('Specialization'));
+    await userEvent.click(
+      canvas.getByRole('combobox', { name: 'Specialization' }),
+    );
     await userEvent.click(
       await within(document.body).findByRole('option', {
-        name: 'Computer Science - Machine Learning',
+        name: 'Machine Learning',
       }),
     );
     await expect(
@@ -125,7 +190,7 @@ export const SpecializationAfterFoundationalFilter: Story = {
 
 export const PreviousSemester: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByLabelText('Semester'));
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Semester' }));
     await userEvent.click(
       await within(document.body).findByRole('option', { name: 'Summer 2025' }),
     );

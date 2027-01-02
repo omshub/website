@@ -172,12 +172,19 @@ test('returns only catalog fields and never forwards visitor credentials or sour
 
 test('serves only validated published term metadata on GET and HEAD', async () => {
   jest.useFakeTimers({ now: publishedNow });
+  const checked = {
+    ...publishedTerms.terms[0],
+    lastChecked: '2026-12-27T07:30:00.000Z',
+  };
   upstream.mockResolvedValueOnce(
     Response.json({
       ...publishedTerms,
       source: 'private',
       path: 'private/path',
-      terms: publishedTerms.terms.map((entry) => ({
+      terms: [
+        checked,
+        { ...publishedTerms.terms[1], lastChecked: '2026-12-27T06:00:00.000Z' },
+      ].map((entry) => ({
         ...entry,
         source: 'private',
         url: 'https://private.example/term',
@@ -208,7 +215,10 @@ test('serves only validated published term metadata on GET and HEAD', async () =
   expect(response.headers.get('vercel-cdn-cache-control')).toBe(
     'public, s-maxage=60, stale-while-revalidate=60',
   );
-  expect(await response.json()).toEqual(publishedTerms);
+  expect(await response.json()).toEqual({
+    schemaVersion: 1,
+    terms: [checked, publishedTerms.terms[1]],
+  });
   expect(upstream).toHaveBeenCalledTimes(1);
   const [url, options] = upstream.mock.calls[0];
   expect(url.href).toBe(
@@ -376,26 +386,39 @@ test('shares one index and term read across visitors per cache window, including
   jest.useFakeTimers({ now: publishedNow });
   const entry = publishedTerms.terms[0];
   const path = `data/${entry.term}.json`;
-  const read = () => Promise.all(
-    Array.from({ length: 10 }, async () => {
-      const [index, snapshot] = await Promise.all([
-        request('data/published-terms.json'),
-        request(path),
-      ]);
-      const { terms } = await index.json();
-      const { courses, lastUpdated } = await snapshot.json();
-      expect(terms[0].lastUpdated).toBe(lastUpdated);
-      return courses['CS-6200'].sections[0];
-    }),
-  );
+  const read = () =>
+    Promise.all(
+      Array.from({ length: 10 }, async () => {
+        const [index, snapshot] = await Promise.all([
+          request('data/published-terms.json'),
+          request(path),
+        ]);
+        const { terms } = await index.json();
+        const { courses, lastUpdated } = await snapshot.json();
+        expect(terms[0].lastUpdated).toBe(lastUpdated);
+        return courses['CS-6200'].sections[0];
+      }),
+    );
   const publish = (lastUpdated, seatsAvailable, waitCount) => {
     const version = { ...entry, lastUpdated };
-    const sections = [{ ...section, seatsAvailable, waitCount, enrolled: section.capacity - seatsAvailable }];
-    upstream.mockImplementation(async (url) => Response.json(
-      url.pathname.endsWith(path)
-        ? { ...version, courses: { 'CS-6200': { ...term.courses['CS-6200'], sections } } }
-        : { schemaVersion: 1, terms: [version] },
-    ));
+    const sections = [
+      {
+        ...section,
+        seatsAvailable,
+        waitCount,
+        enrolled: section.capacity - seatsAvailable,
+      },
+    ];
+    upstream.mockImplementation(async (url) =>
+      Response.json(
+        url.pathname.endsWith(path)
+          ? {
+              ...version,
+              courses: { 'CS-6200': { ...term.courses['CS-6200'], sections } },
+            }
+          : { schemaVersion: 1, terms: [version] },
+      ),
+    );
   };
   publish(entry.lastUpdated, 2, 0);
   expect((await read())[0].seatsAvailable).toBe(2);

@@ -16,13 +16,17 @@ import {
   getCourseTableRows,
   getHeroStats,
 } from './_components/courseTableRows';
+import {
+  coursePrograms,
+  courseSpecializations,
+} from './_components/coursePrograms';
 import BrowserCourseList from './_components/BrowserCourseList';
 import HeroSection from './_components/HeroSection';
 import CoursesTable from './_components/CoursesTable';
 import AuthErrorNotification from './_components/AuthErrorNotification';
 
 const HOME_DESCRIPTION =
-  "Read student reviews, ratings, difficulty, and weekly workload for Georgia Tech Online Master's courses in OMSCS, OMSA, and OMSCyber.";
+  "Read student reviews, ratings, difficulty, and weekly workload for Georgia Tech Online Master's courses in OMSCS, OMSA, and OMSCY.";
 
 export const metadata: Metadata = {
   title: { absolute: DEFAULT_SITE_TITLE },
@@ -69,7 +73,11 @@ export default async function HomePage({
     return (
       <>
         {notification}
-        <BrowserCourseList home />
+        <BrowserCourseList
+          home
+          coursePrograms={coursePrograms}
+          specializations={courseSpecializations}
+        />
       </>
     );
   }
@@ -94,7 +102,11 @@ export default async function HomePage({
       />
 
       <Container size='xl' py='xl'>
-        <CoursesTable rows={coursesArray} />
+        <CoursesTable
+          rows={coursesArray}
+          coursePrograms={coursePrograms}
+          specializations={courseSpecializations}
+        />
       </Container>
     </>
   );

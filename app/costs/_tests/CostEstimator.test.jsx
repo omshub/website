@@ -189,6 +189,9 @@ test('adding a course includes the change of tier, not a second fee', () => {
   select('Residency', 'outOfState');
   expect(receipt.getByText('$640.26')).toBeVisible();
   select('Program', 'cy');
+  expect(screen.getByRole('combobox', { name: 'Program' })).toHaveDisplayValue(
+    'OMSCY',
+  );
   select('Residency', 'outOfCountry');
   expect(receipt.getByText('$970.38')).toBeVisible();
   hours('5');

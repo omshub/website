@@ -178,7 +178,7 @@ test.each(
       </PlanLinkBoundary>,
     );
     expect(
-      screen.getByText({ cs: 'OMSCS', a: 'OMSA', cy: 'OMSCyber' }[program]),
+      screen.getByText({ cs: 'OMSCS', a: 'OMSA', cy: 'OMSCY' }[program]),
     ).toBeVisible();
     expect(
       screen.getByText(

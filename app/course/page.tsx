@@ -1,6 +1,10 @@
 import { getCoursesDataStatic, getCourseStats } from '@/lib/staticData';
 import { buildPageMetadata } from '@/lib/siteMetadata';
 import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
+import {
+  coursePrograms,
+  courseSpecializations,
+} from '../_components/coursePrograms';
 import { getCourseTableRows } from '../_components/courseTableRows';
 import BrowserCourseList from '../_components/BrowserCourseList';
 import CoursesTable from '../_components/CoursesTable';
@@ -14,7 +18,13 @@ export const metadata = buildPageMetadata({
 });
 
 async function courseTable() {
-  if (process.env.browserCourseData === 'true') return <BrowserCourseList />;
+  if (process.env.browserCourseData === 'true')
+    return (
+      <BrowserCourseList
+        coursePrograms={coursePrograms}
+        specializations={courseSpecializations}
+      />
+    );
   const [coursesDataDynamic, coursesDataStatic] = await Promise.all([
     getCourseStats(),
     getCoursesDataStatic(),
@@ -23,7 +33,13 @@ async function courseTable() {
     coursesDataDynamic,
     coursesDataStatic,
   );
-  return <CoursesTable rows={getCourseTableRows(coursesData)} />;
+  return (
+    <CoursesTable
+      rows={getCourseTableRows(coursesData)}
+      coursePrograms={coursePrograms}
+      specializations={courseSpecializations}
+    />
+  );
 }
 
 export default async function CoursesPage() {

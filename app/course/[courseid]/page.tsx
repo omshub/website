@@ -107,7 +107,7 @@ export async function generateMetadata({
       'Georgia Tech',
       'OMSCS',
       'OMSA',
-      'OMSCyber',
+      'OMSCY',
       'online masters',
       'course reviews',
       'difficulty',

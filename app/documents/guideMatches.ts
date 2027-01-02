@@ -1,7 +1,7 @@
 import type { StudentGuides } from '@/lib/studentResourceFields';
+import { programNames } from '../costs/format';
 import { getTermLabel } from '../schedule/_lib/semesters';
 
-export const programNames = { cs: 'OMSCS', a: 'OMSA', cy: 'OMSCyber' };
 export const searchLimit = 100;
 type Guide = StudentGuides['guides'][number];
 
