@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { Paper } from '@mantine/core';
+import { expect, fireEvent } from 'storybook/test';
 import WorkloadTimeline from '../../../app/course/[courseid]/_components/WorkloadTimeline';
 
 const meta = {
@@ -45,6 +46,23 @@ export const SyntheticCourse: Story = {
       ],
       [2026 * 3]: [[18, 1]],
     },
+  },
+};
+
+export const KeyboardComparison: Story = {
+  args: SyntheticCourse.args,
+  globals: { theme: 'dark', viewport: { value: 'mobile1' } },
+  play: async ({ canvas }) => {
+    const chart = canvas.getByRole('img', { name: /Weekly hours by semester/ });
+    await fireEvent.keyDown(chart, { key: 'End' });
+    await expect(await canvas.findByRole('tooltip')).toHaveTextContent(
+      'Spring 2026',
+    );
+    await fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+    const tooltip = await canvas.findByRole('tooltip');
+    await expect(tooltip).toHaveTextContent('Fall 2025');
+    await expect(tooltip).toHaveTextContent('Average 10.8 h/week');
+    await expect(tooltip).toHaveTextContent('Median 10.0 h/week');
   },
 };
 

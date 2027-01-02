@@ -21,7 +21,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Check Mantine usage and styling, lint, test and build
+      - name: Check Mantine usage, styling and story coverage, lint, test and build
         run: pnpm check:ci
       - name: Type-check stories
         run: |
