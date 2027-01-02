@@ -71,20 +71,33 @@ afterEach(cleanup);
 describe('published registration updates', () => {
   const originalFetch = global.fetch;
   const spring = {
-    term: '202702', termName: 'Spring 2027', lastUpdated: '2026-11-01T00:00:00.000Z',
+    term: '202702',
+    termName: 'Spring 2027',
+    lastUpdated: '2026-11-01T00:00:00.000Z',
   };
   const summer = {
-    term: '202705', termName: 'Summer 2027', lastUpdated: '2026-11-02T00:00:00.000Z',
+    term: '202705',
+    termName: 'Summer 2027',
+    lastUpdated: '2026-11-02T00:00:00.000Z',
   };
   const updated = { ...spring, lastUpdated: '2026-11-03T00:00:00.000Z' };
   const data = (entry, crn) => ({
     ...entry,
-    courses: crn ? {
-      'CS-6200': {
-        courseId: 'CS-6200',
-        sections: [{ ...section, crn, enrolled: section.capacity, seatsAvailable: 0 }],
-      },
-    } : {},
+    courses: crn
+      ? {
+          'CS-6200': {
+            courseId: 'CS-6200',
+            sections: [
+              {
+                ...section,
+                crn,
+                enrolled: section.capacity,
+                seatsAvailable: 0,
+              },
+            ],
+          },
+        }
+      : {},
   });
   const advance = (minutes) =>
     act(async () => {
@@ -106,9 +119,10 @@ describe('published registration updates', () => {
     global.fetch = async (url) => {
       const path = url.split('/').at(-1);
       requests.push(path);
-      const payload = path === 'published-terms.json'
-        ? { schemaVersion: 1, terms: [entry] }
-        : published;
+      const payload =
+        path === 'published-terms.json'
+          ? { schemaVersion: 1, terms: [entry] }
+          : published;
       if (!payload) return { ok: false, status: 404 };
       return { ok: true, json: async () => payload };
     };
@@ -128,7 +142,11 @@ describe('published registration updates', () => {
     await advance(0);
     expect(screen.getAllByText('Not offered this term')).toHaveLength(2);
     await advance(5);
-    expect(requests).toEqual(['published-terms.json', '202702.json', 'published-terms.json']);
+    expect(requests).toEqual([
+      'published-terms.json',
+      '202702.json',
+      'published-terms.json',
+    ]);
     const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     fireEvent(document, new Event('visibilitychange'));
     entry = updated;
@@ -139,7 +157,9 @@ describe('published registration updates', () => {
     fireEvent(document, new Event('visibilitychange'));
     fireEvent(window, new Event('focus'));
     await advance(0);
-    expect(screen.getByRole('button', { name: /Copy CRN 25470/ })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /Copy CRN 25470/ }),
+    ).toBeVisible();
     expect(screen.getByText('Not offered this term')).toBeVisible();
     expect(requests.slice(3)).toEqual(['published-terms.json', '202702.json']);
   });
@@ -152,17 +172,23 @@ describe('published registration updates', () => {
     expect(screen.getByText(/may be out of date/)).toBeVisible();
     published = data(updated, 'invalid');
     await advance(5);
-    expect(screen.getByRole('button', { name: /Copy CRN 25469/ })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /Copy CRN 25469/ }),
+    ).toBeVisible();
     published = data(updated, '25471');
     await advance(10);
-    expect(screen.getByRole('button', { name: /Copy CRN 25471/ })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /Copy CRN 25471/ }),
+    ).toBeVisible();
     expect(screen.queryByText(/may be out of date/)).toBeNull();
 
     entry = summer;
     published = data(summer, '35469');
     await advance(5);
     expect(screen.getByText('Summer 2027')).toBeVisible();
-    expect(screen.getByRole('button', { name: /Copy CRN 35469/ })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /Copy CRN 35469/ }),
+    ).toBeVisible();
     entry = updated;
     await advance(5);
     expect(screen.queryByText('Spring 2027')).toBeNull();
@@ -176,7 +202,9 @@ describe('published registration updates', () => {
     expect(screen.getByRole('button', { name: /Retry/ })).toBeVisible();
     published = data(spring, '25469');
     await advance(5);
-    expect(screen.getByRole('button', { name: /Copy CRN 25469/ })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /Copy CRN 25469/ }),
+    ).toBeVisible();
     expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
   });
 });
@@ -233,6 +261,50 @@ describe('CourseRegistration', () => {
     expect(screen.getByText('O01')).toBeDefined();
     expect(screen.getByText('O02')).toBeDefined();
   });
+  it('identifies the program before students copy a shared course CRN', async () => {
+    jest.mocked(registration.discoverRegistration).mockResolvedValue({
+      snapshot: {
+        ...snapshot,
+        courses: {
+          'CS-6035': {
+            courseId: 'CS-6035',
+            sections: [
+              { ...section, crn: '24401' },
+              { ...section, crn: '26153', sectionNumber: 'OCY' },
+            ],
+          },
+        },
+      },
+    });
+    show('CS-6035');
+    const cyber = await screen.findByRole('button', {
+      name: /Copy CRN 26153 for OMSCY/,
+    });
+    expect(cyber).toHaveTextContent('OMSCY');
+    expect(
+      screen.getByRole('button', { name: /Copy CRN 24401 for OMSCS/ }),
+    ).toHaveTextContent('OMSCS');
+    fireEvent.click(cyber);
+    await screen.findByText('CRN 26153 copied.');
+    expect(writeText).toHaveBeenCalledWith('26153');
+  });
+  it('identifies a lone analytics section without requiring a second CRN', async () => {
+    jest.mocked(registration.discoverRegistration).mockResolvedValue({
+      snapshot: {
+        ...snapshot,
+        courses: {
+          'CSE-6040': {
+            courseId: 'CSE-6040',
+            sections: [{ ...section, crn: '25244', sectionNumber: 'OAN' }],
+          },
+        },
+      },
+    });
+    show('CSE-6040');
+    expect(
+      await screen.findByRole('button', { name: /Copy CRN 25244 for OMSA/ }),
+    ).toHaveTextContent('OMSA');
+  });
   it('keeps the term explicit when the course is not offered and never shows an old CRN', async () => {
     show('CS-8803-O08');
     await screen.findByText('Not offered this term');
@@ -282,28 +354,48 @@ describe('CourseRegistration', () => {
   });
   it('keeps the latest copy failure when an earlier copy resolves late', async () => {
     let resolveOld;
-    writeText.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }))
+    writeText
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveOld = resolve;
+          }),
+      )
       .mockRejectedValueOnce(new Error('denied'));
     show();
-    const button = await screen.findByRole('button', { name: /Copy CRN 25469/ });
+    const button = await screen.findByRole('button', {
+      name: /Copy CRN 25469/,
+    });
     fireEvent.click(button);
     fireEvent.click(button);
     await screen.findByText('Could not copy. Select CRN 25469 manually.');
     await act(async () => resolveOld());
-    expect(screen.getByText('Could not copy. Select CRN 25469 manually.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Could not copy. Select CRN 25469 manually.'),
+    ).toBeInTheDocument();
     expect(screen.queryByText('CRN 25469 copied.')).toBeNull();
     expect(writeText).toHaveBeenCalledTimes(2);
   });
   it('ignores a late failure after the previous course request is aborted', async () => {
     let rejectOld;
-    registration.discoverRegistration.mockReturnValueOnce(new Promise((_, reject) => { rejectOld = reject; }))
+    registration.discoverRegistration
+      .mockReturnValueOnce(
+        new Promise((_, reject) => {
+          rejectOld = reject;
+        }),
+      )
       .mockResolvedValueOnce({ snapshot });
     const view = show('CS-8803-O08');
-    view.rerender(<MantineProvider><CourseRegistration courseId='CS-6200' /></MantineProvider>);
+    view.rerender(
+      <MantineProvider>
+        <CourseRegistration courseId='CS-6200' />
+      </MantineProvider>,
+    );
     await screen.findByRole('button', { name: /Copy CRN 25469/ });
     await act(async () => rejectOld(new Error('late offline')));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: /Copy CRN 25469/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Copy CRN 25469/ }),
+    ).toBeInTheDocument();
   });
-
 });

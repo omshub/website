@@ -9,17 +9,20 @@ import {
   getTermLabel,
 } from '../../app/schedule/_lib/semesters';
 import { courseDataUrl } from './courseDataUrl';
-import { courseCatalog } from './courseDataFields';
+import {
+  courseCatalog,
+  isCanonicalPublishedTimestamp,
+  publishedRevision,
+} from './courseDataFields';
 
 const STATIC_CACHE_TTL_MS = 5 * 60 * 1000;
 export const PUBLISHED_INDEX_STORAGE_KEY = 'omshub:published-terms-index:v1';
-const PUBLISHED_TIMESTAMP_PATTERN =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 export interface PublishedTerm {
   term: string;
   termName: string;
   lastUpdated: string;
+  lastChecked?: string;
 }
 
 export interface PublishedTermsIndex {
@@ -68,14 +71,6 @@ let lastKnownIndex: PublishedTermsIndex | null = null;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isCanonicalPublishedTimestamp(value: unknown): value is string {
-  if (typeof value !== 'string' || !PUBLISHED_TIMESTAMP_PATTERN.test(value)) {
-    return false;
-  }
-  const time = Date.parse(value);
-  return Number.isFinite(time) && new Date(time).toISOString() === value;
 }
 
 function describeError(error: unknown): string {
@@ -268,10 +263,6 @@ export async function getSpecializations<
   return getOptionalStaticRecord<T>('static/specializations.json', {} as T);
 }
 
-export async function getPrograms<T = Record<string, unknown>>(): Promise<T> {
-  return getOptionalStaticRecord<T>('static/programs.json', {} as T);
-}
-
 export async function getRegistrationWindows(): Promise<unknown | null> {
   const path = 'static/registration-windows.json';
   try {
@@ -327,7 +318,11 @@ export function parsePublishedTermsIndex(value: unknown): PublishedTermsIndex {
       throw new Error('Invalid published term timestamp');
     }
     seen.add(term);
-    terms.push({ term, termName, lastUpdated });
+    terms.push({
+      term,
+      termName,
+      ...publishedRevision(lastUpdated, rawTerm.lastChecked),
+    });
   }
 
   terms.sort((a, b) => b.term.localeCompare(a.term));

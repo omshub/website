@@ -15,7 +15,7 @@ type ScheduleWatch = (
       followLatest?: false;
       snapshot: Revision;
       currentOrUpcoming: boolean;
-      initialFilters?: HTMLElement | null;
+      serverRendered?: boolean;
     }
 ) & {
   onFresh: (
@@ -30,14 +30,16 @@ export function watchSchedule(options: ScheduleWatch) {
   const { snapshot, onFresh, onStale } = options;
   const interval =
     (options.followLatest || options.currentOrUpcoming ? 5 : 15) * MINUTE;
-  const filters = !options.followLatest && options.currentOrUpcoming
-    ? options.initialFilters
-    : null;
-  const displayed = snapshot?.lastUpdated ? Date.parse(snapshot.lastUpdated) : -Infinity;
+  const displayed = snapshot?.lastUpdated
+    ? Date.parse(snapshot.lastUpdated)
+    : -Infinity;
   let newestTerm = snapshot?.term ?? '';
   let newest = displayed;
   // A server-rendered snapshot has not been checked by this tab yet.
-  let lastAttempt = filters ? -Infinity : Date.now();
+  let lastAttempt =
+    !options.followLatest && options.currentOrUpcoming && options.serverRendered
+      ? -Infinity
+      : Date.now();
   let delay = interval;
   let timer: number;
   let pending: AbortController | null = null;
@@ -110,14 +112,12 @@ export function watchSchedule(options: ScheduleWatch) {
   }
 
   schedule(interval);
-  filters?.addEventListener('focusin', resume, { once: true });
   document.addEventListener('visibilitychange', resume);
   window.addEventListener('focus', resume);
   window.addEventListener('online', resume);
   window.addEventListener('offline', disconnect);
   return () => {
     pause();
-    filters?.removeEventListener('focusin', resume);
     document.removeEventListener('visibilitychange', resume);
     window.removeEventListener('focus', resume);
     window.removeEventListener('online', resume);

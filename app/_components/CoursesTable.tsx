@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Button,
@@ -12,11 +12,14 @@ import {
   Box,
   Stack,
   Group,
+  Select,
   Title,
   Tooltip,
 } from '@mantine/core';
 import { IconExternalLink, IconTrash } from '@tabler/icons-react';
 import { useLocalStorage } from '@mantine/hooks';
+import { programNames, programs } from '../costs/format';
+import type { Program } from '../costs/pricing';
 import {
   compareMetric,
   courseLinkClass,
@@ -32,6 +35,12 @@ import type { CoursesTableProps } from './courseTableRows';
 type SortField =
   'name' | 'courseId' | 'difficulty' | 'workload' | 'overall' | 'reviews';
 
+type ProgramFilter = Program | 'all';
+const programOptions = [
+  { value: 'all', label: 'All programs' } as const,
+  ...programs,
+];
+
 const COURSES_TABLE_SETTINGS_STORAGE_KEY = 'omshub:courses-table:settings';
 
 const DEFAULT_TABLE_SETTINGS: {
@@ -42,7 +51,11 @@ const DEFAULT_TABLE_SETTINGS: {
   reverseSortDirection: false,
 };
 
-export default function CoursesTable({ rows }: CoursesTableProps) {
+export default function CoursesTable({
+  rows,
+  coursePrograms,
+}: CoursesTableProps) {
+  const [program, setProgram] = useState<ProgramFilter>('all');
   const [tableSettings, setTableSettings, clearSavedTableSettings] =
     useLocalStorage({
       key: COURSES_TABLE_SETTINGS_STORAGE_KEY,
@@ -51,7 +64,13 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
   const { sortBy, reverseSortDirection } = tableSettings;
 
   const sortedCourses = useMemo(() => {
-    return [...rows].sort((a, b) => {
+    const courses =
+      program === 'all'
+        ? [...rows]
+        : rows.filter(({ courseId }) =>
+            coursePrograms[courseId]?.includes(program),
+          );
+    return courses.sort((a, b) => {
       switch (sortBy) {
         case 'difficulty':
           return compareMetric(
@@ -87,7 +106,7 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
             : a.name.localeCompare(b.name);
       }
     });
-  }, [rows, sortBy, reverseSortDirection]);
+  }, [rows, coursePrograms, program, sortBy, reverseSortDirection]);
 
   const setSorting = (field: SortField) => {
     const reversed = field === sortBy ? !reverseSortDirection : false;
@@ -97,19 +116,36 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
   return (
     <>
       <Group justify='space-between' align='flex-end' gap='md' mb='lg'>
-        <Box>
-          <Title order={2} size='h3' fw={600}>
-            All Courses
-          </Title>
-          <Text size='sm' c='dimmed'>
-            {sortedCourses.length} courses available across all OMS programs
-          </Text>
-        </Box>
+        <Group align='flex-start' gap='sm'>
+          <Box className='w-36 sm:w-64'>
+            <Title order={2} size='h3' fw={600}>
+              All Courses
+            </Title>
+            <Text size='sm' c='dimmed' role='status'>
+              {sortedCourses.length}{' '}
+              {sortedCourses.length === 1 ? 'course' : 'courses'}{' '}
+              {program === 'all'
+                ? 'across all OMS programs'
+                : `in ${programNames[program]}`}
+            </Text>
+          </Box>
+          <Select<ProgramFilter>
+            label='Program'
+            data={programOptions}
+            value={program}
+            onChange={(value) => setProgram(value ?? 'all')}
+            allowDeselect={false}
+            className='w-36 sm:w-40'
+          />
+        </Group>
         <Button
           variant='default'
           size='sm'
           leftSection={<IconTrash size={14} aria-hidden />}
-          onClick={clearSavedTableSettings}
+          onClick={() => {
+            setProgram('all');
+            clearSavedTableSettings();
+          }}
         >
           Clear saved table settings
         </Button>

@@ -111,7 +111,10 @@ export const initialData = {
   // The app types the projected catalog as exhaustive even for a partial term.
   catalog: catalog as InitialScheduleData['catalog'],
   calendar: null,
-  publishedTerms: { schemaVersion: 1, terms: [fall, summer] },
+  publishedTerms: {
+    schemaVersion: 1,
+    terms: [{ ...fall, lastChecked: '2025-08-15T16:30:00.000Z' }, summer],
+  },
   snapshot: snapshot(
     {
       ...fall,
@@ -119,6 +122,20 @@ export const initialData = {
         [networks.courseId]: networks,
         [algorithms.courseId]: algorithms,
         [ethics.courseId]: ethics,
+        'MGT-6033': {
+          courseId: 'MGT-6033',
+          name: 'Analytics for Business',
+          sections: [
+            { ...networks.sections[0], crn: '27514', sectionNumber: 'OAN' },
+          ],
+        },
+        'ECE-6770': {
+          courseId: 'ECE-6770',
+          name: 'Cybersecurity Systems',
+          sections: [
+            { ...networks.sections[1], crn: '27515', sectionNumber: 'OCY' },
+          ],
+        },
       },
     },
     fall.term,
@@ -136,9 +153,6 @@ const responses: Record<string, unknown> = {
   [courseDataUrl('static/courses.json')]: catalog,
   [courseDataUrl('static/course-stats.json')]: courseStats,
   [courseDataUrl('static/registration-windows.json')]: initialData.calendar,
-  [courseDataUrl('static/programs.json')]: {
-    cs: { programId: 'cs', name: 'Computer Science' },
-  },
   [courseDataUrl('static/specializations.json')]: {
     'cs:ml': {
       specializationId: 'cs:ml',

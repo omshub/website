@@ -11,11 +11,16 @@ export function studentPath(path: '/costs' | '/documents', query: Query) {
   return params.size ? `${path}?${params}` : path;
 }
 
-export const programs: { value: Program; label: string }[] = [
-  { value: 'cs', label: 'OMSCS' },
-  { value: 'a', label: 'OMSA' },
-  { value: 'cy', label: 'OMSCyber' },
-];
+export const programNames: Record<Program, string> = {
+  cs: 'OMSCS',
+  a: 'OMSA',
+  cy: 'OMSCY',
+};
+
+export const programs = (['cs', 'a', 'cy'] as const).map((value) => ({
+  value,
+  label: programNames[value],
+}));
 
 export const residencies: { value: Residency; label: string }[] = [
   { value: 'inState', label: 'In-state' },

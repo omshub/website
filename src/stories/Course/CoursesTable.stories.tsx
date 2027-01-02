@@ -1,10 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { expect, within } from 'storybook/test';
+import { coursePrograms } from '../../../app/_components/coursePrograms';
 import CoursesTable from '../../../app/_components/CoursesTable';
 import { courses } from '../../../.storybook/courses';
 
 const meta = {
   title: 'Course/CoursesTable',
   component: CoursesTable,
+  args: { coursePrograms },
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof CoursesTable>;
 
@@ -12,6 +15,20 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { args: { rows: courses } };
+export const ByProgram: Story = {
+  args: { rows: courses },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Program' }));
+    await userEvent.click(
+      await within(document.body).findByRole('option', { name: 'OMSCY' }),
+    );
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      '3 courses in OMSCY',
+    );
+    await expect(canvas.getByText('CS-6035')).toBeVisible();
+    await expect(canvas.queryByText('CS-6515')).not.toBeInTheDocument();
+  },
+};
 export const Empty: Story = { args: { rows: [] } };
 export const SingleCourse: Story = { args: { rows: [courses[0]] } };
 export const WithMissingData: Story = {

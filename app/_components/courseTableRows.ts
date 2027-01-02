@@ -1,6 +1,7 @@
 import { courseFields } from '@/lib/constants';
 import type { Course, TPayloadCourses } from '@/lib/types';
 import { mapPayloadToArray } from '@/utilities';
+import type { Program } from '../costs/pricing';
 
 type CourseTableRow = Pick<
   Course,
@@ -27,19 +28,29 @@ export function getCourseTableRows(courses: TPayloadCourses): CourseTableRow[] {
   }));
 }
 
-export function getHeroStats(rows: readonly CourseTableRow[], hoursSuffered?: number) {
+export function getHeroStats(
+  rows: readonly CourseTableRow[],
+  hoursSuffered?: number,
+) {
   return {
     totalCourses: rows.length,
-    totalReviews: rows.reduce((sum, course) => sum + (course.numReviews || 0), 0),
-    hoursSuffered: hoursSuffered ?? Math.round(
-      rows.reduce(
-        (sum, course) => sum + (course.avgWorkload || 0) * (course.numReviews || 0),
-        0
-      )
+    totalReviews: rows.reduce(
+      (sum, course) => sum + (course.numReviews || 0),
+      0,
     ),
+    hoursSuffered:
+      hoursSuffered ??
+      Math.round(
+        rows.reduce(
+          (sum, course) =>
+            sum + (course.avgWorkload || 0) * (course.numReviews || 0),
+          0,
+        ),
+      ),
   };
 }
 
 export interface CoursesTableProps {
   rows: readonly CourseTableRow[];
+  coursePrograms: Readonly<Record<string, readonly Program[]>>;
 }

@@ -13,6 +13,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import MantineThemeProvider from '@/components/providers/MantineProvider';
@@ -72,14 +73,6 @@ const specializations = {
     programId: 'cs',
     coreCourses: [{ name: 'Core', pickCount: 1, courseIds: ['CS-6035'] }],
     electiveCourseIds: ['CS-6200'],
-  },
-};
-
-const programs = {
-  cs: {
-    programId: 'cs',
-    name: 'Computer Science',
-    url: 'https://example.test/cs',
   },
 };
 
@@ -191,7 +184,6 @@ const response = (status, data = {}) => ({
 const paths = {
   catalog: '/api/course-data/static/courses.json',
   specializations: '/api/course-data/static/specializations.json',
-  programs: '/api/course-data/static/programs.json',
   calendar: '/api/course-data/static/registration-windows.json',
   index: '/api/course-data/data/published-terms.json',
   term: (term) => `/api/course-data/data/${term}.json`,
@@ -207,7 +199,6 @@ function createFetch(overrides = {}) {
     if (overrides[url]) return overrides[url](count);
     if (url === paths.catalog) return response(200, metadata);
     if (url === paths.specializations) return response(200, specializations);
-    if (url === paths.programs) return response(200, programs);
     if (url === paths.calendar) return response(200, registrationCalendar);
     if (url === paths.index) return response(200, publishedTermsIndex);
 
@@ -312,6 +303,101 @@ describe('ScheduleContent published changes', () => {
     jest.useFakeTimers();
   });
 
+  it('ages a verified check in place and clears the warning on an unchanged poll', async () => {
+    const now = Date.now();
+    const changed = new Date(now - 180 * 60_000).toISOString();
+    const firstCheck = new Date(now - 74 * 60_000).toISOString();
+    const secondCheck = new Date(now).toISOString();
+    const index = (lastChecked) => ({
+      schemaVersion: 1,
+      terms: [
+        { ...publishedTermsIndex.terms[0], lastUpdated: changed, lastChecked },
+      ],
+    });
+    const { fetchMock, urls } = createFetch({
+      [paths.index]: () => response(200, index(secondCheck)),
+    });
+    mountSchedule(
+      fetchMock,
+      <ScheduleContent
+        initialData={{
+          catalog: metadata,
+          calendar: registrationCalendar,
+          publishedTerms: index(firstCheck),
+          snapshot: {
+            ...futureData,
+            lastUpdated: changed,
+            courses: {
+              ...futureData.courses,
+              'MGT-6033': {
+                name: 'Analysis of Unstructured Data',
+                sections: [
+                  { ...section('33337', 'Lee', 3, 40), sectionNumber: 'OAN' },
+                ],
+              },
+            },
+          },
+        }}
+      />,
+    );
+    const warning = /last OSCAR check was over 75 minutes ago/;
+    await advance(1);
+    expect(screen.queryByText(warning)).toBeNull();
+    await advance(1);
+    expect(screen.getByText(warning)).toBeVisible();
+    expect(
+      screen.getByText(`Last checked: ${formatPublishedTimestamp(firstCheck)}`),
+    ).toBeVisible();
+    await advance(3);
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(
+      screen.getByText(
+        `Last checked: ${formatPublishedTimestamp(secondCheck)}`,
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(`Last changed: ${formatPublishedTimestamp(changed)}`),
+    ).toBeVisible();
+    expect(urls()).toEqual([paths.specializations, paths.index]);
+  });
+
+  it('does not attribute a check to a different revision or warn on a historical term', async () => {
+    const { fetchMock, urls } = createFetch();
+    mountSchedule(
+      fetchMock,
+      <ScheduleContent
+        initialData={{
+          catalog: metadata,
+          calendar: registrationCalendar,
+          publishedTerms: {
+            schemaVersion: 1,
+            terms: [
+              { ...updatedIndex.terms[0], lastChecked: revision },
+              { ...publishedTermsIndex.terms[2], lastChecked: timestamps.past },
+            ],
+          },
+          snapshot: futureData,
+        }}
+      />,
+    );
+    expect(screen.getByText('Last checked: Unavailable')).toBeVisible();
+    expect(
+      screen.getByText('Last changed: Dec 27, 2026, 1:17:12 AM EST'),
+    ).toBeVisible();
+    const select = screen.getByRole('combobox', { name: 'Semester' });
+    act(() => select.focus());
+    fireEvent.click(select);
+    fireEvent.click(
+      await screen.findByRole('option', { name: getTermLabel(pastTerm) }),
+    );
+    await screen.findByText('20141');
+    expect(
+      screen.getByText('Last checked: Jul 31, 2026, 7:56:13 PM EDT'),
+    ).toBeVisible();
+    expect(screen.queryByText(/over 75 minutes ago/)).toBeNull();
+    expect(urls()).toEqual([paths.specializations, paths.term(pastTerm)]);
+  });
+
   it('checks only the index for empty, malformed or excluded entries until a real section appears', async () => {
     const offered = section('22660', 'New Instructor', 10, 10);
     const courses = {
@@ -343,7 +429,7 @@ describe('ScheduleContent published changes', () => {
     mountSchedule(fetchMock, seeded);
     const search = screen.getByLabelText('Search');
     search.focus();
-    await advance(0);
+    await advance(5);
     const visibleRow = screen.getByText('25470').closest('[role="row"]');
     const start = urls().length;
     for (let i = 0; i < 3; i++) {
@@ -422,12 +508,12 @@ describe('ScheduleContent published changes', () => {
     expect(screen.getByText('22660')).toBeVisible();
     expect(counts.get(paths.term(futureTerm))).toBe(1);
 
-    const program = screen.getByPlaceholderText('All Courses');
-    fireEvent.mouseDown(program);
-    fireEvent.click(program);
+    const specialization = screen.getByPlaceholderText('All Courses');
+    fireEvent.mouseDown(specialization);
+    fireEvent.click(specialization);
     fireEvent.click(
       await screen.findByRole('option', {
-        name: 'Computer Science - Test Track',
+        name: 'Test Track',
       }),
     );
     expect(screen.queryByText('22660')).toBeNull();
@@ -440,14 +526,14 @@ describe('ScheduleContent published changes', () => {
       await screen.findByRole('option', { name: getTermLabel(pastTerm) }),
     );
     await screen.findByText('20141');
-    expect(program).toHaveValue('Computer Science - Test Track');
+    expect(specialization).toHaveValue('Test Track');
     await advance(15);
     expect(screen.getByText('20141')).toBeVisible();
     expect(counts.get(paths.catalog)).toBe(6);
     expect(counts.get(paths.term(pastTerm))).toBe(1);
   });
 
-  it('checks hydrated data on filter intent and recovers a lagging catalog without fetching the same term again', async () => {
+  it('checks hydrated data on window focus and recovers a lagging catalog without fetching the same term again', async () => {
     const offering = {
       courseId: 'CS-6250',
       sections: [section('22444', 'New Instructor', 10, 10)],
@@ -519,12 +605,14 @@ describe('ScheduleContent published changes', () => {
     fireEvent.click(screen.getByLabelText('Foundational courses only'));
     search.focus();
     await advance(0);
+    expect(counts.has(paths.index)).toBe(false);
+    await advance(5);
     expect(counts.get(paths.index)).toBe(1);
     expect(counts.has(paths.term(futureTerm))).toBe(false);
     expect(row().getByText('90 / 100')).toBeVisible();
     expect(
       screen.getByText(
-        `Availability last changed ${formatPublishedTimestamp(timestamps.future)}`,
+        `Last changed: ${formatPublishedTimestamp(timestamps.future)}`,
       ),
     ).toBeVisible();
     await advance(5);
@@ -532,9 +620,7 @@ describe('ScheduleContent published changes', () => {
     expect(row().getByText('0 seats left')).toBeVisible();
     expect(row().getByText('7')).toBeVisible();
     expect(
-      screen.getByText(
-        `Availability last changed ${formatPublishedTimestamp(revision)}`,
-      ),
+      screen.getByText(`Last changed: ${formatPublishedTimestamp(revision)}`),
     ).toBeVisible();
     expect(search).toHaveFocus();
     expect(search).toHaveValue('SAT');
@@ -614,7 +700,7 @@ describe('ScheduleContent published changes', () => {
       expect(screen.getByText(/Data may be out of date/)).toBeVisible();
       expect(
         screen.getByText(
-          `Availability last changed ${formatPublishedTimestamp(timestamps.future)}`,
+          `Last changed: ${formatPublishedTimestamp(timestamps.future)}`,
         ),
       ).toBeVisible();
     }
@@ -654,13 +740,164 @@ describe('ScheduleContent published changes', () => {
     expect(screen.queryByText('25470')).toBeNull();
     expect(
       screen.getByText(
-        `Availability last changed ${formatPublishedTimestamp(timestamps.past)}`,
+        `Last changed: ${formatPublishedTimestamp(timestamps.past)}`,
       ),
     ).toBeVisible();
   });
 });
 
 describe('ScheduleContent public data loading', () => {
+  it('limits counts, CRNs, filters and course links to the program without refetching', async () => {
+    const snapshot = {
+      ...futureData,
+      courses: {
+        'CS-6035': {
+          courseId: 'CS-6035',
+          sections: [
+            section('24401', 'Kim', 25, 50),
+            { ...section('24402', 'Kim', 2, 50), sectionNumber: 'ORO' },
+            {
+              ...section('26153', 'Fran', 13, 20),
+              sectionNumber: 'OCY',
+              waitCount: 8,
+            },
+            { ...section('26154', 'Jo', 66, 90), sectionNumber: 'O123' },
+          ],
+        },
+        'CS-6727': {
+          courseId: 'CS-6727',
+          name: 'Cyber Security Practicum',
+          sections: [
+            { ...section('27186', 'Lee', 76, 80), sectionNumber: 'OCY' },
+          ],
+        },
+        invalid: {
+          name: 'Unrecognized',
+          sections: [section('24403', 'Kim', 5, 50)],
+        },
+        'MGT-6033': {
+          courseId: 'MGT-6033',
+          name: 'Analytics &amp; Strategy',
+          sections: [
+            {
+              ...section('25241', 'Lee', 73, 80),
+              sectionNumber: 'OAN',
+              waitCount: 6,
+            },
+          ],
+        },
+      },
+    };
+    const { fetchMock, urls } = createFetch({
+      [paths.specializations]: () =>
+        response(200, {
+          ...specializations,
+          'a:ba': {
+            specializationId: 'a:ba',
+            programId: 'a',
+            name: 'Business Analytics',
+            electiveCourseIds: ['MGT-6033'],
+          },
+        }),
+    });
+    mountSchedule(
+      fetchMock,
+      <ScheduleContent
+        courseStats={{ ...courseStats, 'MGT-6033': courseStats['CS-6035'] }}
+        initialData={{
+          catalog: {
+            ...metadata,
+            'CS-6727': {
+              ...metadata['CS-6035'],
+              courseId: 'CS-6727',
+              name: 'Retired listing',
+              isDeprecated: true,
+            },
+          },
+          calendar: registrationCalendar,
+          publishedTerms: publishedTermsIndex,
+          snapshot,
+        }}
+      />,
+    );
+    const program = screen.getByRole('combobox', { name: 'Program' });
+    const search = screen.getByLabelText('Search');
+    const choose = async (input, name) => {
+      await waitFor(() => expect(input).toBeEnabled());
+      fireEvent.click(input);
+      fireEvent.click(await screen.findByRole('option', { name }));
+    };
+    const metric = (name) => screen.getByText(name).previousElementSibling;
+    expect(program).toHaveValue('OMSCS');
+    expect(screen.getByText('24401')).toBeVisible();
+    expect(screen.getByText('24402')).toBeVisible();
+    expect(screen.getByText('2 sections')).toBeVisible();
+    expect(metric('Course Offered')).toHaveTextContent('1');
+    expect(metric('Total Enrolled')).toHaveTextContent('27');
+    expect(metric('On Waitlists')).toHaveTextContent('0');
+    fireEvent.click(screen.getByLabelText('Foundational courses only'));
+    await choose(
+      screen.getByRole('combobox', { name: 'Specialization' }),
+      'Test Track',
+    );
+    fireEvent.change(search, { target: { value: '26153' } });
+    expect(screen.queryByText('26153')).toBeNull();
+
+    await choose(program, 'OMSA');
+    expect(search).toHaveValue('');
+    expect(screen.queryByLabelText('Foundational courses only')).toBeNull();
+    expect(screen.queryByText('24401')).toBeNull();
+    expect(screen.getByText('Analytics & Strategy')).toBeVisible();
+    expect(screen.getByText('25241')).toBeVisible();
+    expect(metric('Total Enrolled')).toHaveTextContent('73');
+    expect(metric('On Waitlists')).toHaveTextContent('6');
+    const row = within(screen.getByText('25241').closest('[role="row"]'));
+    expect(row.queryByRole('link')).toBeNull();
+    expect(row.getAllByText('—')).toHaveLength(3);
+    const specialization = screen.getByRole('combobox', {
+      name: 'Specialization',
+    });
+    fireEvent.click(specialization);
+    expect(
+      await screen.findByRole('option', { name: 'Business Analytics' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Test Track' })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'Business Analytics' }));
+
+    await choose(program, 'OMSCY');
+    expect(screen.queryByText('Foundational')).toBeNull();
+    expect(screen.getByText('26153')).toBeVisible();
+    expect(screen.queryByText('25241')).toBeNull();
+    const practicum = within(screen.getByText('27186').closest('[role="row"]'));
+    expect(practicum.getByText('Cyber Security Practicum')).toBeVisible();
+    expect(practicum.getByText('76 / 80')).toBeVisible();
+    expect(practicum.queryByRole('link')).toBeNull();
+    expect(metric('Courses Offered')).toHaveTextContent('2');
+    expect(metric('Total Enrolled')).toHaveTextContent('89');
+    expect(metric('On Waitlists')).toHaveTextContent('8');
+    fireEvent.change(search, { target: { value: '24401' } });
+    expect(screen.getByText('No courses found')).toBeVisible();
+    expect(urls()).toEqual([paths.specializations]);
+
+    await choose(
+      screen.getByRole('combobox', { name: 'Semester' }),
+      getTermLabel(pastTerm),
+    );
+    expect(
+      await screen.findByText(/OMSCY sections are not published/),
+    ).toBeVisible();
+    expect(program).toHaveValue('OMSCY');
+    expect(metric('Total Enrolled')).toHaveTextContent('—');
+    expect(screen.queryByText('0 sections')).toBeNull();
+    expect(screen.queryByText('20141')).toBeNull();
+    expect(urls()).toEqual([paths.specializations, paths.term(pastTerm)]);
+    await choose(program, 'OMSCS');
+    expect(
+      screen.getByLabelText('Foundational courses only'),
+    ).not.toBeChecked();
+    expect(screen.getByText('20141')).toBeVisible();
+  });
+
   it('loads review metrics and direct course links in preview without server data', async () => {
     jest.replaceProperty(process, 'env', {
       ...process.env,
@@ -700,9 +937,7 @@ describe('ScheduleContent public data loading', () => {
       fetchMock.mock.calls.some(([, init]) => init?.method === 'HEAD'),
     ).toBe(false);
     expect(
-      screen.getByText(
-        'Availability last changed Dec 27, 2026, 1:17:12 AM EST',
-      ),
+      screen.getByText('Last changed: Dec 27, 2026, 1:17:12 AM EST'),
     ).toBeVisible();
   });
 
@@ -756,7 +991,15 @@ describe('ScheduleContent public data loading', () => {
   it('restores the last known published terms from tab storage after reload', async () => {
     sessionStorage.setItem(
       PUBLISHED_INDEX_STORAGE_KEY,
-      JSON.stringify(publishedTermsIndex),
+      JSON.stringify({
+        schemaVersion: 1,
+        terms: [
+          {
+            ...publishedTermsIndex.terms[0],
+            lastChecked: '2026-12-27T07:30:00.000Z',
+          },
+        ],
+      }),
     );
     const { fetchMock, counts } = createFetch({
       [paths.index]: () => response(503),
@@ -766,6 +1009,9 @@ describe('ScheduleContent public data loading', () => {
     await screen.findByText('25469');
     expect(screen.getByText('Published term list is stale')).toBeTruthy();
     expect(screen.getByText(/Showing saved terms/)).toBeTruthy();
+    expect(
+      screen.getByText('Last checked: Dec 27, 2026, 2:30:00 AM EST'),
+    ).toBeVisible();
     expect(counts.get(paths.term(futureTerm))).toBe(1);
   });
 
@@ -970,8 +1216,8 @@ describe('ScheduleContent public data loading', () => {
     mountSchedule(fetchMock);
 
     await screen.findByText('25469');
-    expect(screen.getByText('Update time unavailable')).toBeTruthy();
-    expect(screen.queryByText(/Availability last changed/)).toBeNull();
+    expect(screen.getByText('Last changed: Unavailable')).toBeVisible();
+    expect(screen.getByText('Last checked: Unavailable')).toBeVisible();
   });
 
   it('shows term errors with Retry and reuses the catalog on retry', async () => {
@@ -1016,9 +1262,7 @@ describe('ScheduleContent public data loading', () => {
     expect(counts.get(paths.catalog)).toBe(1);
     expect(counts.get(paths.term(activeTerm))).toBeUndefined();
     expect(
-      screen.getByText(
-        'Availability last changed Jul 31, 2026, 7:56:13 PM EDT',
-      ),
+      screen.getByText('Last changed: Jul 31, 2026, 7:56:13 PM EDT'),
     ).toBeVisible();
   });
 

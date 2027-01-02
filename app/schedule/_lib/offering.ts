@@ -1,3 +1,13 @@
+import { isPublishedCourseId } from '@/lib/courseDataFields';
+import type { Program } from '../../costs/pricing';
+
+export function sectionProgram(sectionNumber: string): Program | null {
+  if (sectionNumber === 'OAN') return 'a';
+  if (sectionNumber === 'OCY') return 'cy';
+  if (sectionNumber === 'ORO' || /^O\d{2}$/.test(sectionNumber)) return 'cs';
+  return null;
+}
+
 interface RawCourseSection {
   crn: string;
   sectionNumber: string;
@@ -28,8 +38,10 @@ function isRawCourseSection(value: unknown): value is RawCourseSection {
     return false;
   const section = value as Record<string, unknown>;
   return (
-    typeof section.crn === 'string' && /^\d{5}$/.test(section.crn) &&
-    typeof section.sectionNumber === 'string' && section.sectionNumber.length > 0 &&
+    typeof section.crn === 'string' &&
+    /^\d{5}$/.test(section.crn) &&
+    typeof section.sectionNumber === 'string' &&
+    section.sectionNumber.length > 0 &&
     (section.instructor === undefined ||
       section.instructor === null ||
       typeof section.instructor === 'string') &&
@@ -40,11 +52,15 @@ function isRawCourseSection(value: unknown): value is RawCourseSection {
   );
 }
 
-export function isScheduleOffering(id: string, value: unknown): value is ScheduleOffering {
+export function isScheduleOffering(
+  id: string,
+  value: unknown,
+): value is ScheduleOffering {
   if (typeof value !== 'object' || value === null || Array.isArray(value))
     return false;
   const course = value as Record<string, unknown>;
   return (
+    isPublishedCourseId(id) &&
     (course.courseId === undefined || course.courseId === id) &&
     (course.name === undefined || typeof course.name === 'string') &&
     Array.isArray(course.sections) &&

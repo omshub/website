@@ -17,7 +17,7 @@ export async function generateMetadata({
 }) {
   const metadata = studentResourceMetadata(
     '/planner',
-    'Georgia Tech degree planner for OMSCS, OMSA and OMSCyber',
+    'Georgia Tech degree planner for OMSCS, OMSA and OMSCY',
     'Plan courses by semester, check track requirements and estimate tuition and fees for Georgia Tech’s online master’s programs.',
   );
   return Object.keys(await searchParams).length

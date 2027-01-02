@@ -47,6 +47,10 @@ function keyed<T>(
 
 const courseId = /^[A-Z]+-\d{4}[A-Za-z]?(?:-[A-Za-z0-9]+)?$/;
 
+export function isPublishedCourseId(value: string) {
+  return courseId.test(value);
+}
+
 function courseLink(value: unknown) {
   if (value === null) return null;
   const link = text(value);
@@ -159,12 +163,18 @@ export function registrationWindows(value: unknown) {
 const publishedTermCode = /^\d{4}(?:02|05|08)$/;
 const isoTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-function canonicalTimestamp(value: unknown) {
-  const date = text(value);
-  check(isoTimestamp.test(date));
-  const time = Date.parse(date);
-  check(Number.isFinite(time) && new Date(time).toISOString() === date);
-  return date;
+export function isCanonicalPublishedTimestamp(value: unknown): value is string {
+  if (typeof value !== 'string' || !isoTimestamp.test(value)) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString() === value;
+}
+
+export function publishedRevision(lastUpdated: string, lastChecked: unknown) {
+  return isCanonicalPublishedTimestamp(lastChecked) &&
+    lastChecked >= lastUpdated &&
+    Date.parse(lastChecked) <= Date.now()
+    ? { lastUpdated, lastChecked }
+    : { lastUpdated };
 }
 
 export function publishedTerms(
@@ -187,8 +197,12 @@ export function publishedTerms(
     previous = term;
     const termName = text(entry.termName);
     check(termName === termLabel(term));
-    const lastUpdated = canonicalTimestamp(entry.lastUpdated);
-    return { term, termName, lastUpdated };
+    check(isCanonicalPublishedTimestamp(entry.lastUpdated));
+    return {
+      term,
+      termName,
+      ...publishedRevision(entry.lastUpdated, entry.lastChecked),
+    };
   });
   return { schemaVersion: 1, terms };
 }

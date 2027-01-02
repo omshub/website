@@ -15,7 +15,7 @@ export default async function Image() {
         Course Reviews
       </div>
       <div tw='max-w-[700px] text-center text-[24px] text-white/80'>
-        Community-driven reviews for OMSCS, OMSA, and OMSCyber programs
+        Community-driven reviews for OMSCS, OMSA, and OMSCY programs
       </div>
       <div tw='mt-10 flex'>
         {['50+ Courses', '5000+ Reviews', 'Student Community'].map((label) => (

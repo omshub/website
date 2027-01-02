@@ -11,6 +11,8 @@ import {
   VisuallyHidden,
 } from '@mantine/core';
 import { IconCheck, IconCopy } from '@tabler/icons-react';
+import { programNames } from '../../../costs/format';
+import { sectionProgram } from '../../../schedule/_lib/offering';
 import { getTermLabel } from '../../../schedule/_lib/semesters';
 import { watchSchedule } from '../../../schedule/_lib/watchSchedule';
 import {
@@ -30,6 +32,8 @@ function CrnButton({
 }) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const copyAttempt = useRef(0);
+  const program = sectionProgram(section.sectionNumber);
+  const label = program ? programNames[program] : section.sectionNumber;
   const copy = async () => {
     const attempt = ++copyAttempt.current;
     try {
@@ -51,7 +55,7 @@ function CrnButton({
           variant='transparent'
           size='compact-sm'
           onClick={copy}
-          aria-label={`Copy CRN ${section.crn} for section ${section.sectionNumber}, ${getTermLabel(term)}`}
+          aria-label={`Copy CRN ${section.crn} for ${label}, section ${section.sectionNumber}, ${getTermLabel(term)}`}
           rightSection={
             status === 'copied' ? (
               <IconCheck size={14} />
@@ -64,7 +68,10 @@ function CrnButton({
             label: 'font-semibold',
           }}
         >
-          {showSection && (
+          <Text component='span' size='sm' mr={6}>
+            {label}
+          </Text>
+          {showSection && program && (
             <Text component='span' size='sm' c='#c5d3df' mr={6}>
               {section.sectionNumber}
             </Text>

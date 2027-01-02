@@ -44,6 +44,10 @@ describe('course listings', () => {
       renderToStaticMarkup(createElement(MantineProvider, null, await load()));
       expect(table).toHaveBeenCalledTimes(1);
       expect(table.mock.calls[0][0]).toStrictEqual({
+        coursePrograms: expect.objectContaining({
+          'CS-6250': expect.arrayContaining(['cs', 'cy']),
+          'CS-6200': ['cs'],
+        }),
         rows: [
           {
             courseId: 'CS-6250',
@@ -88,6 +92,7 @@ describe('course listings', () => {
       absolute: 'OMSHub - Georgia Tech OMS Course Reviews',
     });
     expect(metadata.alternates?.canonical).toBe('https://www.omshub.org');
+    expect(metadata.description).toContain('OMSCS, OMSA, and OMSCY');
     expect(metadata.openGraph).toEqual(
       expect.objectContaining({ url: 'https://www.omshub.org' }),
     );

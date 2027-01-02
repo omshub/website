@@ -58,29 +58,26 @@ export async function getInitialScheduleData(): Promise<
   const snapshotResult = await readCourseData(`data/${term}.json`);
   if (snapshotResult.status !== 200) return undefined;
 
-  const activeCatalog = Object.fromEntries(
-    Object.entries(catalog).filter(([, course]) => !course.isDeprecated),
-  ) as TPayloadCoursesDataStatic;
   const snapshot = snapshotResult.data as TermSnapshot;
   const activeSnapshot: TermSnapshot = {
     ...snapshot,
     courses: Object.fromEntries(
       Object.entries(snapshot.courses).filter(([courseId, course]) => {
-        if (Object.hasOwn(catalog, courseId))
-          return Object.hasOwn(activeCatalog, courseId);
-        // A published offering can precede its catalog entry in the shared cache.
-        return isScheduleOffering(courseId, course);
+        return (
+          (Object.hasOwn(catalog, courseId) &&
+            !catalog[courseId as keyof typeof catalog].isDeprecated) ||
+          isScheduleOffering(courseId, course)
+        );
       }),
     ),
   };
 
   return {
-    catalog: activeCatalog,
+    catalog,
     calendar,
-    publishedTerms:
-      publishedTerms?.terms.some((entry) => entry.term === term)
-        ? publishedTerms
-        : null,
+    publishedTerms: publishedTerms?.terms.some((entry) => entry.term === term)
+      ? publishedTerms
+      : null,
     snapshot: activeSnapshot,
   };
 }

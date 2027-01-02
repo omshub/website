@@ -205,14 +205,6 @@ const specializations = {
   },
 };
 
-const programs = {
-  cs: {
-    programId: 'cs',
-    name: 'Computer Science',
-    url: 'https://example.test/cs',
-  },
-};
-
 const courseStats = {
   'CS-6035': {
     numReviews: 10,
@@ -243,6 +235,7 @@ const courseStats = {
 type TestSection = {
   crn: string;
   courseId: string;
+  catalogued: boolean;
   name: string;
   aliases: string[];
   instructor: string;
@@ -264,6 +257,7 @@ const section = (
 ): TestSection => ({
   crn: `crn-${courseId}`,
   courseId,
+  catalogued: true,
   name: metadata[courseId as keyof typeof metadata].name,
   aliases: metadata[courseId as keyof typeof metadata].aliases,
   instructor: 'Instructor',
@@ -377,13 +371,6 @@ const setupFetch = () => {
           ok: true,
           status: 200,
           json: async () => specializations,
-        });
-      }
-      if (url.endsWith('/static/programs.json')) {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: async () => programs,
         });
       }
       return Promise.resolve({ ok: false, status: 404 });
@@ -566,7 +553,7 @@ describe('schedule sorting and foundational filtering', () => {
     fireEvent.mouseDown(select);
     fireEvent.click(select);
     const option = await screen.findByRole('option', {
-      name: 'Computer Science - Test Track',
+      name: 'Test Track',
     });
     fireEvent.click(option);
 

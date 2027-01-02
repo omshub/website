@@ -1,12 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MantineProvider } from '@mantine/core';
 import CoursesTable from './CoursesTable';
+import { coursePrograms } from './coursePrograms';
 
 describe('CoursesTable server markup', () => {
   it('renders every course row with an internal anchor and a separate official link', () => {
     const html = renderToStaticMarkup(
       <MantineProvider>
         <CoursesTable
+          coursePrograms={coursePrograms}
           rows={[
             {
               courseId: 'CS-7646',
@@ -32,6 +34,10 @@ describe('CoursesTable server markup', () => {
     );
     const container = document.createElement('div');
     container.innerHTML = html;
+    expect(container.querySelector('input')).toHaveValue('All programs');
+    expect(container.querySelector('[role="status"]')).toHaveTextContent(
+      '2 courses across all OMS programs',
+    );
     const rows = Array.from(container.querySelectorAll('tbody tr'));
     expect(rows).toHaveLength(2);
 

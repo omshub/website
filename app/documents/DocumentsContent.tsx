@@ -5,8 +5,9 @@ import { IconChevronDown } from '@tabler/icons-react';
 import { studentTools as tools } from '@/components/studentTools';
 import type { StudentGuides } from '@/lib/studentResources';
 import { getTermLabel } from '../schedule/_lib/semesters';
+import { programNames } from '../costs/format';
 import GuideSearch from './GuideSearch';
-import { programNames, searchGuides, searchLimit } from './guideMatches';
+import { searchGuides, searchLimit } from './guideMatches';
 
 const numbered =
   'before:min-w-[2ch] before:flex-none before:text-sm before:font-medium before:text-st-muted before:content-[attr(data-number)]';
