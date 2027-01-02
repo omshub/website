@@ -28,8 +28,7 @@ const cellButton =
   'inline-flex min-h-12 min-w-0 max-w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-none border-0 bg-transparent py-2.5 [font-family:inherit] text-sm/[1.35] text-st-muted hover:bg-st-subtle hover:inset-ring-2 hover:inset-ring-st-link focus-visible:outline-3 focus-visible:-outline-offset-3! focus-visible:outline-st-focus active:inset-ring-2 active:inset-ring-st-edge max-md:text-[0.8125rem]';
 const detail =
   'block text-[0.8125rem] font-[450] text-st-muted max-[38rem]:text-[0.75rem]';
-const hourBadge =
-  'max-w-[min(100%,6rem)] flex-none rounded-sm bg-st-subtle px-1.5 py-0.5 text-center text-[0.75rem] font-semibold text-st-brand';
+const workload = 'text-xs/normal font-semibold text-st-brand tabular-nums';
 
 type CourseProps = {
   semester: Semester;
@@ -43,56 +42,51 @@ function Courses({ semester, workloads, target, detailed }: CourseProps) {
   const { hours, known, missing, label } = studyLoad(items, workloads);
   const over = hours !== null && hours > target;
   return (
-    <span
-      className='flex w-full items-center gap-2.5 font-[650] text-st-ink data-[detailed=true]:grid max-[65rem]:flex-wrap max-md:gap-1 max-[38rem]:justify-start'
-      data-detailed={detailed}
-    >
-      <span className='grid min-w-0 flex-1 gap-0.5 max-[65rem]:basis-full max-[38rem]:gap-1.5 max-[38rem]:text-[0.75rem]'>
-        {items.map(({ courseId, completed }) => {
-          const course = catalog[courseId];
-          const average = workloads[courseId];
-          return (
-            <span key={courseId}>
-              <span className='flex items-center justify-between gap-1.5 max-[65rem]:flex-wrap max-md:gap-0.5 max-[38rem]:grid max-[38rem]:justify-items-start'>
-                <span>
-                  {completed && <IconCheck size={15} aria-label='Completed' />}
-                  <span className={detailed ? undefined : 'max-[38rem]:hidden'}>
-                    {course.title}
-                  </span>
-                  {!detailed && (
-                    <span
-                      className='hidden max-[38rem]:inline'
-                      title={course.title}
-                    >
-                      {course.code}
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={
-                    !detailed && items.length > 1
-                      ? `${hourBadge} bg-transparent! p-0! max-[38rem]:hidden`
-                      : hourBadge
-                  }
-                >
-                  {average == null
-                    ? 'Hours unknown'
-                    : `${Math.round(average * 10) / 10}h`}
-                </span>
-              </span>
-              {detailed && (
-                <span className={detail}>
-                  {course.code} · {course.credits} credits
-                  {completed && ' · Completed'}
-                </span>
+    <span className='@container grid w-full min-w-0 gap-1.5 font-[650] text-st-ink'>
+      {items.map(({ courseId, completed }) => {
+        const course = catalog[courseId];
+        const average = workloads[courseId];
+        return (
+          <span
+            key={courseId}
+            data-course-id={courseId}
+            className='grid min-w-0 grid-cols-1 items-start gap-x-1.5 @min-[12rem]:grid-cols-[minmax(0,1fr)_3.25rem]'
+          >
+            <span className='flex min-w-0 items-start'>
+              {completed && (
+                <IconCheck className='mt-px' size={15} aria-label='Completed' />
               )}
+              <span className='min-w-0 text-pretty hyphens-auto'>
+                <span className={detailed ? undefined : 'max-[38rem]:sr-only'}>
+                  {course.title}
+                </span>
+                {!detailed && (
+                  <span
+                    className='hidden max-[38rem]:inline'
+                    title={course.title}
+                  >
+                    {course.code}
+                  </span>
+                )}
+              </span>
             </span>
-          );
-        })}
-      </span>
+            <span className={`${workload} @min-[12rem]:text-right`}>
+              {average == null
+                ? 'Hours unknown'
+                : `${Math.round(average * 10) / 10}h`}
+            </span>
+            {detailed && (
+              <span className={`${detail} col-span-full text-pretty`}>
+                {course.code} · {course.credits} credits
+                {completed && ' · Completed'}
+              </span>
+            )}
+          </span>
+        );
+      })}
       {detailed ? (
         <span
-          className={`${detail} data-[over=true]:font-semibold data-[over=true]:text-[light-dark(#994713,#ffc487)]`}
+          className={`${detail} text-pretty tabular-nums data-[over=true]:font-semibold data-[over=true]:text-[light-dark(#994713,#ffc487)]`}
           data-over={over}
         >
           {known > 0 && hours !== null && (
@@ -110,7 +104,9 @@ function Courses({ semester, workloads, target, detailed }: CourseProps) {
           {over && ` · ${Math.round((hours - target) * 10) / 10} h over target`}
         </span>
       ) : items.length > 1 ? (
-        <span className={hourBadge}>
+        <span
+          className={`${workload} border-0 border-t border-solid border-st-line pt-1 text-pretty @min-[12rem]:text-right`}
+        >
           {hours === null
             ? 'Overlap · no total'
             : missing
@@ -231,7 +227,7 @@ export default function SemesterCell({
     <div
       className={`${cellEdge} ${season.theme} ${background} relative flex min-h-15 min-w-0 wrap-anywhere data-drop-target:inset-ring-2 data-drop-target:inset-ring-st-link print:hidden`}
       data-state={off ? 'off' : semester ? 'occupied' : 'open'}
-      data-open-term={!off && !semester ? term : undefined}
+      data-term={off ? undefined : term}
       data-drop-target={drop ? true : undefined}
     >
       <UnstyledButton
@@ -252,9 +248,7 @@ export default function SemesterCell({
           className='flex w-full flex-wrap items-center justify-center gap-1.5 max-[38rem]:justify-start [&_svg]:mr-0.5 [&_svg]:flex-none [&_svg]:align-middle max-[38rem]:[&_svg[aria-hidden]]:hidden'
           id={`details-${term}`}
         >
-          {drop ? (
-            `Drop · ${drop}`
-          ) : semester ? (
+          {semester ? (
             <Courses {...{ semester, workloads, target, detailed }} />
           ) : off ? (
             <span className='only:flex only:items-center only:gap-1.5'>
@@ -270,6 +264,7 @@ export default function SemesterCell({
               <IconPlus size={15} aria-hidden /> {unfilled || 'Open'}
             </span>
           )}
+          {drop && <strong className='text-st-brand'>Drop · {drop}</strong>}
           {semester && unfilled && <span>{unfilled}</span>}
           {load && <strong className='text-st-brand'>{load}</strong>}
           {over && <span>{over}</span>}

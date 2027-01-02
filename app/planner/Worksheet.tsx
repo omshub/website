@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import ProgramMap from './ProgramMap';
+import { IconAdjustmentsHorizontal } from '@tabler/icons-react';
+import ProgramMap, { type CalendarMode } from './ProgramMap';
 import {
   firstPlacement,
   isOff,
@@ -16,7 +17,7 @@ import { getProgress, programs, type Plan } from './_lib';
 import { courseHours, type Workloads } from './_lib/workload';
 import { catalog } from './storage';
 import { CreditKey, Requirements } from './Requirements';
-import { Timeline, semesterChoices } from './Timeline';
+import { PrintablePlan, Timeline, semesterChoices } from './Timeline';
 import { place } from './_lib/placement';
 import { usePlacement } from './usePlacement';
 import CoursePicker from './CoursePicker';
@@ -99,10 +100,14 @@ function ProgramPlan({
   const [year, setYear] = useState(() =>
     (firstPlacement(plan) || study.start).slice(0, 4),
   );
+  const [mode, setMode] = useState<CalendarMode>('compact');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [jumpTo, setJumpTo] = useState('');
   useEffect(() => {
     if (jumpTo) {
-      focusAtTop(document.getElementById(`term-${jumpTo}`));
+      const destination = document.getElementById(jumpTo);
+      if (jumpTo === 'plan-year') destination?.focus();
+      else focusAtTop(destination);
       setJumpTo('');
     }
   }, [jumpTo]);
@@ -146,7 +151,9 @@ function ProgramPlan({
 
   function select(id: string) {
     const item = plan.items.find((entry) => entry.courseId === id);
-    if (item && !preferred) setYear(item.term.slice(0, 4));
+    const term = preferred || item?.term;
+    if (term) setYear(term.slice(0, 4));
+    setMode('courses');
     setCourseId(id);
     setMessage('');
     if (id === courseId) focusAtTop(heading.current);
@@ -165,12 +172,27 @@ function ProgramPlan({
     }
     setCourseId('');
     setMessage('');
+    setMode('courses');
     placement.start(button);
   }
 
   function browse(term = '') {
     setPreferred(term);
-    focusAtTop(search.current);
+    setJumpTo('search-courses');
+  }
+
+  function showCalendar(next: CalendarMode) {
+    if (next !== 'courses') {
+      placement.clear();
+      close(null);
+    }
+    setMode(next);
+  }
+
+  function editYear(term?: string) {
+    if (term) changeYear(term.slice(0, 4));
+    setMode('courses');
+    setJumpTo(term ? `term-${term}` : 'course-editor');
   }
 
   function close(destination: HTMLElement | string | null) {
@@ -186,10 +208,15 @@ function ProgramPlan({
   function changeYear(next: string) {
     setYear(next);
     setPreferred('');
+    if (mode === 'courses' && !placement.drag && !placement.choosing)
+      setJumpTo('plan-year');
   }
 
   function editStudy(next: Study, announcement: string) {
-    if (study.start !== next.start) changeYear(next.start.slice(0, 4));
+    if (study.start !== next.start) {
+      changeYear(next.start.slice(0, 4));
+      if (mode === 'courses') showCalendar('compact');
+    }
     change({ ...plan, study: next }, announcement);
   }
 
@@ -229,11 +256,33 @@ function ProgramPlan({
 
   return (
     <>
+      <div className='flex items-center justify-between gap-2 border-0 border-y border-solid border-st-line py-2 text-sm sm:hidden print:hidden'>
+        <div className='min-w-0'>
+          <strong>
+            {labels.find(({ value }) => value === plan.program)?.label} ·{' '}
+            {track?.name}
+          </strong>
+          <p className='m-0 text-xs/normal text-st-muted'>
+            {getTermLabel(study.start)} · {study.pace}{' '}
+            {study.pace === 1 ? 'course' : 'courses'}/term · {target} h/week
+          </p>
+        </div>
+        <PlanButton
+          aria-controls='plan-settings'
+          aria-expanded={settingsOpen}
+          onClick={() => setSettingsOpen(!settingsOpen)}
+          className='shrink-0 px-1!'
+        >
+          <IconAdjustmentsHorizontal size={18} aria-hidden />
+          {settingsOpen ? 'Done' : 'Settings'}
+        </PlanButton>
+      </div>
       <div
-        className={`mb-2 grid items-center gap-3 border-0 border-y border-solid border-st-line py-2.5 *:min-w-0 max-[38rem]:gap-2 print:block ${
+        id='plan-settings'
+        className={`mb-2 grid items-center gap-3 border-0 border-y border-solid border-st-line py-2.5 *:min-w-0 max-[38rem]:gap-2 print:block ${settingsOpen ? '' : 'max-sm:hidden'} ${
           browserPlan
-            ? 'md:grid-cols-[minmax(0,1fr)_20rem] md:max-[65rem]:[&>section]:col-span-full min-[65rem]:grid-cols-[minmax(0,1fr)_20rem_minmax(21rem,0.85fr)]'
-            : 'md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]'
+            ? 'sm:grid-cols-[minmax(0,1fr)_11rem] sm:max-lg:[&>div:first-child]:col-span-full lg:grid-cols-[minmax(0,1fr)_22rem_11rem]'
+            : 'sm:grid-cols-[minmax(0,1fr)_11rem]'
         }`}
       >
         <div className='grid grid-cols-[minmax(7rem,1fr)_minmax(0,2.5fr)] gap-3 max-[38rem]:grid-cols-[minmax(6.5rem,1fr)_minmax(0,1.65fr)] max-[38rem]:gap-2 print:hidden'>
@@ -319,7 +368,51 @@ function ProgramPlan({
             </PlanLabel>
           </div>
         )}
-        <CreditKey progress={progress} credits={program.credits} />
+        <div className='grid min-w-0 gap-1 print:hidden'>
+          <PlanLabel htmlFor='hours'>Weekly target</PlanLabel>
+          <div
+            className={`${stepper} gap-1! [&_button]:min-h-11 [&_button]:min-w-10`}
+          >
+            <PlanButton
+              aria-label='Decrease weekly target'
+              disabled={target <= 1}
+              onClick={() => setTarget(Math.max(1, target - 5))}
+            >
+              −
+            </PlanButton>
+            <input
+              className={`${field} min-h-11! w-14 flex-1 appearance-[textfield] px-1 text-center text-base font-[650] [&::-webkit-inner-spin-button]:appearance-none`}
+              key={target}
+              id='hours'
+              type='number'
+              min='1'
+              max='168'
+              defaultValue={target}
+              inputMode='numeric'
+              autoComplete='off'
+              onBlur={({ currentTarget }) => {
+                if (currentTarget.value && currentTarget.validity.valid)
+                  setTarget(currentTarget.valueAsNumber);
+                else {
+                  currentTarget.value = String(target);
+                  setMessage('Use a whole number from 1 to 168 hours.');
+                }
+              }}
+              onKeyDown={({ key, currentTarget }) => {
+                if (key === 'Enter') currentTarget.blur();
+                if (key === 'Escape') currentTarget.value = String(target);
+              }}
+            />
+            h
+            <PlanButton
+              aria-label='Increase weekly target'
+              disabled={target >= 168}
+              onClick={() => setTarget(Math.min(168, target + 5))}
+            >
+              +
+            </PlanButton>
+          </div>
+        </div>
       </div>
       <p className={printOnly}>
         {program.name}, {track?.name}
@@ -341,6 +434,9 @@ function ProgramPlan({
         }}
       >
         <div ref={placement.timeline}>
+          <p className={feedback} role='status' aria-atomic='true'>
+            {message}
+          </p>
           <ProgramMap
             {...{
               plan,
@@ -353,235 +449,209 @@ function ProgramPlan({
               placement,
               actions,
             }}
+            credits={
+              <CreditKey progress={progress} credits={program.credits} />
+            }
             current={calendar.current}
             change={browserPlan ? change : undefined}
             undo={previous ? undo : undefined}
-            browse={() => browse()}
-            jump={(term) => {
-              changeYear(term.slice(0, 4));
-              setJumpTo(term);
-            }}
-          />
-          <div className='flex flex-wrap items-center justify-between gap-4 border-0 border-b border-solid border-st-line pt-1 pb-4 max-[38rem]:w-full print:hidden'>
-            <div
-              className={`${stepper} max-[38rem]:w-full max-[38rem]:justify-center!`}
-            >
-              <PlanButton
-                aria-label='Previous year'
-                disabled={year === years[0]}
-                onClick={() => changeYear(years[years.indexOf(year) - 1])}
+            mode={mode}
+            setMode={showCalendar}
+            browse={browse}
+            jump={editYear}
+          >
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+              <div
+                className={`${stepper} max-[38rem]:w-full max-[38rem]:justify-center!`}
               >
-                ‹
-              </PlanButton>
-              <PlanSelect
-                className='w-28 px-3 text-[1.125rem] font-[550] max-[38rem]:flex-1 max-[38rem]:text-center'
-                aria-label='Plan year'
-                value={year}
-                onChange={(event) => changeYear(event.currentTarget.value)}
-              >
-                {years.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </PlanSelect>
-              <PlanButton
-                aria-label='Next year'
-                disabled={year === years.at(-1)}
-                onClick={() => changeYear(years[years.indexOf(year) + 1])}
-              >
-                ›
-              </PlanButton>
-            </div>
-            <div className='flex flex-wrap items-center gap-2 max-[38rem]:w-full max-[38rem]:justify-between'>
-              <PlanLabel htmlFor='hours'>Weekly target</PlanLabel>
-              <div className={stepper}>
                 <PlanButton
-                  aria-label='Decrease weekly target'
-                  disabled={target <= 1}
-                  onClick={() => setTarget(Math.max(1, target - 5))}
+                  aria-label='Previous year'
+                  disabled={year === years[0]}
+                  onClick={() => changeYear(years[years.indexOf(year) - 1])}
                 >
-                  −
+                  ‹
                 </PlanButton>
-                <input
-                  className={`${field} w-16 appearance-[textfield] px-1 text-center text-base font-[650] [&::-webkit-inner-spin-button]:appearance-none`}
-                  key={target}
-                  id='hours'
-                  type='number'
-                  min='1'
-                  max='168'
-                  defaultValue={target}
-                  inputMode='numeric'
-                  autoComplete='off'
-                  onBlur={({ currentTarget }) => {
-                    if (currentTarget.value && currentTarget.validity.valid)
-                      setTarget(currentTarget.valueAsNumber);
-                    else {
-                      currentTarget.value = String(target);
-                      setMessage('Use a whole number from 1 to 168 hours.');
-                    }
-                  }}
-                  onKeyDown={({ key, currentTarget }) => {
-                    if (key === 'Enter') currentTarget.blur();
-                    if (key === 'Escape') currentTarget.value = String(target);
-                  }}
-                />{' '}
-                h
-                <PlanButton
-                  aria-label='Increase weekly target'
-                  disabled={target >= 168}
-                  onClick={() => setTarget(Math.min(168, target + 5))}
-                >
-                  +
-                </PlanButton>
-              </div>
-            </div>
-            {Boolean(schedule?.terms.length) && (
-              <label className='flex min-w-0 flex-wrap items-center gap-2 text-sm/normal font-[550] text-st-muted max-[38rem]:w-full max-[38rem]:justify-between'>
-                Residency for estimates
                 <PlanSelect
-                  className='w-auto px-3 text-base font-[550]'
-                  name='residency'
-                  autoComplete='off'
-                  value={residency ?? ''}
-                  onChange={(event) =>
-                    setResidency(
-                      residencies[event.currentTarget.selectedIndex - 1]?.value,
-                    )
-                  }
+                  className='w-28 px-3 text-[1.125rem] font-[550] max-[38rem]:flex-1 max-[38rem]:text-center'
+                  id='plan-year'
+                  aria-label='Plan year'
+                  value={year}
+                  onChange={(event) => changeYear(event.currentTarget.value)}
                 >
-                  <option value=''>No estimates</option>
-                  {residencies.map(({ label, value }) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
+                  {years.map((value) => (
+                    <option key={value}>{value}</option>
                   ))}
                 </PlanSelect>
-              </label>
-            )}
-          </div>
-          <p className={feedback} role='status' aria-atomic='true'>
-            {message}
-          </p>
-          <div className='my-4 flex flex-wrap items-center justify-between gap-2 print:hidden'>
-            <h3
-              className='m-0 font-st-serif text-[clamp(1.5rem,3vw,1.875rem)] leading-[1.2] font-normal text-balance'
-              ref={heading}
-              tabIndex={-1}
-            >
-              {course
-                ? `Compare ${course.code} · ${course.title}`
-                : `My ${year} plan`}
-            </h3>
-            {course ? (
-              <>
-                <p className='m-0'>
-                  {course.credits} credits · {courseHours(workloads[courseId])}
-                  {existing && ` · Currently in ${getTermLabel(existing.term)}`}
-                </p>
-                {!residency && (
-                  <p className='m-0 text-sm/normal text-st-muted'>
-                    {schedule?.terms.length
-                      ? 'Choose residency above to compare costs.'
-                      : 'Pricing unavailable.'}
-                  </p>
-                )}
-                <div className={buttonRow}>
-                  <PlanButton onClick={cancel}>Cancel comparison</PlanButton>
-                  <PlanButton
-                    aria-haspopup='dialog'
-                    onClick={(event) =>
-                      placement.setChoosing(event.currentTarget)
-                    }
-                  >
-                    Choose exact position
-                  </PlanButton>
-                  {existing && (
-                    <>
-                      <PlanButton
-                        disabled={position <= 0}
-                        aria-label={`Move ${course.code} up in ${getTermLabel(existing.term)}`}
-                        onClick={() => moveWithin(-1)}
-                      >
-                        Move up
-                      </PlanButton>
-                      <PlanButton
-                        disabled={position >= siblings.length - 1}
-                        aria-label={`Move ${course.code} down in ${getTermLabel(existing.term)}`}
-                        onClick={() => moveWithin(1)}
-                      >
-                        Move down
-                      </PlanButton>
-                      <PlanButton
-                        onClick={() => {
-                          change(
-                            {
-                              ...plan,
-                              items: plan.items.filter(
-                                (item) => item !== existing,
-                              ),
-                            },
-                            `Removed ${course.code}.`,
-                          );
-                          close(heading.current);
-                        }}
-                      >
-                        Remove course
-                      </PlanButton>
-                    </>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className={buttonRow}>
                 <PlanButton
-                  aria-pressed={!!placement.selection}
-                  onClick={(event) => selectCourses(event.currentTarget)}
+                  aria-label='Next year'
+                  disabled={year === years.at(-1)}
+                  onClick={() => changeYear(years[years.indexOf(year) + 1])}
                 >
-                  Select courses
-                </PlanButton>
-                <PlanButton onClick={() => browse()}>
-                  Explore courses
+                  ›
                 </PlanButton>
               </div>
-            )}
-          </div>
-          <Timeline
-            {...{
-              plan,
-              progress,
-              year,
-              estimate,
-              courseId,
-              preferred,
-              schedule,
-              residency,
-              workloads,
-              target,
-              change,
-              select: choose,
-              placement,
-            }}
-            study={browserPlan ? study : undefined}
-            browse={browse}
-            apply={(next, term) => {
-              change(
-                next,
-                `${existing ? 'Moved' : 'Added'} ${course.code} to ${getTermLabel(term)}.`,
-              );
-              close(heading.current);
-            }}
+              <PlanButton
+                onClick={() => {
+                  showCalendar('compact');
+                  setJumpTo(`year-${year}`);
+                }}
+              >
+                Close editor
+              </PlanButton>
+            </div>
+            <div className='my-3 flex flex-wrap items-center justify-between gap-2'>
+              <h3
+                className='m-0 font-st-serif text-[clamp(1.5rem,3vw,1.875rem)] leading-[1.2] font-normal text-balance'
+                id='course-editor'
+                ref={heading}
+                tabIndex={-1}
+              >
+                {course
+                  ? `Compare ${course.code} · ${course.title}`
+                  : `My ${year} plan`}
+              </h3>
+              {course ? (
+                <>
+                  <p className='m-0'>
+                    {course.credits} credits ·{' '}
+                    {courseHours(workloads[courseId])}
+                    {existing &&
+                      ` · Currently in ${getTermLabel(existing.term)}`}
+                  </p>
+                  {!residency && (
+                    <p className='m-0 text-sm/normal text-st-muted'>
+                      {schedule?.terms.length
+                        ? 'Choose residency in Current plan cost to compare prices.'
+                        : 'Pricing unavailable.'}
+                    </p>
+                  )}
+                  <div className={buttonRow}>
+                    <PlanButton onClick={cancel}>Cancel comparison</PlanButton>
+                    <PlanButton
+                      aria-haspopup='dialog'
+                      onClick={(event) =>
+                        placement.setChoosing(event.currentTarget)
+                      }
+                    >
+                      Choose exact position
+                    </PlanButton>
+                    {existing && (
+                      <>
+                        <PlanButton
+                          disabled={position <= 0}
+                          aria-label={`Move ${course.code} up in ${getTermLabel(existing.term)}`}
+                          onClick={() => moveWithin(-1)}
+                        >
+                          Move up
+                        </PlanButton>
+                        <PlanButton
+                          disabled={position >= siblings.length - 1}
+                          aria-label={`Move ${course.code} down in ${getTermLabel(existing.term)}`}
+                          onClick={() => moveWithin(1)}
+                        >
+                          Move down
+                        </PlanButton>
+                        <PlanButton
+                          onClick={() => {
+                            change(
+                              {
+                                ...plan,
+                                items: plan.items.filter(
+                                  (item) => item !== existing,
+                                ),
+                              },
+                              `Removed ${course.code}.`,
+                            );
+                            close(heading.current);
+                          }}
+                        >
+                          Remove course
+                        </PlanButton>
+                      </>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className={buttonRow}>
+                  <PlanButton
+                    aria-pressed={!!placement.selection}
+                    onClick={(event) => selectCourses(event.currentTarget)}
+                  >
+                    Select courses
+                  </PlanButton>
+                  <PlanButton onClick={() => browse()}>
+                    Explore courses
+                  </PlanButton>
+                </div>
+              )}
+            </div>
+            <Timeline
+              {...{
+                plan,
+                progress,
+                year,
+                estimate,
+                courseId,
+                preferred,
+                schedule,
+                residency,
+                workloads,
+                target,
+                change,
+                select: choose,
+                placement,
+              }}
+              study={browserPlan ? study : undefined}
+              browse={browse}
+              apply={(next, term) => {
+                change(
+                  next,
+                  `${existing ? 'Moved' : 'Added'} ${course.code} to ${getTermLabel(term)}.`,
+                );
+                close(heading.current);
+              }}
+            />
+          </ProgramMap>
+        </div>
+        <PrintablePlan
+          study={browserPlan ? study : undefined}
+          {...{ estimate, residency, workloads }}
+        />
+      </section>
+      <div className='grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1.5fr)_minmax(22rem,1fr)] lg:gap-10 print:block'>
+        <CoursePicker
+          key={plan.track}
+          {...{
+            plan,
+            progress,
+            change,
+            search,
+            select: choose,
+            placement,
+            selectCourses,
+            courseId,
+            preferred,
+            workloads,
+          }}
+          clearPreferred={() => setPreferred('')}
+        />
+        <div className='grid min-w-0 gap-6'>
+          <Requirements plan={plan} progress={progress} choose={choose} />
+          <PlanCost
+            estimate={estimate}
+            available={!!schedule?.terms.length}
+            residency={residency}
+            setResidency={setResidency}
           />
         </div>
+      </div>
+      <footer className='mt-5 flex flex-wrap items-center justify-between gap-2 border-0 border-t border-solid border-st-line pt-3 print:hidden'>
         <p className='m-0 text-sm/normal text-st-muted'>
-          Weekly hours are student averages, not guarantees. Check the{' '}
+          Weekly hours are student averages. Check the{' '}
           <a href='/schedule'>schedule</a> for offerings and{' '}
           <a href='/costs'>costs</a> for published rates.
         </p>
-        <PlanCost
-          estimate={estimate}
-          available={!!schedule?.terms.length}
-          residency={residency}
-        />
-        <div className='mt-3 flex flex-wrap items-center justify-end gap-2 print:hidden [&_button]:px-3'>
+        <div className={buttonRow}>
           <PlanButton onClick={() => window.print()}>Print plan</PlanButton>
           {plan.items.length > 0 && (
             <PlanButton
@@ -591,12 +661,12 @@ function ProgramPlan({
                     'Remove every scheduled course from this program? Your other programs and shortlist will not change.',
                   )
                 ) {
-                  close(null);
+                  showCalendar('compact');
                   change(
                     { ...plan, items: [] },
                     'Courses cleared for this program.',
                   );
-                  search.current?.focus();
+                  focusAtTop(search.current);
                 }
               }}
             >
@@ -604,24 +674,7 @@ function ProgramPlan({
             </PlanButton>
           )}
         </div>
-      </section>
-      <CoursePicker
-        key={plan.track}
-        {...{
-          plan,
-          progress,
-          change,
-          search,
-          select: choose,
-          placement,
-          selectCourses,
-          courseId,
-          preferred,
-          workloads,
-        }}
-        clearPreferred={() => setPreferred('')}
-      />
-      <Requirements plan={plan} progress={progress} choose={choose} />
+      </footer>
     </>
   );
 }

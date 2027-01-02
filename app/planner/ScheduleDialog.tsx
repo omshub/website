@@ -3,7 +3,7 @@ import { getTermLabel } from '../schedule/_lib/semesters';
 import { getProgress, type Plan } from './_lib';
 import { scheduleEdit, type ScheduleEdit } from './_lib/scheduleEdit';
 import { isOff, project, type Study } from './_lib/study';
-import { studyLoad, type Workloads } from './_lib/workload';
+import { courseHours, studyLoad, type Workloads } from './_lib/workload';
 import type { Semester } from './PlanCost';
 import { PlanButton, plannerModal } from './PlannerControls';
 import { catalog } from './storage';
@@ -55,6 +55,7 @@ export default function ScheduleDialog({
   close,
   change,
   jump,
+  browse,
 }: {
   selection: CalendarSelection;
   plan: Plan;
@@ -65,10 +66,18 @@ export default function ScheduleDialog({
   close: () => void;
   change: (plan: Plan, message: string) => void;
   jump: (term: string) => void;
+  browse: (term: string) => void;
 }) {
   const title =
     selection.kind === 'year' ? selection.year : getTermLabel(selection.term);
   const off = selection.kind === 'term' && isOff(study, selection.term);
+  const addCourse =
+    selection.kind === 'term' && !off
+      ? () => {
+          close();
+          browse(selection.term);
+        }
+      : undefined;
   const options = scheduleChoices(selection, study).map(({ label, edit }) => ({
     label,
     next: scheduleEdit(plan, study, current, edit),
@@ -95,24 +104,72 @@ export default function ScheduleDialog({
               : 'Restore the saved course goals for this year.'}
             {!selection.off && study.skipSummers && ' Summer stays off.'}
           </p>
-        ) : (
+        ) : semester ? (
           <>
-            <p>
-              {semester
-                ? `${semester.items.map(({ courseId }) => catalog[courseId].title).join(' + ')} · ${studyLoad(semester.items, workloads).label}`
-                : off
-                  ? 'Semester off'
-                  : selection.term < study.start
-                    ? 'Before start'
-                    : 'Available for courses'}
-            </p>
-            <p className='text-sm/normal text-st-muted'>
-              Choose a course count to reschedule in order. Auto follows your
-              study pace ({study.pace}).
-              {off &&
-                ` Resume restores ${study.targets?.[selection.term] ?? 'Auto'}. Choosing another count also reopens the semester.`}
-            </p>
+            <ul className='m-0 grid list-none gap-2 p-0'>
+              {semester.items.map(({ courseId, completed }) => {
+                const course = catalog[courseId];
+                return (
+                  <li key={courseId}>
+                    <strong className='block text-pretty font-semibold'>
+                      {course.title}
+                    </strong>
+                    <span className='flex flex-wrap justify-between gap-x-2 text-sm/normal text-st-muted'>
+                      <span>
+                        {course.code}
+                        {completed && ' · Completed'}
+                      </span>
+                      <span className='tabular-nums'>
+                        {courseHours(workloads[courseId])}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            {semester.items.length > 1 && (
+              <p className='border-0 border-t border-solid border-st-line pt-2 text-right text-sm/normal font-semibold tabular-nums'>
+                {studyLoad(semester.items, workloads).label}
+              </p>
+            )}
           </>
+        ) : (
+          <p>
+            {off
+              ? 'Semester off'
+              : selection.term < study.start
+                ? 'Before start'
+                : 'Available for courses'}
+          </p>
+        )}
+        <div className='flex flex-wrap gap-2'>
+          <PlanButton
+            primary={!!semester || !addCourse}
+            className='grow border-st-line!'
+            onClick={() => {
+              close();
+              jump(selection.kind === 'year' ? `${title}02` : selection.term);
+            }}
+          >
+            View / edit courses
+          </PlanButton>
+          {addCourse && (
+            <PlanButton
+              primary={!semester}
+              className='grow border-st-line!'
+              onClick={addCourse}
+            >
+              Add a course
+            </PlanButton>
+          )}
+        </div>
+        {selection.kind === 'term' && (
+          <p className='pt-2 text-sm/normal text-st-muted'>
+            Choose a course count to reschedule in order. Auto follows your
+            study pace ({study.pace}).
+            {off &&
+              ` Resume restores ${study.targets?.[selection.term] ?? 'Auto'}. Choosing another count also reopens the semester.`}
+          </p>
         )}
         {options.map(({ label, next }, index) => {
           const finish =
@@ -151,16 +208,6 @@ export default function ScheduleDialog({
             stay in place. Courses can’t move beyond Fall 2099.
           </p>
         )}
-        <PlanButton
-          primary
-          className='px-5!'
-          onClick={() => {
-            close();
-            jump(selection.kind === 'year' ? `${title}02` : selection.term);
-          }}
-        >
-          View / edit courses
-        </PlanButton>
       </div>
     </Modal>
   );

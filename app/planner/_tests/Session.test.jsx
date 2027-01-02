@@ -375,10 +375,10 @@ it('keeps picks through a matching save and places them against the acknowledged
   await openPrivate();
   const pending = Promise.withResolvers();
   window.fetch.mockReturnValueOnce(pending.promise);
-  change('Plan year', '2032');
   click('Increase weekly target');
   expect(screen.getByText('Saving…')).toBeVisible();
   pickGroup();
+  change('Plan year', '2032');
   const submitted = requests().at(-1).plan;
   expect(submitted.target).toBe(25);
   await act(async () =>
