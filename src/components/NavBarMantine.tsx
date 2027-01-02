@@ -395,7 +395,7 @@ export function NavBarMantine() {
           content: `${tools.scope} print:hidden [&_:is(a,button)]:min-h-11 [&_:is(a,button)]:min-w-11 [&_:is(a,button)]:scroll-mt-22!`,
           header:
             'mb-2 border-0 border-b border-solid border-st-line bg-st-canvas',
-          title: 'font-st-serif text-[1.625rem] leading-[1.2] font-normal',
+          title: tools.sectionTitle,
           close: drawerAction,
         }}
         title='Navigation'

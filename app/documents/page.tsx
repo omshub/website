@@ -1,6 +1,8 @@
 import { unstable_rethrow } from 'next/navigation';
 import { studentResourceMetadata } from '@/lib/studentResourceMetadata';
 import { loadStudentGuides } from '@/lib/studentResources';
+import { studentTools as tools } from '@/components/studentTools';
+import PageLayout from '../_components/PageLayout';
 import BrowserDocuments from './BrowserDocuments';
 import DocumentsContent, { type Filters } from './DocumentsContent';
 
@@ -16,12 +18,26 @@ export default async function DocumentsPage({
   searchParams: Promise<Filters>;
 }) {
   const { q, topic } = await searchParams;
-  if (process.env.browserCourseData === 'true') {
-    return <BrowserDocuments q={q} topic={topic} />;
-  }
-  const library = await loadStudentGuides().catch((error: unknown) => {
-    unstable_rethrow(error);
-    return null;
-  });
-  return <DocumentsContent {...{ q, topic, library }} />;
+  const library =
+    process.env.browserCourseData === 'true'
+      ? undefined
+      : await loadStudentGuides().catch((error: unknown) => {
+          unstable_rethrow(error);
+          return null;
+        });
+  return (
+    <PageLayout
+      badge='Student Resources'
+      title='Student Handbook'
+      description='Search Georgia Tech OMS guides by topic, program, or semester.'
+    >
+      <div className={tools.workspace}>
+        {library === undefined ? (
+          <BrowserDocuments q={q} topic={topic} />
+        ) : (
+          <DocumentsContent {...{ q, topic, library }} />
+        )}
+      </div>
+    </PageLayout>
+  );
 }

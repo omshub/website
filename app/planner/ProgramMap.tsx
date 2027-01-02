@@ -1,4 +1,5 @@
-import { Alert, Button, Switch } from '@mantine/core';
+import { Alert, Button, Paper, Switch } from '@mantine/core';
+import { tableHeadClass } from '../_components/CourseTableCells';
 import {
   IconArrowBackUp,
   IconCalculator,
@@ -38,7 +39,7 @@ const caption = 'm-0 text-st-muted print:hidden';
 const bar =
   'flex flex-wrap items-center gap-2 px-4 py-2 max-[65rem]:justify-between max-[65rem]:gap-1 max-md:px-2 max-md:py-1.5 [&_button]:min-h-11 max-[65rem]:[&_button]:px-2 max-[65rem]:[&_button]:text-[0.8125rem] max-[38rem]:[&_button]:min-h-[42px] max-[38rem]:[&_button]:gap-1 max-[38rem]:[&_button]:px-1.5 max-[23rem]:[&_button]:px-1 max-[23rem]:[&_button]:text-xs';
 const viewButton =
-  'min-h-[38px]! text-st-muted! aria-pressed:border-transparent! aria-pressed:bg-st-surface! aria-pressed:shadow-[0_1px_4px_#001d3424] max-[38rem]:min-h-9!';
+  'min-h-[38px]! aria-pressed:border-transparent! aria-pressed:bg-st-surface! aria-pressed:shadow-(--mantine-shadow-xs) max-[38rem]:min-h-9!';
 const actionButton = 'disabled:bg-transparent! disabled:opacity-65';
 const yearRow =
   'grid grid-cols-[clamp(4.25rem,9vw,6.5rem)_repeat(3,minmax(0,1fr))] max-[38rem]:grid-cols-3';
@@ -255,7 +256,7 @@ export default function ProgramMap({
             <IconSchool className='max-md:hidden' size={30} aria-hidden />
             <span>
               {remaining ? 'Estimated finish' : 'Requirements covered'}:{' '}
-              <strong className='block font-st-serif text-[1.625rem] leading-[1.2] font-normal text-st-ink max-md:text-[1.25rem] max-[38rem]:ml-1 max-[38rem]:inline'>
+              <strong className='block text-xl leading-tight font-bold text-st-ink max-[38rem]:ml-1 max-[38rem]:inline'>
                 {finish ? getTermLabel(finish) : 'Beyond Fall 2099'}
               </strong>
             </span>
@@ -283,7 +284,7 @@ export default function ProgramMap({
           Use a browser plan to set your start, pace and semesters off.
         </p>
       )}
-      <div className='min-w-0 rounded-[0.875rem] border border-solid border-st-line bg-st-surface shadow-[0_2px_5px_#00305706] print:hidden'>
+      <Paper withBorder className='min-w-0 print:hidden'>
         <div className={bar}>
           <div
             className='flex rounded-[0.625rem] bg-st-subtle p-[3px] max-[38rem]:w-full max-[38rem]:*:flex-1 max-[38rem]:[&_svg]:hidden'
@@ -376,11 +377,7 @@ export default function ProgramMap({
             >
               <IconArrowBackUp size={18} aria-hidden /> Undo
             </PlanButton>
-            {actions && (
-              <div className='[&_button]:bg-st-brand [&_button]:text-st-on-brand [&_button:enabled:hover]:bg-st-link'>
-                {actions}
-              </div>
-            )}
+            {actions}
           </div>
         </div>
         {failedPlan === plan && (
@@ -433,14 +430,16 @@ export default function ProgramMap({
         )}
         <div className='border-0 border-y border-solid border-st-line'>
           <div
-            className={`${yearRow} bg-st-subtle max-[38rem]:hidden [&>strong]:flex [&>strong]:items-center [&>strong]:gap-2 [&>strong]:px-4 [&>strong]:py-2.5`}
+            className={`${yearRow} ${tableHeadClass} text-white max-[38rem]:hidden [&>strong]:flex [&>strong]:items-center [&>strong]:gap-2 [&>strong]:px-4 [&>strong]:py-3 [&>strong]:font-semibold`}
           >
-            <strong className='justify-center font-[550] text-st-muted'>
-              Year
-            </strong>
-            {seasonHeaders.map(({ label, icon: Icon, theme }) => (
-              <strong key={label} className={theme}>
-                <Icon className='text-(color:--season)' size={18} aria-hidden />{' '}
+            <strong className='justify-center'>Year</strong>
+            {seasonHeaders.map(({ label, icon: Icon }) => (
+              <strong key={label}>
+                <Icon
+                  className='text-(--mantine-color-techGold-4)'
+                  size={18}
+                  aria-hidden
+                />{' '}
                 {label}
               </strong>
             ))}
@@ -565,7 +564,7 @@ export default function ProgramMap({
             </PlanButton>
           </div>
         </div>
-      </div>
+      </Paper>
       {selection && change && (
         <ScheduleDialog
           {...{

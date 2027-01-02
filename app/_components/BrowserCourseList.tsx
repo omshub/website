@@ -1,19 +1,28 @@
 'use client';
 
+import { Container } from '@mantine/core';
 import BrowserCourseData, { loadCourses } from './BrowserCourseData';
 import { getCourseTableRows, getHeroStats } from './courseTableRows';
 import HeroSection from './HeroSection';
 import CoursesTable from './CoursesTable';
 
-export default function BrowserCourseList({ home = false }: { home?: boolean }) {
+export default function BrowserCourseList({
+  home = false,
+}: {
+  home?: boolean;
+}) {
   return (
     <BrowserCourseData load={loadCourses}>
       {(courses) => {
         const rows = getCourseTableRows(courses);
+        const table = <CoursesTable rows={rows} />;
+        if (!home) return table;
         return (
           <>
-            {home && <HeroSection stats={getHeroStats(rows)} />}
-            <CoursesTable rows={rows} />
+            <HeroSection stats={getHeroStats(rows)} />
+            <Container size='xl' py='xl'>
+              {table}
+            </Container>
           </>
         );
       }}

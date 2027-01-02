@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { Alert, Paper } from '@mantine/core';
+import { tableHeadClass } from '../_components/CourseTableCells';
 import { studentTools as tools } from '@/components/studentTools';
 import type { TuitionSchedule, TuitionHistory } from '@/lib/studentResources';
 import { getTermLabel } from '../schedule/_lib/semesters';
@@ -28,26 +30,16 @@ export default function CostsContent({
     requested ?? (schedule && defaultTerm(schedule.terms, new Date()));
 
   return (
-    <div
-      className={`${tools.workspace} [&_a]:font-semibold [&_a]:text-st-link [&_a]:underline-offset-[.2em] [&_a:hover]:decoration-2`}
-    >
-      <h1 className={tools.title}>Tuition and fees</h1>
-      {schedule ? (
-        <p className={tools.subtitle}>
-          Compare the same course load across terms in US dollars.
-        </p>
-      ) : (
-        <>
-          <p role='alert'>
-            Current tuition, fees and payment deadlines are unavailable right
-            now.
-          </p>
+    <div className='flex flex-col gap-6 [&_a]:font-semibold [&_a]:text-st-link [&_a]:underline-offset-[.2em] [&_a:hover]:decoration-2'>
+      {!schedule && (
+        <Alert color='orange'>
+          Current tuition, fees and payment deadlines are unavailable right now.{' '}
           <a href={studentPath('/costs', { term, lang })}>Retry</a> or{' '}
           <Link href={studentPath('/documents', { term, lang })}>
             read student documents
           </Link>
           .
-        </>
+        </Alert>
       )}
       {(schedule || history) && (
         <CostEstimator
@@ -60,11 +52,16 @@ export default function CostsContent({
         />
       )}
       {schedule && (
-        <>
+        <Paper
+          component='section'
+          withBorder
+          radius='lg'
+          className='p-4 sm:p-6'
+        >
           <h2 className={tools.sectionTitle} id='rates'>
             Rates and final payment deadlines
           </h2>
-          <p className='mt-2 mb-6 max-w-[75ch] text-sm text-st-muted'>
+          <p className='m-0 mt-1 max-w-[75ch] text-sm text-st-muted'>
             Georgia Tech Bursar’s Office and Registrar’s Academic Calendar.
             Snapshot as of{' '}
             <time dateTime={schedule.asOf}>{calendarDate(schedule.asOf)}</time>.
@@ -73,12 +70,14 @@ export default function CostsContent({
           {schedule.terms.map(({ term, rates, fee, paymentDeadline }) => (
             <table
               key={term}
-              className='mt-6 w-full border-collapse text-right text-[.9375rem] max-[36.01rem]:text-[.8125rem] max-[36.01rem]:wrap-anywhere print:break-inside-avoid [&_tr]:border-0 [&_tr]:border-b [&_tr]:border-solid [&_tr]:border-st-line [&_th]:font-semibold [&_th:first-child]:text-left [&_tr>*]:px-3 [&_tr>*]:py-2.5 max-[36.01rem]:[&_tr>*]:px-0.5 max-[36.01rem]:[&_tr>*]:py-2'
+              className='mt-6 w-full border-collapse text-right text-sm max-[36rem]:text-xs max-[36rem]:wrap-anywhere print:break-inside-avoid [&_th]:font-semibold [&_th:first-child]:text-left [&_tr]:border-0 [&_tr]:border-b [&_tr]:border-solid [&_tr]:border-st-line [&_tr>*]:px-3 [&_tr>*]:py-2.5 max-[36rem]:[&_tr>*]:px-0.5'
             >
-              <caption className='pb-2 text-left text-[1.0625rem] font-semibold'>
+              <caption className='pb-2 text-left text-base font-semibold'>
                 {getTermLabel(term)} tuition per credit hour
               </caption>
-              <thead className='bg-st-subtle'>
+              <thead
+                className={`${tableHeadClass} text-white print:bg-white print:text-black`}
+              >
                 <tr>
                   <th scope='col'>Program</th>
                   {residencies.map(({ value, label }) => (
@@ -113,7 +112,7 @@ export default function CostsContent({
               </tbody>
             </table>
           ))}
-        </>
+        </Paper>
       )}
     </div>
   );

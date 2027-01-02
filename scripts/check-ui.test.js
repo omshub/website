@@ -3,13 +3,13 @@
 const { spawnSync } = require('node:child_process');
 const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
-const { join } = require('node:path');
+const { dirname, join } = require('node:path');
 
 function check(files) {
   const cwd = mkdtempSync(join(tmpdir(), 'omshub-ui-'));
   try {
-    mkdirSync(join(cwd, 'app'));
     for (const [file, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(cwd, file)), { recursive: true });
       writeFileSync(join(cwd, file), text);
     }
     return spawnSync(
@@ -36,6 +36,40 @@ test('allows theme configuration, class names and values from runtime data', () 
   });
   expect(result.stderr).toBe('');
   expect(result.status).toBe(0);
+});
+
+test('accepts a new page inside the shared layout, including an aliased import', () => {
+  const result = check({
+    'app/new/page.tsx': `import Layout from '../_components/PageLayout';
+      export default function Page() {
+        return <Layout badge="OMS" title="News" description="Updates">News</Layout>;
+      }`,
+    'app/new/nested/page.jsx': `import Layout from '../../_components/PageLayout';
+      export default () => <Layout badge="OMS" title="News" description="Updates">News</Layout>;`,
+  });
+  expect(result.stderr).toBe('');
+  expect(result.status).toBe(0);
+});
+
+test('rejects custom page shells and branches that skip the shared layout', () => {
+  const result = check({
+    'app/new/page.jsx': 'export default () => <main><h1>Custom</h1></main>;',
+    'app/new/nested/page.tsx': `import PageLayout from '../../_components/PageLayout';
+      export default function Page() {
+        if (loading) return <p>Loading</p>;
+        return <PageLayout badge="OMS" title="News" description="Updates">News</PageLayout>;
+      }`,
+    'app/shadow/page.tsx': `import PageLayout from './PageLayout';
+      export default function Page() { return <PageLayout>Custom</PageLayout>; }`,
+  });
+  expect(result.status).toBe(1);
+  for (const route of [
+    'new/page.jsx',
+    'new/nested/page.tsx',
+    'shadow/page.tsx',
+  ])
+    expect(result.stderr).toContain(`app/${route}:1:`);
+  expect(result.stderr).toContain('app/_components/PageLayout');
 });
 
 test('rejects a bulk ESLint baseline even when the staged control is valid', () => {

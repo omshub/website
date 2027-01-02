@@ -15,17 +15,35 @@
 
 @theme static {
   --site-header-height: 3.75rem;
-  --color-st-canvas: light-dark(#f8f9f7, #0b1621);
-  --color-st-surface: light-dark(#fff, #122333);
-  --color-st-subtle: light-dark(#edf2f5, #1b3143);
-  --color-st-ink: light-dark(#102b40, #f0f5f9);
-  --color-st-muted: light-dark(#485f70, #b5c8d6);
-  --color-st-line: light-dark(#ccd6dc, #354c5d);
-  --color-st-edge: light-dark(#6a7f8e, #819bae);
-  --color-st-brand: light-dark(#003057, #a7d6f5);
-  --color-st-on-brand: light-dark(#fff, #082238);
-  --color-st-gold: light-dark(#ad8b42, #d8b975);
-  --color-st-link: light-dark(#005f91, #8fd5ff);
-  --color-st-focus: light-dark(#006da8, #ffd676);
+  --color-st-canvas: var(--mantine-color-body);
+  --color-st-surface: var(--mantine-color-default);
+  --color-st-subtle: light-dark(
+    var(--mantine-color-gray-0),
+    var(--mantine-color-dark-5)
+  );
+  --color-st-ink: var(--mantine-color-text);
+  --color-st-muted: var(--mantine-color-dimmed);
+  --color-st-line: var(--mantine-color-default-border);
+  --color-st-edge: light-dark(
+    var(--mantine-color-gray-4),
+    var(--mantine-color-dark-4)
+  );
+  --color-st-brand: light-dark(
+    var(--mantine-color-navy-5),
+    var(--mantine-color-navy-1)
+  );
+  --color-st-on-brand: light-dark(
+    var(--mantine-color-white),
+    var(--mantine-color-navy-5)
+  );
+  --color-st-gold: var(--mantine-color-techGold-5);
+  --color-st-link: light-dark(
+    var(--mantine-color-boldBlue-5),
+    var(--mantine-color-boldBlue-3)
+  );
+  --color-st-focus: light-dark(
+    var(--mantine-color-boldBlue-5),
+    var(--mantine-color-buzzGold-3)
+  );
   --font-st-serif: Georgia, Cambria, 'Times New Roman', serif;
 }

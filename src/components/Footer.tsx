@@ -36,7 +36,6 @@ import {
   studentResourceLinks,
   useStudentResourcePage,
 } from './studentResourceLinks';
-import { studentTools as tools } from '@/components/studentTools';
 
 interface NavLink {
   label: string;
@@ -156,11 +155,7 @@ export default function Footer() {
     >
       <Container
         size='xl'
-        className={
-          localOnly
-            ? `${tools.frame} [&_:focus-visible]:outline-3 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#ffd676]`
-            : undefined
-        }
+        className='[&_:focus-visible]:outline-3 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-(--mantine-color-buzzGold-3)'
         py='xl'
       >
         {/* Main Footer Content */}
@@ -172,21 +167,17 @@ export default function Footer() {
           {/* Brand Section */}
           <Stack gap='md'>
             <Group gap='xs'>
-              {localOnly ? (
-                <IconBook size={28} color='#d8b975' aria-hidden />
-              ) : (
-                <ThemeIcon
-                  size={40}
-                  radius='md'
-                  variant='gradient'
-                  gradient={{
-                    from: GT_COLORS.techGold,
-                    to: GT_COLORS.buzzGold,
-                  }}
-                >
-                  <IconBook size={22} color={GT_COLORS.navy} />
-                </ThemeIcon>
-              )}
+              <ThemeIcon
+                size={40}
+                radius='md'
+                variant='gradient'
+                gradient={{
+                  from: GT_COLORS.techGold,
+                  to: GT_COLORS.buzzGold,
+                }}
+              >
+                <IconBook size={22} color={GT_COLORS.navy} />
+              </ThemeIcon>
               <Text size='xl' fw={700} c='white'>
                 <span className='text-(--mantine-color-techGold-5)'>OMS</span>
                 Hub
@@ -234,7 +225,7 @@ export default function Footer() {
                   target={external ? '_blank' : undefined}
                   rel={external ? 'noopener noreferrer' : undefined}
                   size='sm'
-                  className={`inline-flex items-center gap-1 py-1 text-white/80! transition-colors duration-200 ${localOnly ? 'min-h-11' : 'min-h-6'}`}
+                  className='inline-flex min-h-6 items-center gap-1 py-1 text-white/80! transition-colors duration-200 pointer-coarse:min-h-11'
                 >
                   {label}
                   {external && (

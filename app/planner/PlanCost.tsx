@@ -1,3 +1,4 @@
+import { Paper } from '@mantine/core';
 import type { TuitionSchedule } from '@/lib/studentResources';
 import { studentTools as tools } from '@/components/studentTools';
 import { money, residencies } from '../costs/format';
@@ -75,9 +76,12 @@ export default function PlanCost({
   const count = semesters.length;
   const partial = priced < count;
   return (
-    <section
+    <Paper
+      component='section'
       aria-labelledby='plan-cost'
-      className='break-inside-avoid rounded-xl border border-solid border-st-line bg-st-surface p-4'
+      withBorder
+      p='md'
+      className='break-inside-avoid'
     >
       <h2 id='plan-cost' className={tools.sectionTitle} tabIndex={-1}>
         Current plan cost
@@ -166,6 +170,6 @@ export default function PlanCost({
           </>
         )}
       </div>
-    </section>
+    </Paper>
   );
 }

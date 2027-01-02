@@ -1,4 +1,4 @@
-import { TextInput } from '@mantine/core';
+import { Paper, TextInput } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { IconAdjustmentsHorizontal } from '@tabler/icons-react';
 import ProgramMap, { type CalendarMode } from './ProgramMap';
@@ -277,9 +277,11 @@ function ProgramPlan({
           {settingsOpen ? 'Done' : 'Settings'}
         </PlanButton>
       </div>
-      <div
+      <Paper
         id='plan-settings'
-        className={`mb-2 grid items-center gap-3 border-0 border-y border-solid border-st-line py-2.5 *:min-w-0 max-[38rem]:gap-2 print:block ${settingsOpen ? '' : 'max-sm:hidden'} ${
+        withBorder
+        p='md'
+        className={`mb-2 grid items-center gap-3 *:min-w-0 max-[38rem]:gap-2 print:hidden ${settingsOpen ? '' : 'max-sm:hidden'} ${
           browserPlan
             ? 'sm:grid-cols-[minmax(0,1fr)_11rem] sm:max-lg:[&>div:first-child]:col-span-full lg:grid-cols-[minmax(0,1fr)_22rem_11rem]'
             : 'sm:grid-cols-[minmax(0,1fr)_11rem]'
@@ -420,7 +422,7 @@ function ProgramPlan({
             </PlanButton>
           </div>
         </div>
-      </div>
+      </Paper>
       <p className={printOnly}>
         {program.name}, {track?.name}
         {residency &&
@@ -508,7 +510,7 @@ function ProgramPlan({
             </div>
             <div className='my-3 flex flex-wrap items-center justify-between gap-2'>
               <h3
-                className='m-0 font-st-serif text-[clamp(1.5rem,3vw,1.875rem)] leading-[1.2] font-normal text-balance'
+                className='m-0 text-xl leading-tight font-semibold text-balance'
                 id='course-editor'
                 ref={heading}
                 tabIndex={-1}

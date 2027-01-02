@@ -1,11 +1,10 @@
-import { Box } from '@mantine/core';
 import { getCoursesDataStatic, getCourseStats } from '@/lib/staticData';
 import { buildPageMetadata } from '@/lib/siteMetadata';
 import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
 import { getCourseTableRows } from '../_components/courseTableRows';
 import BrowserCourseList from '../_components/BrowserCourseList';
 import CoursesTable from '../_components/CoursesTable';
-import PageIntro from '../_components/PageIntro';
+import PageLayout from '../_components/PageLayout';
 
 export const metadata = buildPageMetadata({
   title: 'All Courses',
@@ -29,13 +28,13 @@ async function courseTable() {
 
 export default async function CoursesPage() {
   return (
-    <Box>
-      <PageIntro
-        badge='Course Catalog'
-        title='All Courses'
-        description='Browse all Georgia Tech OMS courses. View reviews, ratings, difficulty scores, and workload information.'
-      />
+    <PageLayout
+      size='xl'
+      badge='Course Catalog'
+      title='All Courses'
+      description='Browse all Georgia Tech OMS courses. View reviews, ratings, difficulty scores, and workload information.'
+    >
       {await courseTable()}
-    </Box>
+    </PageLayout>
   );
 }

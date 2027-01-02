@@ -8,29 +8,29 @@ export const plannerSeasons = [
     code: '02',
     name: 'Spring',
     starts: 'January',
-    theme: '[--season:light-dark(#12634b,#9ee5c5)]',
-    tint: 'bg-[light-dark(#e1f1ea,#173e3b)]',
+    theme: '[--season:var(--stat-color-teal)]',
+    tint: 'bg-(--mantine-color-olympicTeal-light)',
   },
   {
     code: '05',
     name: 'Summer',
     starts: 'May',
-    theme: '[--season:light-dark(#864e05,#ffcf76)]',
-    tint: 'bg-[light-dark(#fff0cd,#46361e)]',
+    theme: '[--season:var(--stat-color-yellow)]',
+    tint: 'bg-(--mantine-color-buzzGold-light)',
   },
   {
     code: '08',
     name: 'Fall',
     starts: 'August',
-    theme: '[--season:light-dark(#9b4226,#ffb298)]',
-    tint: 'bg-[light-dark(#fbe6dd,#482d29)]',
+    theme: '[--season:var(--color-st-link)]',
+    tint: 'bg-(--mantine-color-boldBlue-light)',
   },
 ];
 
 export const plannerModal = {
   root: 'print:hidden',
   content: `${tools.scope} [&_button]:scroll-mt-[5.5rem]`,
-  title: 'font-st-serif text-[1.625rem] leading-[1.2] font-normal',
+  title: tools.sectionTitle,
   header: 'mb-2 border-0 border-b border-solid border-st-line bg-st-canvas',
   close:
     'min-h-11 min-w-11 bg-transparent text-st-ink hover:bg-st-subtle hover:text-st-brand',
@@ -48,7 +48,7 @@ export function PlanLabel({
 }: ComponentProps<'label'>) {
   return (
     <label
-      className={`grid min-w-0 gap-1 text-sm/normal font-[550] text-st-muted ${className}`}
+      className={`grid min-w-0 gap-1 text-sm/normal font-medium text-st-ink ${className}`}
       {...props}
     />
   );
@@ -67,7 +67,7 @@ export function PlanSelect({
       attributes={{ input: { 'aria-describedby': describedBy } }}
       classNames={{
         root: 'min-w-0',
-        input: `min-h-12 touch-manipulation border-st-edge bg-st-surface text-st-ink ${className}`,
+        input: `min-h-12 touch-manipulation ${className}`,
       }}
       {...props}
     />
@@ -80,7 +80,7 @@ export function PlanButton({
   ...props
 }: ComponentProps<'button'> & { primary?: boolean }) {
   const tone = primary
-    ? 'bg-st-brand text-st-on-brand enabled:hover:bg-st-link'
+    ? ''
     : 'text-st-link aria-pressed:border-st-brand aria-pressed:bg-st-subtle aria-pressed:text-st-brand enabled:hover:bg-st-subtle';
   return (
     <Button

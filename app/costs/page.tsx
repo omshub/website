@@ -1,6 +1,8 @@
 import { unstable_rethrow } from 'next/navigation';
 import { studentResourceMetadata } from '@/lib/studentResourceMetadata';
 import { loadTuition, loadTuitionHistory } from '@/lib/studentResources';
+import { studentTools as tools } from '@/components/studentTools';
+import PageLayout from '../_components/PageLayout';
 import BrowserCosts from './BrowserCosts';
 import CostsContent from './CostsContent';
 import type { Query } from './format';
@@ -16,11 +18,7 @@ function unavailable(error: unknown) {
   return undefined;
 }
 
-export default async function CostsPage({
-  searchParams,
-}: {
-  searchParams: Promise<Query>;
-}) {
+async function costsContent(searchParams: Promise<Query>) {
   if (process.env.browserCourseData === 'true') {
     const { term, lang } = await searchParams;
     return <BrowserCosts term={term} lang={lang} />;
@@ -31,4 +29,20 @@ export default async function CostsPage({
     loadTuitionHistory().catch(unavailable),
   ]);
   return <CostsContent {...{ term, lang, schedule, history }} />;
+}
+
+export default async function CostsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Query>;
+}) {
+  return (
+    <PageLayout
+      badge='Program Costs'
+      title='Tuition and Fees'
+      description='Compare the same course load across terms in US dollars and check payment deadlines.'
+    >
+      <div className={tools.workspace}>{await costsContent(searchParams)}</div>
+    </PageLayout>
+  );
 }

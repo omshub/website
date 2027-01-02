@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Button } from '@mantine/core';
+import { Button, Paper } from '@mantine/core';
 import CostTimeline from './CostTimeline';
 import { studentTools as tools } from '@/components/studentTools';
+import { tableHeadClass } from '../_components/CourseTableCells';
 import type { TuitionHistory, TuitionSchedule } from '@/lib/studentResources';
 import { getTermCode, getTermLabel } from '../schedule/_lib/semesters';
 import { calendarDate, money, programs, residencies } from './format';
@@ -113,7 +114,13 @@ export default function CostHistory(props: HistoryProps) {
   const rows = historyRows(props);
   const selection = `${programs.find((item) => item.value === program)?.label}, ${residencies.find((item) => item.value === residency)?.label.toLowerCase()}, ${credits} ${credits === 1 ? 'credit' : 'credits'}`;
   return (
-    <section aria-label='Cost history' className='text-sm wrap-anywhere'>
+    <Paper
+      component='section'
+      aria-label='Cost history'
+      withBorder
+      radius='lg'
+      className='min-w-0 p-4 text-sm wrap-anywhere sm:p-6'
+    >
       <div className='mb-4 flex flex-wrap items-center justify-between gap-4'>
         <div>
           <h2 className={tools.sectionTitle}>Cost history</h2>
@@ -124,16 +131,15 @@ export default function CostHistory(props: HistoryProps) {
           </p>
         </div>
         <div
-          className='flex w-full items-center gap-2 border-0 border-b border-solid border-st-line group-disabled/estimator:hidden min-[44.01rem]:w-auto'
+          className='flex w-full flex-wrap items-center gap-2 group-disabled/estimator:hidden min-[44.01rem]:w-auto'
           role='group'
           aria-label='Chart view'
         >
           {views.map(({ id, label }) => (
             <Button
               key={id}
-              variant='transparent'
-              radius={0}
-              className='min-h-11 touch-manipulation border-0 border-b-3 px-3.5 text-st-muted hover:bg-st-subtle aria-pressed:border-st-brand aria-pressed:text-st-brand max-[44.01rem]:flex-[1_0_auto] max-[44.01rem]:px-1 print:aria-[pressed=false]:hidden'
+              variant={view === id ? 'filled' : 'default'}
+              className='min-h-11 flex-auto touch-manipulation px-1.5 sm:px-3 print:aria-[pressed=false]:hidden'
               type='button'
               aria-pressed={view === id}
               aria-label={id === 'rate' ? 'Tuition per credit' : undefined}
@@ -152,11 +158,11 @@ export default function CostHistory(props: HistoryProps) {
             selected={selected}
             view={view}
           />
-          <details className='print:[&::details-content]:block print:[&::details-content]:[content-visibility:visible]'>
-            <summary className='cursor-pointer py-3.5 font-semibold text-st-link hover:underline'>
+          <details className='mt-4 border-0 border-t border-solid border-st-line print:[&::details-content]:block print:[&::details-content]:[content-visibility:visible]'>
+            <summary className='cursor-pointer pt-4 pb-2 font-semibold text-st-link hover:underline'>
               Amounts and sources by term
             </summary>
-            <p className='m-0'>
+            <p className='m-0 mb-2 text-st-muted'>
               Amounts use the same credit load, not payments made. Dates refer
               to the rate snapshots.
             </p>
@@ -166,11 +172,13 @@ export default function CostHistory(props: HistoryProps) {
               aria-label='Cost history table'
               tabIndex={0}
             >
-              <table className='w-full border-collapse text-right wrap-normal print:text-xs [&_th]:font-semibold [&_th:first-child]:text-left [&_tr]:border-0 [&_tr]:border-b [&_tr]:border-solid [&_tr]:border-st-line print:[&_tr]:break-inside-avoid [&_tr>*]:p-2 [&_tr>:last-child]:text-left'>
-                <caption className='border-0 border-b border-solid border-st-line p-2 text-left font-semibold'>
+              <table className='w-full border-collapse text-right wrap-normal print:text-xs [&_th]:font-semibold [&_th:first-child]:text-left [&_tr]:border-0 [&_tr]:border-b [&_tr]:border-solid [&_tr]:border-st-line print:[&_tr]:break-inside-avoid [&_tr>*]:px-3 [&_tr>*]:py-2.5 print:[&_tr>*]:p-1 [&_tr>:last-child]:text-left'>
+                <caption className='pb-2 text-left text-base font-semibold'>
                   {selection}
                 </caption>
-                <thead className='bg-st-subtle'>
+                <thead
+                  className={`${tableHeadClass} text-white print:bg-white print:text-black`}
+                >
                   <tr>
                     <th scope='col'>Term</th>
                     <th scope='col'>Per credit</th>
@@ -224,6 +232,6 @@ export default function CostHistory(props: HistoryProps) {
       ) : (
         <p className='m-0'>No historical rates for this program.</p>
       )}
-    </section>
+    </Paper>
   );
 }

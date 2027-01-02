@@ -9,12 +9,8 @@ const scope = [
 export const studentTools = {
   frame,
   scope,
-  workspace: `${scope} ${frame} pt-[clamp(1.5rem,3vw,2.25rem)] pb-16 leading-normal tabular-nums print:p-0 print:[--color-st-canvas:white] print:[--color-st-ink:black] print:[--color-st-muted:#333]`,
-  title:
-    'm-0 text-balance font-st-serif text-[clamp(2.125rem,1.7rem+1.5vw,2.875rem)] leading-[1.12] font-normal tracking-tight text-st-ink print:text-[22pt]',
-  subtitle:
-    'm-0 mt-2 max-w-[66ch] text-base leading-[1.55] text-pretty text-st-muted',
+  workspace: `${scope} tabular-nums print:scheme-light print:[--color-st-canvas:white] print:[--color-st-surface:white] print:[--color-st-ink:black] print:[--color-st-muted:#333]`,
   sectionTitle:
-    'm-0 text-balance text-[clamp(1.25rem,1.125rem+0.5vw,1.5rem)] leading-tight font-[650] tracking-[-0.015em] text-st-ink print:text-[15pt]',
-  kicker: 'm-0 text-xs font-semibold tracking-[0.09em] text-st-brand uppercase',
+    'm-0 text-balance text-(length:--mantine-h3-font-size) leading-tight font-semibold text-st-ink print:text-[15pt]',
+  kicker: 'm-0 text-sm font-semibold text-st-ink',
 };

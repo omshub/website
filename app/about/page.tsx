@@ -1,21 +1,13 @@
 'use client';
 
-import {
-  Container,
-  Title,
-  Text,
-  SimpleGrid,
-  Paper,
-  Box,
-  ThemeIcon,
-} from '@mantine/core';
+import { Title, Text, SimpleGrid, Paper, ThemeIcon } from '@mantine/core';
 import {
   IconCode,
   IconUsers,
   IconShield,
   IconHeart,
 } from '@tabler/icons-react';
-import PageIntro from '../_components/PageIntro';
+import PageLayout from '../_components/PageLayout';
 
 interface FeatureCardProps {
   icon: React.ReactNode;
@@ -73,35 +65,31 @@ const features = [
 
 export default function AboutPage() {
   return (
-    <Box>
-      <PageIntro
-        badge='By Students, For Students'
-        title='About OMSHub'
-        description='Helping Georgia Tech OMS students make informed course selections through community-driven reviews and insights.'
-      />
+    <PageLayout
+      badge='By Students, For Students'
+      title='About OMSHub'
+      description='Helping Georgia Tech OMS students make informed course selections through community-driven reviews and insights.'
+    >
+      {/* Feature Cards - 2x2 Grid */}
+      <SimpleGrid cols={{ base: 1, sm: 2 }} spacing='lg' mb='xl'>
+        {features.map((feature) => (
+          <FeatureCard key={feature.title} {...feature} />
+        ))}
+      </SimpleGrid>
 
-      <Container size='lg' py='xl'>
-        {/* Feature Cards - 2x2 Grid */}
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing='lg' mb='xl'>
-          {features.map((feature) => (
-            <FeatureCard key={feature.title} {...feature} />
-          ))}
-        </SimpleGrid>
-
-        {/* Mission Section */}
-        <Paper p='xl' radius='lg' withBorder>
-          <Title order={2} size='h3' fw={600} mb='md'>
-            Our Mission
-          </Title>
-          <Text size='md' c='grayMatter'>
-            The goal of OMSHub is to facilitate current and prospective Georgia
-            Tech OMSx students with effective determination of their course
-            selections, guided by the advice and wisdom of their peers. We
-            believe in transparency, community ownership, and the power of
-            shared knowledge.
-          </Text>
-        </Paper>
-      </Container>
-    </Box>
+      {/* Mission Section */}
+      <Paper p='xl' radius='lg' withBorder>
+        <Title order={2} size='h3' fw={600} mb='md'>
+          Our Mission
+        </Title>
+        <Text size='md' c='grayMatter'>
+          The goal of OMSHub is to facilitate current and prospective Georgia
+          Tech OMSx students with effective determination of their course
+          selections, guided by the advice and wisdom of their peers. We believe
+          in transparency, community ownership, and the power of shared
+          knowledge.
+        </Text>
+      </Paper>
+    </PageLayout>
   );
 }

@@ -50,6 +50,10 @@ over the network.
   debugging, formatting, production previews, and hosted sign-in.
 
 ### UI rules for contributors and coding agents
+- Return [PageLayout](app/_components/PageLayout.tsx) from new pages. Supply
+  `badge`, `title`, and `description`. Put the content inside the layout.
+  It handles the page heading, theme, width, and spacing. Use `size='xl'`
+  for wide tables, as on [Courses](app/course/page.tsx).
 
 - Reuse [React components](src/components) before adding new ones. Use Mantine
   for controls such as `Button`, `Select`, and `Drawer`. Set shared defaults
