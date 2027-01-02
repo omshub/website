@@ -1804,6 +1804,7 @@ test('does not claim equal finishes beyond the horizon and restores an in-range 
   expect(map).toHaveTextContent('With this pattern: Beyond Fall 2099');
   click('Apply once');
   expect(map).toHaveTextContent('Estimated finish: Beyond Fall 2099');
+  expect(map).not.toHaveTextContent(/study terms? left|\d+ years?\b/);
 });
 
 test('previews one dated pattern before saving and supports individual changes, reset, Undo and reload', () => {

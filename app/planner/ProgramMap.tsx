@@ -94,12 +94,14 @@ export default function ProgramMap({
   );
   const first = estimate.semesters[0]?.term;
   const begin = first && first < start ? first : start;
-  const end = finish ?? terms[terms.length - 1];
-  const span = Number(end.slice(0, 4)) - Number(begin.slice(0, 4)) + 1;
+  const span =
+    finish && Number(finish.slice(0, 4)) - Number(begin.slice(0, 4)) + 1;
   let breaksTaken = 0;
-  for (const term of terms) {
-    if (term > end) break;
-    if (term >= begin && isOff(study, term)) breaksTaken++;
+  if (finish) {
+    for (const term of terms) {
+      if (term > finish) break;
+      if (term >= begin && isOff(study, term)) breaksTaken++;
+    }
   }
 
   let firstYear = year;
@@ -218,24 +220,26 @@ export default function ProgramMap({
           aria-live='polite'
           aria-atomic='true'
         >
-          <div className={styles.mapStats}>
-            <span>
-              <b>
-                {matched}
-                <small> / {total}</small>
-              </b>{' '}
-              courses
-            </span>
-            <span>
-              <b>{active}</b> study {active === 1 ? 'term' : 'terms'} left
-            </span>
-            <span>
-              <b>{breaksTaken}</b> {breaksTaken === 1 ? 'term' : 'terms'} off
-            </span>
-            <span>
-              <b>{span}</b> {span === 1 ? 'year' : 'years'}
-            </span>
-          </div>
+          {finish && (
+            <div className={styles.mapStats}>
+              <span>
+                <b>
+                  {matched}
+                  <small> / {total}</small>
+                </b>{' '}
+                courses
+              </span>
+              <span>
+                <b>{active}</b> study {active === 1 ? 'term' : 'terms'} left
+              </span>
+              <span>
+                <b>{breaksTaken}</b> {breaksTaken === 1 ? 'term' : 'terms'} off
+              </span>
+              <span>
+                <b>{span}</b> {span === 1 ? 'year' : 'years'}
+              </span>
+            </div>
+          )}
           <h3 className={styles.mapFinish}>
             <IconSchool size={30} aria-hidden />
             <span>
