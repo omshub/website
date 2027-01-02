@@ -197,6 +197,41 @@ test.each(
   },
 );
 
+test('shows which summers are open and copies the rule without private progress', () => {
+  const study = {
+    start: '202702',
+    pace: 1,
+    skipSummers: true,
+    openSummers: ['203505'],
+    breaks: ['202805'],
+    targets: { 202705: 2 },
+  };
+  const link = shareSnapshot({ ...plan, study });
+  window.history.replaceState(null, '', `/planner${link.hash}`);
+  const onCopy = jest.fn();
+  render(<PlanLinkBoundary onCopy={onCopy}>Editor</PlanLinkBoundary>);
+  expect(screen.getByText(/Unlisted summers are off/)).toBeVisible();
+  expect(screen.getByText('Summer 2027').parentElement).toHaveTextContent(
+    /Semester off.*Saved course goal: 2/,
+  );
+  expect(screen.getByText('Summer 2028').parentElement).toHaveTextContent(
+    'Semester off',
+  );
+  expect(screen.getByText('Summer 2035').parentElement).toHaveTextContent(
+    'Open summer',
+  );
+  click('Make a copy on this device');
+  expect(onCopy).toHaveBeenCalledWith({
+    program: 'cs',
+    track: 'ai',
+    study,
+    items: [
+      { term: '202702', courseId: 'CS-6515', completed: false },
+      { term: '202708', courseId: 'CS-7641', completed: false },
+    ],
+  });
+});
+
 test('keeps distinct cross-listed codes visible without adding overlapping work twice', () => {
   window.history.replaceState(
     null,

@@ -1,8 +1,13 @@
-import { IconListCheck } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import ProgramMap from './ProgramMap';
-import { firstPlacement, studySettings, years, type Study } from './_lib/study';
-import { studentTools as tools } from '@/components/studentTools';
+import {
+  firstPlacement,
+  isOff,
+  studySettings,
+  terms,
+  years,
+  type Study,
+} from './_lib/study';
 import type { TuitionSchedule } from '@/lib/studentResources';
 import { programs as labels, residencies } from '../costs/format';
 import type { Residency } from '../costs/pricing';
@@ -28,7 +33,12 @@ import {
 
 const stepper =
   'flex items-center gap-2 font-[650] text-st-ink [&_button]:border-st-line [&_button]:p-0 [&_button]:text-[1.375rem]';
-const programChoice = 'w-full px-3 text-[1.0625rem] font-[650]';
+const setting = 'min-h-[44px]! w-full p-1.5! text-base font-[550]';
+const startOptions = terms.map((term) => (
+  <option key={term} value={term}>
+    {getTermLabel(term)}
+  </option>
+));
 
 export type PlannerData = {
   schedule: TuitionSchedule | null;
@@ -123,7 +133,7 @@ function ProgramPlan({
 
   function change(next: Plan, announcement: string) {
     if (next === plan) return;
-    if (next.study?.breaks.includes(preferred)) setPreferred('');
+    if (isOff(next.study, preferred)) setPreferred('');
     setPrevious(plan);
     const preserveStart =
       browserPlan &&
@@ -183,6 +193,16 @@ function ProgramPlan({
     change({ ...plan, study: next }, announcement);
   }
 
+  function undo() {
+    if (!previous) return;
+    close(null);
+    placement.clear();
+    update(previous);
+    setPrevious(undefined);
+    setMessage('Last change undone.');
+    document.getElementById('semesters')?.focus({ preventScroll: true });
+  }
+
   function setTarget(value: number) {
     if (value !== target)
       change(
@@ -209,20 +229,19 @@ function ProgramPlan({
 
   return (
     <>
-      <PlanButton
-        primary
-        className='mb-4 w-full px-5! min-[65rem]:hidden'
-        onClick={() => browse()}
+      <div
+        className={`mb-2 grid items-center gap-3 border-0 border-y border-solid border-st-line py-2.5 *:min-w-0 max-[38rem]:gap-2 print:block ${
+          browserPlan
+            ? 'md:grid-cols-[minmax(0,1fr)_20rem] md:max-[65rem]:[&>section]:col-span-full min-[65rem]:grid-cols-[minmax(0,1fr)_20rem_minmax(21rem,0.85fr)]'
+            : 'md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]'
+        }`}
       >
-        Find a course
-      </PlanButton>
-      <div className='grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] *:min-w-0 mb-4 items-center gap-6 border-0 border-t-2 border-b border-solid border-st-line border-t-st-brand py-5 max-[38rem]:gap-5 max-[38rem]:py-4 print:block'>
-        <div className='grid grid-cols-[minmax(8.5rem,1fr)_minmax(0,2.5fr)] gap-4 max-[38rem]:grid-cols-1 max-[38rem]:gap-3 print:hidden'>
+        <div className='grid grid-cols-[minmax(7rem,1fr)_minmax(0,2.5fr)] gap-3 max-[38rem]:grid-cols-[minmax(6.5rem,1fr)_minmax(0,1.65fr)] max-[38rem]:gap-2 print:hidden'>
           {switchProgram ? (
             <PlanLabel>
               Program
               <PlanSelect
-                className={programChoice}
+                className={setting}
                 value={plan.program}
                 onChange={(event) =>
                   switchProgram(labels[event.currentTarget.selectedIndex].value)
@@ -243,7 +262,7 @@ function ProgramPlan({
           <PlanLabel>
             {plan.program === 'cs' ? 'Specialization' : 'Track'}
             <PlanSelect
-              className={programChoice}
+              className={setting}
               value={plan.track}
               onChange={(event) => {
                 close(null);
@@ -261,6 +280,45 @@ function ProgramPlan({
             </PlanSelect>
           </PlanLabel>
         </div>
+        {browserPlan && (
+          <div className='grid grid-cols-2 gap-3 max-[38rem]:gap-2 print:hidden'>
+            <PlanLabel>
+              Starting semester
+              <PlanSelect
+                className={setting}
+                value={study.start}
+                onChange={(event) => {
+                  const start = event.currentTarget.value;
+                  editStudy(
+                    { ...study, start },
+                    `Start set to ${getTermLabel(start)}. Existing courses and breaks kept.`,
+                  );
+                }}
+              >
+                {startOptions}
+              </PlanSelect>
+            </PlanLabel>
+            <PlanLabel>
+              Study pace
+              <PlanSelect
+                className={setting}
+                value={study.pace}
+                onChange={(event) => {
+                  const pace = Number(event.currentTarget.value);
+                  if (pace === 1 || pace === 2 || pace === 3)
+                    editStudy(
+                      { ...study, pace },
+                      'Study pace updated. Courses kept.',
+                    );
+                }}
+              >
+                <option value='1'>1 course / term</option>
+                <option value='2'>2 courses / term</option>
+                <option value='3'>3 courses / term</option>
+              </PlanSelect>
+            </PlanLabel>
+          </div>
+        )}
         <CreditKey progress={progress} credits={program.credits} />
       </div>
       <p className={printOnly}>
@@ -272,40 +330,33 @@ function ProgramPlan({
       <section
         aria-labelledby='semesters'
         onKeyDown={(event) => {
-          if (event.key === 'Escape' && course && !placement.choosing) cancel();
+          if (
+            event.key === 'Escape' &&
+            event.target instanceof Node &&
+            event.currentTarget.contains(event.target) &&
+            course &&
+            !placement.choosing
+          )
+            cancel();
         }}
       >
-        <div className='flex flex-wrap items-center justify-between gap-2 mb-3'>
-          <h2 id='semesters' className={tools.sectionTitle}>
-            Semester plan
-          </h2>
-          <div className={buttonRow}>
-            <PlanButton
-              onClick={() => document.getElementById('requirements')?.focus()}
-            >
-              <IconListCheck aria-hidden size={18} /> Requirements
-            </PlanButton>
-            <PlanButton
-              disabled={!previous}
-              onClick={() => {
-                if (!previous) return;
-                close(heading.current);
-                placement.clear();
-                update(previous);
-                setPrevious(undefined);
-                setMessage('Last change undone.');
-                heading.current?.focus();
-              }}
-            >
-              Undo
-            </PlanButton>
-          </div>
-        </div>
         <div ref={placement.timeline}>
           <ProgramMap
-            {...{ plan, progress, study, year, estimate, workloads, placement }}
+            {...{
+              plan,
+              progress,
+              study,
+              year,
+              estimate,
+              workloads,
+              target,
+              placement,
+              actions,
+            }}
             current={calendar.current}
-            edit={browserPlan ? editStudy : undefined}
+            change={browserPlan ? change : undefined}
+            undo={previous ? undo : undefined}
+            browse={() => browse()}
             jump={(term) => {
               changeYear(term.slice(0, 4));
               setJumpTo(term);
@@ -531,7 +582,6 @@ function ProgramPlan({
           residency={residency}
         />
         <div className='mt-3 flex flex-wrap items-center justify-end gap-2 print:hidden [&_button]:px-3'>
-          {actions}
           <PlanButton onClick={() => window.print()}>Print plan</PlanButton>
           {plan.items.length > 0 && (
             <PlanButton

@@ -105,36 +105,23 @@ export const CaseInsensitive: Story = {
 export const InSearchContext: Story = {
   render: () => (
     <Stack gap='md'>
-      <Box
-        p='sm'
-        bg='yellow.light'
-        className='rounded-lg border-l-3 border-l-(--mantine-color-yellow-6)'
-      >
-        <Text size='xs' fw={600} c='dimmed' mb={4}>
-          Match found:
-        </Text>
-        <Text size='sm'>
-          <HighlightedText
-            text='...The course provides an excellent introduction to machine learning and covers topics like neural networks, decision trees, and clustering algorithms...'
-            highlight='machine learning'
-          />
-        </Text>
-      </Box>
-      <Box
-        p='sm'
-        bg='yellow.light'
-        className='rounded-lg border-l-3 border-l-(--mantine-color-yellow-6)'
-      >
-        <Text size='xs' fw={600} c='dimmed' mb={4}>
-          Match found:
-        </Text>
-        <Text size='sm'>
-          <HighlightedText
-            text='...I highly recommend this course for anyone interested in machine learning. The projects were engaging and practical...'
-            highlight='machine learning'
-          />
-        </Text>
-      </Box>
+      {[
+        '...The course provides an excellent introduction to machine learning and covers topics like neural networks, decision trees, and clustering algorithms...',
+        '...I highly recommend this course for anyone interested in machine learning. The projects were engaging and practical...',
+      ].map((text) => (
+        <Box
+          key={text}
+          p='sm'
+          className='rounded-lg border-0 border-l-3 border-solid border-l-(--mantine-color-yellow-6) bg-(--mantine-color-yellow-light)'
+        >
+          <Text size='xs' fw={600} c='dimmed' mb={4}>
+            Match found:
+          </Text>
+          <Text size='sm'>
+            <HighlightedText text={text} highlight='machine learning' />
+          </Text>
+        </Box>
+      ))}
     </Stack>
   ),
 };

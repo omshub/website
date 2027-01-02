@@ -15,7 +15,7 @@ import { courseHours, studyLoad, type Workloads } from './_lib/workload';
 import { pricePlan, type Estimate } from './PlanCost';
 import { catalog } from './storage';
 import { place } from './_lib/placement';
-import { toggleBreak, type Study } from './_lib/study';
+import { isOff, toggleBreak, type Study } from './_lib/study';
 import type { Placement } from './usePlacement';
 import SelectionBar, { ChooseSpot } from './SelectionBar';
 import {
@@ -500,7 +500,7 @@ export function Timeline({
             missing,
           }) => {
             const label = getTermLabel(term);
-            const off = study?.breaks.includes(term);
+            const off = isOff(study, term);
             const breakButton =
               study &&
               !selection &&
@@ -544,7 +544,9 @@ export function Timeline({
                   <div className='mt-1 flex min-w-0 flex-wrap items-center justify-between md:mt-0'>
                     <strong>Semester off</strong>
                     {breakButton || (
-                      <p>Reopen this semester before placing courses.</p>
+                      <p className='m-0'>
+                        Reopen this semester before placing courses.
+                      </p>
                     )}
                   </div>
                 </section>
@@ -777,6 +779,13 @@ export function Timeline({
         </p>
       )}
       <div className={printOnly} aria-hidden='true'>
+        {study?.skipSummers && (
+          <p className='m-0'>
+            Summers off
+            {study.openSummers &&
+              ` except ${study.openSummers.map(getTermLabel).join(', ')}`}
+          </p>
+        )}
         {study && study.breaks.length > 0 && (
           <p className='m-0'>
             Semesters off: {study.breaks.map(getTermLabel).join(', ')}

@@ -38,14 +38,16 @@ export default async function PlannerPage() {
 
   return (
     <div
-      className={`${tools.workspace} wrap-anywhere [&_a]:text-st-link [&_a]:underline-offset-[0.18em] [&_svg]:flex-none has-[[data-moving]]:[&_:is(a,button,input,select,summary,[tabindex])]:scroll-mb-28 print:[&_svg]:hidden print:[&_h2]:break-after-avoid`}
+      className={`${tools.workspace} pt-3.5! wrap-anywhere [&_a]:text-st-link [&_a]:underline-offset-[0.18em] [&_svg]:flex-none has-[[data-moving]]:[&_:is(a,button,input,select,summary,[tabindex])]:scroll-mb-28 print:scheme-light print:[&_svg]:hidden print:[&_h2]:break-after-avoid`}
     >
-      <header className='mb-6 flex flex-wrap items-baseline justify-between gap-2 max-[38rem]:mb-4 max-[38rem]:gap-0'>
-        <h1 className={tools.title}>Degree planner</h1>
-        <p className={`${tools.subtitle} print:hidden`}>
-          Compare semesters and check your degree requirements. No account
-          required.
-        </p>
+      <header className='mb-2 flex flex-wrap items-baseline justify-between gap-2'>
+        <h1
+          id='planner-title'
+          tabIndex={-1}
+          className={`${tools.title} text-[clamp(1.875rem,3vw,2.375rem)]!`}
+        >
+          Degree planner
+        </h1>
       </header>
       {resources === undefined ? (
         <BrowserPlanner />

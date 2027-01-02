@@ -241,9 +241,9 @@ export default function PlanShelf({
     <section
       id='saved'
       aria-label='Plan storage'
-      className='mb-4 grid scroll-mt-20 gap-1.5 text-sm/normal text-st-muted print:hidden [&_strong]:text-st-ink'
+      className='mb-2 flex scroll-mt-20 flex-wrap items-center gap-x-4 gap-y-1 text-sm/normal text-st-muted print:hidden [&_strong]:text-st-ink [&>:not(:first-child,details)]:basis-full'
     >
-      <div className='flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1'>
+      <div className='flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-2 gap-y-1'>
         {active ? (
           <div className={row}>
             <strong>Private · {active.name}</strong>
@@ -387,7 +387,7 @@ export default function PlanShelf({
             close={() => setPanel(null)}
           />
         )}
-      <details className='[&_p]:m-0 [&_p]:mb-2 [&_p]:max-w-[75ch]'>
+      <details className='open:basis-full [&_p]:m-0 [&_p]:mb-2 [&_p]:max-w-[75ch]'>
         <summary className='min-h-[44px] w-fit cursor-pointer touch-manipulation py-2.5 text-st-link hover:bg-st-subtle'>
           Where is my plan saved?
         </summary>

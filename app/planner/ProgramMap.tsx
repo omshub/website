@@ -1,28 +1,51 @@
 import { UnstyledButton } from '@mantine/core';
-import { useMemo, useState } from 'react';
+import {
+  IconArrowBackUp,
+  IconChevronDown,
+  IconLayoutGrid,
+  IconList,
+  IconListCheck,
+  IconMoon,
+  IconPlus,
+  IconSchool,
+} from '@tabler/icons-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { studentTools as tools } from '@/components/studentTools';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import type { Plan, Progress } from './_lib';
-import { project, seasons, terms, toggleBreak, type Study } from './_lib/study';
-import CoursePattern from './CoursePattern';
-import { studyLoad, type Workloads } from './_lib/workload';
-import type { Estimate } from './PlanCost';
-import type { Placement } from './usePlacement';
+import { scheduleEdit } from './_lib/scheduleEdit';
 import {
+  isOff,
+  project,
+  seasons,
+  terms,
+  toggleBreak,
+  years,
+  type Study,
+} from './_lib/study';
+import { studyLoad, type Workloads } from './_lib/workload';
+import CoursePattern from './CoursePattern';
+import type { Estimate } from './PlanCost';
+import {
+  actions as buttonRow,
+  notice,
   PlanButton,
-  PlanLabel,
-  plannerSeasons,
-  PlanSelect,
   printOnly,
 } from './PlannerControls';
+import ScheduleDialog, { type CalendarSelection } from './ScheduleDialog';
+import SemesterCell, { seasonHeaders, type CellAction } from './SemesterCell';
+import type { Placement } from './usePlacement';
 
+const caption = 'm-0 text-st-muted print:hidden';
+const bar =
+  'flex flex-wrap items-center gap-2 px-4 py-2 max-[65rem]:justify-between max-[65rem]:gap-1 max-md:px-2 max-md:py-1.5 [&_button]:min-h-11 max-[65rem]:[&_button]:px-2 max-[65rem]:[&_button]:text-[0.8125rem] max-[38rem]:[&_button]:min-h-[42px] max-[38rem]:[&_button]:gap-1 max-[38rem]:[&_button]:px-1.5 max-[23rem]:[&_button]:px-1 max-[23rem]:[&_button]:text-xs';
+const viewButton =
+  'min-h-[38px]! text-st-muted! aria-pressed:border-transparent! aria-pressed:bg-st-surface! aria-pressed:shadow-[0_1px_4px_#001d3424] max-[38rem]:min-h-9!';
+const actionButton = 'disabled:bg-transparent! disabled:opacity-65';
 const yearRow =
-  'grid grid-cols-[3.25rem_repeat(3,minmax(0,1fr))] items-stretch gap-2 text-center max-[32rem]:grid-cols-[2.5rem_repeat(3,minmax(0,1fr))] max-[32rem]:[&_strong]:text-[0.8125rem]';
-
-const startOptions = terms.map((term) => (
-  <option key={term} value={term}>
-    {getTermLabel(term)}
-  </option>
-));
+  'grid grid-cols-[clamp(4.25rem,9vw,6.5rem)_repeat(3,minmax(0,1fr))] max-[38rem]:grid-cols-3';
+const yearButton =
+  'inline-flex min-w-0 max-w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-none border-0 px-2 py-2.5 text-center [font-family:inherit] leading-[1.35] hover:bg-st-subtle hover:inset-ring-2 hover:inset-ring-st-link focus-visible:-outline-offset-3! active:inset-ring-2 active:inset-ring-st-edge max-md:text-[0.8125rem]';
 
 export default function ProgramMap({
   plan,
@@ -32,9 +55,13 @@ export default function ProgramMap({
   current,
   estimate,
   workloads,
+  target,
   placement,
   jump,
-  edit,
+  change,
+  undo,
+  browse,
+  actions,
 }: {
   plan: Plan;
   progress: Progress;
@@ -43,11 +70,34 @@ export default function ProgramMap({
   current: string;
   estimate: Estimate;
   workloads: Workloads;
+  target: number;
   placement: Placement;
   jump: (term: string) => void;
-  edit?: (study: Study, message: string) => void;
+  change?: (plan: Plan, message: string) => void;
+  undo?: () => void;
+  browse: () => void;
+  actions?: ReactNode;
 }) {
-  const [mode, setMode] = useState<'view' | 'breaks' | 'loads'>('view');
+  const [mode, setMode] = useState<CellAction['kind']>('view');
+  const [detailed, setDetailed] = useState(false);
+  const [through, setThrough] = useState('');
+  const [selection, setSelection] = useState<CalendarSelection>();
+  const [failedPlan, setFailedPlan] = useState<Plan>();
+  const origin = useRef<{ button: HTMLButtonElement; year: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (through) document.getElementById(`year-${through}`)?.focus();
+  }, [through]);
+  useEffect(() => {
+    if (selection || !origin.current) return;
+    const { button, year } = origin.current;
+    origin.current = null;
+    const fallback =
+      document.getElementById(`year-${year}`) ??
+      document.getElementById('semesters');
+    (button.isConnected ? button : fallback)?.focus();
+  }, [selection]);
   const { start, pace, breaks, targets } = study;
   const targetTerms = Object.keys(targets ?? {});
   const result = useMemo(
@@ -59,18 +109,41 @@ export default function ProgramMap({
   const semesters = new Map(
     estimate.semesters.map((semester) => [semester.term, semester]),
   );
-  const shown = new Set([year, start.slice(0, 4)]);
+  const first = estimate.semesters[0]?.term;
+  const begin = first && first < start ? first : start;
+  const span =
+    finish && Number(finish.slice(0, 4)) - Number(begin.slice(0, 4)) + 1;
+  let breaksTaken = 0;
+  if (finish) {
+    for (const term of terms) {
+      if (term > finish) break;
+      if (term >= begin && isOff(study, term)) breaksTaken++;
+    }
+  }
+
+  let firstYear = year;
+  let lastYear = through > year ? through : year;
   for (const term of [
+    start,
     ...semesters.keys(),
     ...projected.keys(),
     ...breaks,
     ...targetTerms,
-  ])
-    shown.add(term.slice(0, 4));
-  const rows = [...shown].sort();
+    ...(study.openSummers ?? []),
+  ]) {
+    const value = term.slice(0, 4);
+    if (value < firstYear) firstYear = value;
+    if (value > lastYear) lastYear = value;
+  }
+  const limit = years.indexOf(lastYear) + 1;
+  const rows = years.slice(years.indexOf(firstYear), limit);
+  const nextYear = years[limit];
+
+  function edit(next: Study, message: string) {
+    change?.({ ...plan, study: next }, message);
+  }
 
   function setCount(term: string, value: number) {
-    if (!edit) return;
     const counts = { ...targets };
     if (value === 1 || value === 2 || value === 3) counts[term] = value;
     else delete counts[term];
@@ -82,77 +155,130 @@ export default function ProgramMap({
       `${getTermLabel(term)} course goal: ${value || `Auto (${pace})`}. Courses kept.`,
     );
   }
+
+  function toggle(term: string) {
+    const next = toggleBreak(plan, study, term);
+    if (next !== plan)
+      change?.(
+        next,
+        `${getTermLabel(term)} ${isOff(study, term) ? 'reopened' : 'marked off'}.`,
+      );
+  }
+
+  function open(selection: CalendarSelection, button: HTMLButtonElement) {
+    origin.current = {
+      button,
+      year:
+        selection.kind === 'term' ? selection.term.slice(0, 4) : selection.year,
+    };
+    setSelection(selection);
+  }
+
   const { dragging } = placement;
-  const additions =
-    dragging && Array.from(dragging.ids, (courseId) => ({ courseId }));
-  const summers = terms
-    .filter((term) => term >= start && term.endsWith('05'))
-    .slice(0, 6);
-  const available = summers.filter(
-    (term) => !semesters.has(term) && !breaks.includes(term),
-  );
+  const drop =
+    dragging?.target && !semesters.has(dragging.target.term)
+      ? studyLoad(
+          Array.from(dragging.ids, (courseId) => ({ courseId })),
+          workloads,
+        ).label
+      : undefined;
+  const action: CellAction =
+    dragging || !change
+      ? { kind: 'view' }
+      : mode === 'loads'
+        ? { kind: mode, setCount }
+        : mode === 'breaks'
+          ? { kind: mode, toggle }
+          : {
+              kind: 'view',
+              edit: (term, button) => open({ kind: 'term', term }, button),
+            };
+  const available =
+    mode === 'breaks'
+      ? rows
+          .map((value) => `${value}05`)
+          .filter(
+            (term) =>
+              term >= result.from &&
+              !semesters.has(term) &&
+              !isOff(study, term),
+          )
+      : [];
+
+  function addYear() {
+    if (nextYear) setThrough(nextYear);
+  }
 
   return (
     <section
-      className='mb-4 grid grid-cols-1 gap-2 border-0 border-b border-solid border-st-line pb-4 text-sm/normal'
+      className={`${tools.scope} mb-4 grid grid-cols-1 gap-2 border-0 border-b border-solid border-st-line pb-4 text-sm/normal wrap-anywhere tabular-nums [&_a]:text-st-link [&_a]:underline-offset-[0.18em] [&_svg]:flex-none print:[&_svg]:hidden`}
       aria-label='Program timeline'
     >
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <div aria-live='polite' aria-atomic='true'>
-          <h3 className='m-0 mb-1 font-st-serif text-[clamp(1.5rem,3vw,2rem)] leading-[1.2] font-normal text-st-brand'>
-            {remaining ? 'Estimated finish' : 'Requirements covered'}:{' '}
-            <span className='whitespace-nowrap'>
-              {finish ? getTermLabel(finish) : 'Beyond Fall 2099'}
+      <div className='flex flex-wrap items-center justify-between gap-2 max-[65rem]:gap-1'>
+        <div className='flex flex-wrap items-center justify-between gap-1 max-[38rem]:w-full max-[38rem]:gap-0'>
+          <div className='max-[38rem]:basis-full'>
+            <h2
+              id='semesters'
+              tabIndex={-1}
+              className={`${tools.sectionTitle} print:break-after-avoid`}
+            >
+              Semester plan
+            </h2>
+            <p className={`${caption} text-[0.8125rem]`}>
+              {completed} of {total} courses complete · {matched - completed}{' '}
+              planned · {remaining} to place
+            </p>
+          </div>
+          <PlanButton
+            className='px-2!'
+            onClick={() => document.getElementById('requirements')?.focus()}
+          >
+            <IconListCheck aria-hidden size={18} /> Requirements
+          </PlanButton>
+          <PlanButton className='px-2! min-[65rem]:hidden' onClick={browse}>
+            Find a course
+          </PlanButton>
+        </div>
+        <div
+          className='flex flex-wrap items-center justify-between gap-[clamp(1rem,4vw,4rem)] max-[65rem]:flex-[1_1_36rem] max-[65rem]:gap-2'
+          aria-live='polite'
+          aria-atomic='true'
+        >
+          {finish && (
+            <div className='flex flex-wrap items-center gap-[clamp(0.625rem,2vw,1.625rem)] text-[0.8125rem] text-st-muted max-md:flex-1 max-md:justify-between max-md:gap-1.5 max-[38rem]:basis-full max-[38rem]:text-xs md:[&>span+span]:border-0 md:[&>span+span]:border-l md:[&>span+span]:border-solid md:[&>span+span]:border-st-line md:[&>span+span]:pl-[clamp(0.625rem,2vw,1.625rem)] [&_b]:block [&_b]:text-[1.375rem] [&_b]:leading-[1.3] [&_b]:text-st-ink max-md:[&_b]:text-[1.125rem]'>
+              <span>
+                <b>
+                  {matched}
+                  <small className='text-sm text-st-muted max-[38rem]:text-xs'>
+                    {' '}
+                    / {total}
+                  </small>
+                </b>{' '}
+                courses
+              </span>
+              <span>
+                <b>{active}</b> study {active === 1 ? 'term' : 'terms'} left
+              </span>
+              <span>
+                <b>{breaksTaken}</b> {breaksTaken === 1 ? 'term' : 'terms'} off
+              </span>
+              <span>
+                <b>{span}</b> {span === 1 ? 'year' : 'years'}
+              </span>
+            </div>
+          )}
+          <h3 className='m-0 flex flex-wrap items-center gap-2 rounded-xl border border-solid border-[color-mix(in_srgb,var(--color-st-gold)_44%,var(--color-st-surface))] bg-[color-mix(in_srgb,var(--color-st-gold)_11%,var(--color-st-surface))] px-4 py-2 text-[0.8125rem] font-[550] text-[light-dark(#774a0b,#ffde9d)] max-md:px-2.5 max-md:py-1.5 max-[38rem]:w-full max-[38rem]:text-right'>
+            <IconSchool className='max-md:hidden' size={30} aria-hidden />
+            <span>
+              {remaining ? 'Estimated finish' : 'Requirements covered'}:{' '}
+              <strong className='block font-st-serif text-[1.625rem] leading-[1.2] font-normal text-st-ink max-md:text-[1.25rem] max-[38rem]:ml-1 max-[38rem]:inline'>
+                {finish ? getTermLabel(finish) : 'Beyond Fall 2099'}
+              </strong>
             </span>
           </h3>
-          <p className='m-0'>
-            {completed} of {total} courses complete · {matched - completed}{' '}
-            planned · {remaining} to place
-            {finish &&
-              ` · ${active} study ${active === 1 ? 'term' : 'terms'} left`}
-          </p>
         </div>
-        {edit && (
-          <div className='grid grid-cols-2 gap-2 max-[32rem]:w-full max-[32rem]:grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] print:hidden'>
-            <PlanLabel>
-              Starting semester
-              <PlanSelect
-                className='w-full px-1.5 text-base font-[550]'
-                value={start}
-                onChange={(event) => {
-                  const next = event.currentTarget.value;
-                  edit(
-                    { ...study, start: next },
-                    `Start set to ${getTermLabel(next)}. Existing courses and breaks kept.`,
-                  );
-                }}
-              >
-                {startOptions}
-              </PlanSelect>
-            </PlanLabel>
-            <PlanLabel>
-              Study pace
-              <PlanSelect
-                className='w-full px-1.5 text-base font-[550]'
-                value={pace}
-                onChange={(event) => {
-                  const next = Number(event.currentTarget.value);
-                  if (next === 1 || next === 2 || next === 3)
-                    edit(
-                      { ...study, pace: next },
-                      'Study pace updated. Courses kept.',
-                    );
-                }}
-              >
-                <option value='1'>1 course / term</option>
-                <option value='2'>2 courses / term</option>
-                <option value='3'>3 courses / term</option>
-              </PlanSelect>
-            </PlanLabel>
-          </div>
-        )}
       </div>
-      <p className={edit ? printOnly : 'm-0 text-st-muted print:hidden'}>
+      <p className={change ? printOnly : caption}>
         Start: {getTermLabel(start)} · Pace: {pace}{' '}
         {pace === 1 ? 'course' : 'courses'} per term
         {targets && (
@@ -162,191 +288,274 @@ export default function ProgramMap({
             {targetTerms
               .map(
                 (term) =>
-                  `${getTermLabel(term)}: ${targets[term]}${breaks.includes(term) ? ' (off)' : ''}`,
+                  `${getTermLabel(term)}: ${targets[term]}${isOff(study, term) ? ' (off)' : ''}`,
               )
               .join(' · ')}
           </>
         )}
       </p>
-      {!edit && (
-        <p className='m-0 text-st-muted print:hidden'>
+      {!change && (
+        <p className={caption}>
           Use a browser plan to set your start, pace and semesters off.
         </p>
       )}
-      <div className='flex flex-wrap items-center gap-2 print:hidden'>
-        <p className='m-0 flex-[1_1_12rem] text-st-muted [@media(max-width:48em)]:basis-full'>
-          {mode === 'breaks' &&
-            'Select an open term to take it off, or an off term to reopen it. Move courses first.'}
-          {mode === 'view' &&
-            'Choose a semester to view it. Open terms are available, not breaks.'}
-          {mode === 'loads' &&
-            `Choose counts in the grid or apply a pattern. Auto follows your study pace (${pace}). Other counts stay fixed.`}
-        </p>
-        {edit && (
-          <PlanButton
-            aria-pressed={mode === 'loads'}
-            onClick={() => setMode(mode === 'loads' ? 'view' : 'loads')}
+      <div className='min-w-0 rounded-[0.875rem] border border-solid border-st-line bg-st-surface shadow-[0_2px_5px_#00305706] print:hidden'>
+        <div className={bar}>
+          <div
+            className='flex rounded-[0.625rem] bg-st-subtle p-[3px] max-[38rem]:[&_svg]:hidden'
+            role='group'
+            aria-label='Timeline view'
           >
-            {mode === 'loads' ? 'Done editing loads' : 'Edit course loads'}
-          </PlanButton>
+            <PlanButton
+              className={viewButton}
+              aria-pressed={!detailed}
+              onClick={() => setDetailed(false)}
+            >
+              <IconLayoutGrid size={16} aria-hidden /> Compact
+            </PlanButton>
+            <PlanButton
+              className={viewButton}
+              aria-pressed={detailed}
+              onClick={() => setDetailed(true)}
+            >
+              <IconList size={17} aria-hidden /> Detailed
+            </PlanButton>
+          </div>
+          {change && (
+            <>
+              <PlanButton
+                role='switch'
+                className='group text-st-ink!'
+                aria-checked={!!study.skipSummers}
+                onClick={() => {
+                  const skip = !study.skipSummers;
+                  const next = scheduleEdit(plan, study, current, {
+                    kind: 'summers',
+                    skip,
+                  });
+                  if (!next) return setFailedPlan(plan);
+                  setFailedPlan(undefined);
+                  change(
+                    next,
+                    skip ? 'Skipping summers.' : 'Summer study available.',
+                  );
+                }}
+              >
+                <span
+                  aria-hidden
+                  className='box-border flex h-5 w-9 flex-none rounded-full bg-st-edge p-[3px] after:w-3.5 after:rounded-full after:bg-st-on-brand group-aria-checked:justify-end group-aria-checked:bg-st-link'
+                />
+                Skip summers
+              </PlanButton>
+              <div
+                className={`${buttonRow} max-[38rem]:w-full max-[38rem]:justify-between`}
+              >
+                <PlanButton
+                  aria-pressed={mode === 'loads'}
+                  onClick={() => setMode(mode === 'loads' ? 'view' : 'loads')}
+                >
+                  {mode === 'loads'
+                    ? 'Done editing loads'
+                    : 'Edit course loads'}
+                </PlanButton>
+                <PlanButton
+                  aria-pressed={mode === 'breaks'}
+                  onClick={() => setMode(mode === 'breaks' ? 'view' : 'breaks')}
+                >
+                  {mode === 'breaks' ? 'Done editing breaks' : 'Edit breaks'}
+                </PlanButton>
+              </div>
+            </>
+          )}
+          <div className='ml-auto flex flex-wrap items-center gap-2 max-[65rem]:ml-0 max-[38rem]:w-full max-[38rem]:justify-between max-[38rem]:gap-0 max-[23rem]:[&_svg]:hidden'>
+            <PlanButton
+              className={actionButton}
+              disabled={!undo}
+              onClick={undo}
+            >
+              <IconArrowBackUp size={18} aria-hidden /> Undo
+            </PlanButton>
+            <PlanButton
+              className={actionButton}
+              disabled={!nextYear}
+              onClick={addYear}
+            >
+              <IconPlus size={17} aria-hidden /> Add year
+            </PlanButton>
+            {actions && (
+              <div className='[&_button]:bg-st-brand [&_button]:text-st-on-brand [&_button:enabled:hover]:bg-st-link'>
+                {actions}
+              </div>
+            )}
+          </div>
+        </div>
+        {failedPlan === plan && (
+          <p className={`${notice} mt-0`} role='alert'>
+            Cannot reschedule summers without moving past or completed courses
+            or going beyond Fall 2099.
+          </p>
         )}
-        {edit && (
-          <PlanButton
-            aria-pressed={mode === 'breaks'}
-            onClick={() => setMode(mode === 'breaks' ? 'view' : 'breaks')}
+        {change && mode === 'breaks' && (
+          <div className={bar}>
+            <p className='m-0 flex-[1_1_12rem] text-st-muted max-md:basis-full'>
+              Select an open term to take it off, or an off term to reopen it.
+              Move courses first.
+            </p>
+            {available.length > 0 && (
+              <PlanButton
+                onClick={() => {
+                  const next = available.reduce(
+                    (result, term) =>
+                      toggleBreak(result, result.study ?? study, term),
+                    plan,
+                  );
+                  change(
+                    next,
+                    `${available.length} open summers marked off. Courses kept.`,
+                  );
+                }}
+              >
+                Take open summers off through {lastYear}
+              </PlanButton>
+            )}
+          </div>
+        )}
+        {change && mode === 'loads' && (
+          <div className={bar}>
+            <p className='m-0 flex-[1_1_12rem] text-st-muted max-md:basis-full'>
+              Choose counts in the grid or apply a pattern. Auto follows your
+              study pace ({pace}). Other counts stay fixed.
+            </p>
+            <CoursePattern
+              key={start}
+              study={study}
+              calendar={result}
+              forecast={(candidate) =>
+                project(plan, progress, candidate, current)
+              }
+              edit={edit}
+            />
+          </div>
+        )}
+        <div className='max-h-[36rem] scroll-pt-11 overflow-auto border-0 border-y border-solid border-st-line'>
+          <div
+            className={`${yearRow} sticky top-0 z-1 bg-st-subtle max-[38rem]:hidden [&>strong]:flex [&>strong]:items-center [&>strong]:gap-2 [&>strong]:px-4 [&>strong]:py-2.5`}
           >
-            {mode === 'breaks' ? 'Done editing breaks' : 'Edit breaks'}
-          </PlanButton>
-        )}
-        {edit && mode === 'breaks' && available.length > 0 && (
-          <PlanButton
-            onClick={() =>
-              edit(
-                { ...study, breaks: [...breaks, ...available].sort() },
-                `${available.length} open summers marked off. Courses kept.`,
-              )
-            }
-          >
-            Take open summers off through {summers.at(-1)?.slice(0, 4)}
-          </PlanButton>
-        )}
+            <strong className='justify-center font-[550] text-st-muted'>
+              Year
+            </strong>
+            {seasonHeaders.map(({ label, icon: Icon, theme }) => (
+              <strong key={label} className={theme}>
+                <Icon className='text-(color:--season)' size={18} aria-hidden />{' '}
+                {label}
+              </strong>
+            ))}
+          </div>
+          {rows.map((value) => {
+            const off = seasons.every((code) => isOff(study, value + code));
+            const yearAction = (button: HTMLButtonElement) =>
+              change
+                ? open({ kind: 'year', year: value, off: !off }, button)
+                : jump(value + seasons[0]);
+            return (
+              <div
+                className={`${yearRow} group/year border-0 border-t border-solid border-st-line`}
+                key={value}
+                data-current={year === value}
+              >
+                <UnstyledButton
+                  unstyled
+                  type='button'
+                  id={`year-${value}`}
+                  aria-label={`${change ? 'Edit' : 'View'} ${value}`}
+                  aria-haspopup={change ? 'dialog' : undefined}
+                  className={`${yearButton} min-h-12 bg-[color-mix(in_srgb,var(--color-st-subtle)_52%,var(--color-st-surface))] text-[0.9375rem] font-bold text-st-ink group-data-[current=true]/year:shadow-[inset_3px_0_var(--color-st-brand)] max-md:gap-1 max-[38rem]:col-span-3 max-[38rem]:min-h-10 max-[38rem]:justify-start max-[38rem]:bg-st-subtle max-[38rem]:px-3 max-[38rem]:py-1.5 max-[38rem]:text-[0.875rem]`}
+                  onClick={(event) => yearAction(event.currentTarget)}
+                >
+                  {value}
+                  {change && (
+                    <IconChevronDown
+                      className='text-st-muted'
+                      size={14}
+                      aria-hidden
+                    />
+                  )}
+                </UnstyledButton>
+                {off && change && mode === 'view' ? (
+                  <UnstyledButton
+                    unstyled
+                    type='button'
+                    className={`${yearButton} col-span-3 min-h-15 flex-wrap border-l border-solid border-st-line bg-[color-mix(in_srgb,var(--color-st-subtle)_32%,var(--color-st-surface))] bg-[repeating-linear-gradient(135deg,transparent_0_12px,color-mix(in_srgb,var(--color-st-line)_18%,transparent)_12px_13px)] text-[0.875rem] font-semibold text-st-muted hover:bg-none max-[38rem]:min-h-12 max-[38rem]:border-l-0`}
+                    aria-label={`Full year off, ${value}`}
+                    aria-haspopup='dialog'
+                    onClick={(event) => yearAction(event.currentTarget)}
+                  >
+                    <IconMoon size={18} aria-hidden />
+                    Full year off
+                    <span className='text-[0.8125rem] font-normal max-[38rem]:hidden'>
+                      Spring, summer and fall
+                    </span>
+                  </UnstyledButton>
+                ) : (
+                  seasons.map((code, index) => {
+                    const term = value + code;
+                    return (
+                      <SemesterCell
+                        key={term}
+                        {...{
+                          term,
+                          study,
+                          workloads,
+                          target,
+                          detailed,
+                          action,
+                          jump,
+                        }}
+                        season={seasonHeaders[index]}
+                        semester={semesters.get(term)}
+                        forecast={projected.get(term)}
+                        excess={-result.capacity(term)}
+                        drop={
+                          dragging?.target?.term === term ? drop : undefined
+                        }
+                      />
+                    );
+                  })
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className='flex flex-wrap items-center justify-between gap-2 px-4 py-2 max-md:px-2 max-md:py-1.5 max-[38rem]:flex-col max-[38rem]:gap-0 max-[38rem]:text-center'>
+          {nextYear && (
+            <PlanButton
+              className='min-h-11! max-[65rem]:px-2 max-[65rem]:text-[0.8125rem]'
+              onClick={addYear}
+            >
+              <IconPlus size={17} aria-hidden /> Add {nextYear}
+            </PlanButton>
+          )}
+          <p className={caption}>
+            {change && mode === 'view'
+              ? 'Select a semester to change its course count or take a break.'
+              : 'Choose a semester to view its courses.'}
+          </p>
+        </div>
       </div>
-      {edit && mode === 'loads' && (
-        <CoursePattern
-          key={start}
-          study={study}
-          calendar={result}
-          forecast={(candidate) => project(plan, progress, candidate, current)}
-          edit={edit}
+      {selection && change && (
+        <ScheduleDialog
+          {...{ selection, plan, study, current, workloads, change, jump }}
+          semester={
+            selection.kind === 'term'
+              ? semesters.get(selection.term)
+              : undefined
+          }
+          close={() => setSelection(undefined)}
         />
       )}
-      <div className='-m-1 max-h-[26rem] scroll-pt-10 overflow-auto p-1 print:hidden'>
-        <div className={`${yearRow} sticky -top-1 z-1 bg-st-canvas`}>
-          <span />
-          {plannerSeasons.map(({ name, theme, tint }) => (
-            <strong
-              key={name}
-              className={`content-center rounded-md py-1 text-(color:--season) ${theme} ${tint}`}
-            >
-              {name}
-            </strong>
-          ))}
-        </div>
-        {rows.map((value, index) => (
-          <div
-            className={`${yearRow} group mt-1.5`}
-            key={value}
-            data-current={year === value}
-          >
-            <strong className='content-center rounded-md py-1 text-st-muted group-data-[current=true]:bg-st-brand group-data-[current=true]:text-st-on-brand'>
-              {index > 0 && Number(value) > Number(rows[index - 1]) + 1 && (
-                <small className='block leading-[0.5]'>…</small>
-              )}
-              {value}
-            </strong>
-            {seasons.map((code) => {
-              const term = value + code;
-              const label = getTermLabel(term);
-              const items = semesters.get(term)?.items ?? [];
-              const done = items.filter((item) => item.completed).length;
-              const planned = items.length - done;
-              const off = breaks.includes(term);
-              const forecast = projected.get(term);
-              const placed = [
-                done && `${done} done`,
-                planned && `${planned} planned`,
-              ]
-                .filter(Boolean)
-                .join(' · ');
-              const unfilled = forecast ? `${forecast} to place` : '';
-              const status =
-                placed ||
-                unfilled ||
-                (off ? 'Off' : term < start ? 'Before start' : 'Open');
-              const mixed = placed && unfilled;
-              const custom = targets?.[term];
-              const excess = -result.capacity(term);
-              const load =
-                custom || excess > 0
-                  ? `${custom && (off || done) ? 'Saved' : 'Goal'} ${custom ?? pace}`
-                  : '';
-              const over = excess > 0 ? `Over by ${excess}` : '';
-              const summary = [status, mixed && unfilled, load, over]
-                .filter(Boolean)
-                .join(', ');
-              if (edit && mode === 'loads' && !off && !done && !dragging) {
-                return (
-                  <label
-                    key={term}
-                    className='grid min-w-0 content-start gap-1 text-center text-[0.8125rem] font-normal text-st-muted'
-                  >
-                    <PlanSelect
-                      className='w-full px-1 text-center text-base font-[550] focus-visible:-outline-offset-3!'
-                      aria-label={`Course count for ${label}`}
-                      aria-describedby={`load-${term}`}
-                      value={custom ?? ''}
-                      onChange={(event) =>
-                        setCount(term, Number(event.currentTarget.value))
-                      }
-                    >
-                      <option value=''>Auto</option>
-                      <option value='1'>1</option>
-                      <option value='2'>2</option>
-                      <option value='3'>3</option>
-                    </PlanSelect>
-                    <span id={`load-${term}`}>
-                      {status}
-                      {mixed && ` · ${unfilled}`}
-                      {over && ` · ${over}`}
-                    </span>
-                  </label>
-                );
-              }
-              const action =
-                mode === 'breaks' && edit
-                  ? off
-                    ? 'Reopen'
-                    : items.length
-                      ? 'View courses to move in'
-                      : 'Take off'
-                  : 'View';
-              const drop = dragging?.target?.term === term && !items.length;
-              return (
-                <UnstyledButton
-                  className='inline-flex min-h-[48px] min-w-[48px] max-w-full cursor-pointer touch-manipulation flex-wrap items-center justify-center gap-2 rounded-md border border-solid border-st-line bg-transparent p-1 text-center [font-family:inherit] text-sm/normal font-medium text-st-muted hover:border-st-link! hover:bg-st-subtle hover:inset-ring-1 hover:inset-ring-st-link focus-visible:-outline-offset-3! data-forecast:border-dashed data-forecast:border-st-edge data-forecast:[&_span]:font-medium data-forecast:[&_span]:text-st-muted data-[state=occupied]:bg-st-subtle data-[state=occupied]:font-bold data-[state=occupied]:text-st-brand data-[state=off]:bg-[repeating-linear-gradient(135deg,transparent,transparent_4px,var(--color-st-subtle)_4px,var(--color-st-subtle)_7px)] data-[state=off]:italic data-[drop-target=true]:border-st-link! data-[drop-target=true]:inset-ring-1 data-[drop-target=true]:inset-ring-st-link max-[42rem]:flex-col max-[42rem]:gap-0 max-[42rem]:px-0.5 max-[42rem]:leading-[1.35] max-[32rem]:text-[0.8125rem]'
-                  unstyled
-                  key={term}
-                  type='button'
-                  data-open-term={!off && !items.length ? term : undefined}
-                  data-drop-target={drop || undefined}
-                  data-state={off ? 'off' : items.length ? 'occupied' : 'open'}
-                  data-forecast={forecast}
-                  aria-label={`${action} ${label}: ${summary}`}
-                  onClick={() => {
-                    if (!edit || mode !== 'breaks' || items.length)
-                      return jump(term);
-                    const next = toggleBreak(plan, study, term);
-                    if (next.study)
-                      edit(
-                        next.study,
-                        `${label} ${off ? 'reopened' : 'marked off'}.`,
-                      );
-                  }}
-                >
-                  {drop && additions
-                    ? `Drop · ${studyLoad(additions, workloads).label}`
-                    : status}
-                  {mixed && <span>{unfilled}</span>}
-                  {load && <strong className='text-st-brand'>{load}</strong>}
-                  {over && <span>{over}</span>}
-                </UnstyledButton>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-      <p className='m-0 text-st-muted print:hidden'>
-        “To place” shows projected spots, not scheduled courses. Estimates cover
+      <p className={caption}>
+        <b>Open</b> leaves room for a course. <b>Off</b> reserves a break. “To
+        place” shows projected spots, not scheduled courses. Estimates cover
         requirements, not graduation or registration.
       </p>
       {plan.items.some((item) => item.term < current && !item.completed) && (

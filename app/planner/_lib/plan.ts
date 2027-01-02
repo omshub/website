@@ -1,10 +1,27 @@
 import { courses, formerIds } from './courses';
 import { programs, type ProgramId } from './curriculum';
 import type { Plan, PlanItem } from './index';
-import { terms, type Pace, type Study } from './study';
+import { isOff, terms, type Pace, type Study } from './study';
 
 const ids = new Set(courses.map(({ id }) => id));
 const fields = ['program', 'track', 'items', 'shortlist', 'target', 'study'];
+const studyFields = [
+  'start',
+  'pace',
+  'breaks',
+  'targets',
+  'skipSummers',
+  'openSummers',
+];
+
+function termList(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= terms.length &&
+    new Set(value).size === value.length &&
+    value.every((term) => terms.includes(term))
+  );
+}
 
 function course(value: unknown) {
   if (typeof value !== 'string') return null;
@@ -85,20 +102,32 @@ export function recoverPlan(value: unknown, program: ProgramId) {
   if ('study' in saved) {
     const study = saved.study;
     if (!record(study)) return { plan, valid: false };
-    const { start, pace, breaks, targets } = study;
+    const { start, pace, breaks, targets, skipSummers, openSummers } = study;
     if (
-      Object.keys(study).length !== ('targets' in study ? 4 : 3) ||
+      Object.keys(study).some((key) => !studyFields.includes(key)) ||
       typeof start !== 'string' ||
       !terms.includes(start) ||
       (pace !== 1 && pace !== 2 && pace !== 3) ||
-      !Array.isArray(breaks) ||
-      breaks.length > terms.length ||
-      new Set(breaks).size !== breaks.length ||
-      !breaks.every((term) => terms.includes(term)) ||
-      plan.items.some((item) => breaks.includes(item.term))
+      !termList(breaks) ||
+      ('skipSummers' in study && skipSummers !== true)
     )
       return { plan, valid: false };
     const settings: Study = { start, pace, breaks: [...breaks].sort() };
+    if (skipSummers === true) settings.skipSummers = true;
+    if ('openSummers' in study) {
+      if (
+        !settings.skipSummers ||
+        !termList(openSummers) ||
+        !openSummers.length ||
+        openSummers.some(
+          (term) => !term.endsWith('05') || breaks.includes(term),
+        )
+      )
+        return { plan, valid: false };
+      settings.openSummers = [...openSummers].sort();
+    }
+    if (plan.items.some(({ term }) => isOff(settings, term)))
+      return { plan, valid: false };
     if ('targets' in study) {
       const parsed: Record<string, Pace> = {};
       if (!record(targets)) return { plan, valid: false };

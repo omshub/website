@@ -13,6 +13,7 @@ import { studentTools as tools } from '@/components/studentTools';
 import { programs as labels } from '../costs/format';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import { programs, type Plan, type PlanItem } from './_lib';
+import { isOff } from './_lib/study';
 import { courseHours, studyLoad, type Workloads } from './_lib/workload';
 import { readPlanLink, shareSnapshot } from './planLink';
 import { catalog } from './storage';
@@ -32,6 +33,7 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
   const track = program.tracks.find(({ id }) => id === plan.track);
   const terms: Record<string, PlanItem[]> = {};
   for (const term of plan.study?.breaks ?? []) terms[term] = [];
+  for (const term of plan.study?.openSummers ?? []) terms[term] = [];
   for (const term of Object.keys(plan.study?.targets ?? {})) terms[term] = [];
   for (const item of plan.items) {
     (terms[item.term] ??= []).push(item);
@@ -55,8 +57,10 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
       {plan.study && (
         <p>
           Start: {getTermLabel(plan.study.start)} · Pace: {plan.study.pace}{' '}
-          {plan.study.pace === 1 ? 'course' : 'courses'} per semester. Unlisted
-          semesters are open.
+          {plan.study.pace === 1 ? 'course' : 'courses'} per semester.{' '}
+          {plan.study.skipSummers
+            ? 'Unlisted summers are off. Other unlisted semesters are open.'
+            : 'Unlisted semesters are open.'}
         </p>
       )}
       <dl className='m-0'>
@@ -64,7 +68,7 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([term, items]) => {
             const target = plan.study?.targets?.[term];
-            const off = plan.study?.breaks.includes(term);
+            const off = isOff(plan.study, term);
             const goal = target && (
               <dd>
                 {off ? 'Saved course goal' : 'Course goal'}: {target}
@@ -74,7 +78,13 @@ function Snapshot({ plan, workloads = {} }: SnapshotProps) {
               return (
                 <div key={term} className={semester}>
                   <dt>{getTermLabel(term)}</dt>
-                  <dd>{off ? 'Semester off' : 'No courses placed'}</dd>
+                  <dd>
+                    {off
+                      ? 'Semester off'
+                      : plan.study?.openSummers?.includes(term)
+                        ? 'Open summer · No courses placed'
+                        : 'No courses placed'}
+                  </dd>
                   {goal}
                 </div>
               );
@@ -192,6 +202,7 @@ export function SharePlan({ plan, workloads }: SnapshotProps) {
                   Only the program,{' '}
                   {plan.program === 'cs' ? 'specialization' : 'track'},
                   {plan.study && ' start, pace, breaks,'}
+                  {plan.study?.skipSummers && ' summer settings,'}
                   {plan.study?.targets && ' course goals,'} semesters and course
                   codes below are in the link. Completed courses appear without
                   their status.
@@ -240,7 +251,17 @@ export function PlanLinkBoundary({
     () => null,
   );
   const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => title.current?.focus(), [hash]);
+  const leavingSnapshot = useRef(false);
+  useEffect(() => {
+    if (leavingSnapshot.current) {
+      leavingSnapshot.current = false;
+      const heading = document.getElementById('planner-title');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    } else {
+      title.current?.focus();
+    }
+  }, [hash]);
 
   if (hash === null)
     return <p className='m-0'>Enable JavaScript to view or edit a plan.</p>;
@@ -258,6 +279,7 @@ export function PlanLinkBoundary({
   function leave(copy?: Plan) {
     if (window.location.hash !== hash) return;
     if (copy) onCopy(copy);
+    leavingSnapshot.current = true;
     window.history.replaceState(null, '', '/planner');
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   }

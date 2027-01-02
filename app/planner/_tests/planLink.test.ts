@@ -1,4 +1,4 @@
-import { courses, programs } from '../_lib';
+import { courses, programs, type Plan } from '../_lib';
 import { terms, type Study } from '../_lib/study';
 import { readPlanLink, shareSnapshot } from '../planLink';
 
@@ -174,6 +174,56 @@ test('shares intentional breaks and pace without private state or partial import
       readPlanLink(`#plan=v2.${settings}.cs.ai.1.202702~CS-6515`),
     ).toBeNull();
   }
+});
+
+test('shares the recurring rule, exceptions and paused goals without completion status', () => {
+  const study: Study = {
+    start: '202702',
+    pace: 1,
+    breaks: ['202805'],
+    skipSummers: true,
+    openSummers: ['203505', '204005'],
+    targets: { 202705: 2, 203505: 1 },
+  };
+  const summer = { ...item, term: '203505' };
+  const link = shareSnapshot({
+    ...plan,
+    study,
+    items: [{ ...summer, completed: true }],
+    shortlist: ['CS-6200'],
+    target: 42,
+  });
+  expect(link?.hash).toBe(
+    '#plan=v4.202702.1.1.202805.2.203505,204005.2.202705~2,203505~1.cs.ai.1.203505~CS-6515',
+  );
+  expect(readPlanLink(link?.hash ?? '')).toEqual({
+    ...plan,
+    items: [summer],
+    study,
+  });
+  const empty: Plan = {
+    ...plan,
+    items: [],
+    study: { start: '202702', pace: 1, breaks: [], skipSummers: true },
+  };
+  expect(readPlanLink(shareSnapshot(empty)?.hash ?? '')).toEqual(empty);
+  expect(
+    shareSnapshot({ ...empty, items: [{ ...item, term: '209905' }] }),
+  ).toBeNull();
+});
+
+test.each([
+  '0..0..0..cs.ai.1.202705~CS-6515',
+  '0..1.202702.0..cs.ai.0',
+  '0..2.202705.0..cs.ai.0',
+  '0..2.202705,202705.0..cs.ai.0',
+  '1.202705.1.202705.0..cs.ai.0',
+  '0..0..1..cs.ai.0',
+  '0..0..0.202705~2.cs.ai.0',
+  '0..0..0..cs.ai.1',
+  '0..0..cs.ai.0',
+])('rejects an invalid recurring schedule %s', (tail) => {
+  expect(readPlanLink(`#plan=v4.202702.1.${tail}`)).toBeNull();
 });
 
 test('resolves an exact former course number to its current course', () => {
