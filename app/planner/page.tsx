@@ -54,11 +54,10 @@ export default async function PlannerPage() {
       ) : (
         <Planner schedule={resources[0]} workloads={resources[1]} />
       )}
-      <section
-        aria-label='Program overview'
-        className='mt-10 border-0 border-t border-solid border-st-line pt-6'
-      >
-        <h2 className={tools.sectionTitle}>Degree requirements by program</h2>
+      <details className='mt-4 border-0 border-t border-solid border-st-line print:hidden'>
+        <summary className='cursor-pointer py-4 font-semibold text-st-link'>
+          Degree requirements by program
+        </summary>
         <p className='m-0 mt-3 max-w-[74ch] text-st-muted'>
           This is a planning aid, not an official degree audit. Confirm your
           catalog year, grades and any exceptions with your advisor.
@@ -86,7 +85,7 @@ export default async function PlannerPage() {
           <a href='/schedule'>course schedule</a> and review{' '}
           <a href='/costs'>tuition and fees</a> before registering.
         </p>
-      </section>
+      </details>
     </div>
   );
 }

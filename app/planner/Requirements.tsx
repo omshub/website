@@ -106,10 +106,7 @@ export function Requirements({
     ({ required, matched }) => matched.length < required,
   );
   return (
-    <section
-      aria-labelledby='requirements'
-      className='mt-6 border-0 border-t border-solid border-st-line py-6'
-    >
+    <section aria-labelledby='requirements' className='min-w-0'>
       <h2 id='requirements' className={tools.sectionTitle} tabIndex={-1}>
         {plan.program === 'cs'
           ? 'Specialization requirements'

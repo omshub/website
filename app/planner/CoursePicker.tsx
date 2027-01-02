@@ -90,7 +90,7 @@ export default function CoursePicker({
   return (
     <section
       aria-labelledby='explore'
-      className='mt-6 border-0 border-t border-solid border-st-line py-6 print:hidden'
+      className='min-w-0 print:hidden'
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -230,7 +230,7 @@ export default function CoursePicker({
                 <UnstyledButton
                   unstyled
                   type='button'
-                  className='grid min-h-[48px] min-w-0 max-w-full flex-1 cursor-pointer touch-manipulation items-center justify-stretch gap-2 rounded-md border border-solid border-transparent bg-transparent px-3 py-2 text-left [font-family:inherit] text-base font-medium text-st-ink hover:bg-st-subtle active:inset-ring-2 active:inset-ring-st-edge aria-pressed:border-st-brand aria-pressed:bg-st-subtle aria-pressed:text-st-brand max-[38rem]:px-1 md:grid-cols-[minmax(0,1fr)_14rem_8rem]'
+                  className='grid min-h-[48px] min-w-0 max-w-full flex-1 cursor-pointer touch-manipulation grid-cols-1 items-center gap-x-2 gap-y-0.5 rounded-md border border-solid border-transparent bg-transparent px-2 py-2 text-left [font-family:inherit] text-base font-medium text-st-ink hover:bg-st-subtle active:inset-ring-2 active:inset-ring-st-edge aria-pressed:border-st-brand aria-pressed:bg-st-subtle aria-pressed:text-st-brand max-[38rem]:px-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:[&>span:first-child]:col-span-full'
                   aria-pressed={selected}
                   onClick={() => select(id)}
                   onKeyDown={(event) => {
