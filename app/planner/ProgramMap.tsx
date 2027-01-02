@@ -1,6 +1,9 @@
 import { Alert, Button, Switch } from '@mantine/core';
 import {
   IconArrowBackUp,
+  IconCalculator,
+  IconEdit,
+  IconSearch,
   IconChevronDown,
   IconLayoutGrid,
   IconList,
@@ -42,6 +45,9 @@ const yearRow =
 const yearButton =
   'h-auto min-w-0 touch-manipulation border-0 px-2 py-2.5 leading-[1.35] hover:bg-st-subtle hover:inset-ring-2 hover:inset-ring-st-link focus-visible:-outline-offset-3! max-md:text-[0.8125rem]';
 
+export type CalendarMode =
+  'compact' | 'detailed' | 'courses' | 'loads' | 'breaks';
+
 export default function ProgramMap({
   plan,
   progress,
@@ -57,6 +63,10 @@ export default function ProgramMap({
   undo,
   browse,
   actions,
+  mode,
+  setMode,
+  credits,
+  children,
 }: {
   plan: Plan;
   progress: Progress;
@@ -67,14 +77,17 @@ export default function ProgramMap({
   workloads: Workloads;
   target: number;
   placement: Placement;
-  jump: (term: string) => void;
+  jump: (term?: string) => void;
+  mode: CalendarMode;
+  setMode: (mode: CalendarMode) => void;
+  credits: ReactNode;
+  children: ReactNode;
   change?: (plan: Plan, message: string) => void;
   undo?: () => void;
-  browse: () => void;
+  browse: (term?: string) => void;
   actions?: ReactNode;
 }) {
-  const [mode, setMode] = useState<CellAction['kind']>('view');
-  const [detailed, setDetailed] = useState(false);
+  const detailed = mode === 'detailed';
   const [through, setThrough] = useState('');
   const [selection, setSelection] = useState<CalendarSelection>();
   const [failedPlan, setFailedPlan] = useState<Plan>();
@@ -170,10 +183,16 @@ export default function ProgramMap({
   }
 
   const { dragging } = placement;
+  const destination = dragging?.target?.term;
   const drop =
-    dragging?.target && !semesters.has(dragging.target.term)
+    dragging && destination && !destination.startsWith(year)
       ? studyLoad(
-          Array.from(dragging.ids, (courseId) => ({ courseId })),
+          [
+            ...(semesters.get(destination)?.items ?? []).filter(
+              ({ courseId }) => !dragging.ids.has(courseId),
+            ),
+            ...Array.from(dragging.ids, (courseId) => ({ courseId })),
+          ],
           workloads,
         ).label
       : undefined;
@@ -206,63 +225,33 @@ export default function ProgramMap({
 
   return (
     <section
-      className={`${tools.scope} mb-4 grid grid-cols-1 gap-2 border-0 border-b border-solid border-st-line pb-4 text-sm/normal wrap-anywhere tabular-nums [&_a]:text-st-link [&_a]:underline-offset-[0.18em] [&_svg]:flex-none print:[&_svg]:hidden`}
+      className={`${tools.scope} mb-6 grid grid-cols-1 gap-2 border-0 border-b border-solid border-st-line pb-3 text-sm/normal wrap-anywhere tabular-nums [&_a]:text-st-link [&_a]:underline-offset-[0.18em] [&_svg]:flex-none print:[&_svg]:hidden`}
       aria-label='Program timeline'
     >
-      <div className='flex flex-wrap items-center justify-between gap-2 max-[65rem]:gap-1'>
-        <div className='flex flex-wrap items-center justify-between gap-1 max-[38rem]:w-full max-[38rem]:gap-0'>
-          <div className='max-[38rem]:basis-full'>
-            <h2
-              id='semesters'
-              tabIndex={-1}
-              className={`${tools.sectionTitle} print:break-after-avoid`}
-            >
-              Semester plan
-            </h2>
-            <p className={`${caption} text-[0.8125rem]`}>
-              {completed} of {total} courses complete · {matched - completed}{' '}
-              planned · {remaining} to place
+      <div className='grid items-center gap-x-8 gap-y-3 py-3 md:grid-cols-2 lg:grid-cols-[minmax(19rem,1fr)_minmax(19rem,1.1fr)_auto]'>
+        <div>
+          <h2 id='semesters' tabIndex={-1} className={tools.sectionTitle}>
+            Semester plan
+          </h2>
+          <p className={`${caption} mt-1`}>
+            {completed} of {total} courses complete · {matched - completed}{' '}
+            planned · {remaining} to place
+          </p>
+          {finish && (
+            <p className={caption}>
+              {active} study {active === 1 ? 'term' : 'terms'} left ·{' '}
+              {breaksTaken} {breaksTaken === 1 ? 'term' : 'terms'} off · {span}{' '}
+              {span === 1 ? 'year' : 'years'}
             </p>
-          </div>
-          <PlanButton
-            className='px-2!'
-            onClick={() => document.getElementById('requirements')?.focus()}
-          >
-            <IconListCheck aria-hidden size={18} /> Requirements
-          </PlanButton>
-          <PlanButton className='px-2! min-[65rem]:hidden' onClick={browse}>
-            Find a course
-          </PlanButton>
+          )}
         </div>
+        {credits}
         <div
-          className='flex flex-wrap items-center justify-between gap-[clamp(1rem,4vw,4rem)] max-[65rem]:flex-[1_1_36rem] max-[65rem]:gap-2'
           aria-live='polite'
           aria-atomic='true'
+          className='md:max-lg:col-span-2'
         >
-          {finish && (
-            <div className='flex flex-wrap items-center gap-[clamp(0.625rem,2vw,1.625rem)] text-[0.8125rem] text-st-muted max-md:flex-1 max-md:justify-between max-md:gap-1.5 max-[38rem]:basis-full max-[38rem]:text-xs md:[&>span+span]:border-0 md:[&>span+span]:border-l md:[&>span+span]:border-solid md:[&>span+span]:border-st-line md:[&>span+span]:pl-[clamp(0.625rem,2vw,1.625rem)] [&_b]:block [&_b]:text-[1.375rem] [&_b]:leading-[1.3] [&_b]:text-st-ink max-md:[&_b]:text-[1.125rem]'>
-              <span>
-                <b>
-                  {matched}
-                  <small className='text-sm text-st-muted max-[38rem]:text-xs'>
-                    {' '}
-                    / {total}
-                  </small>
-                </b>{' '}
-                courses
-              </span>
-              <span>
-                <b>{active}</b> study {active === 1 ? 'term' : 'terms'} left
-              </span>
-              <span>
-                <b>{breaksTaken}</b> {breaksTaken === 1 ? 'term' : 'terms'} off
-              </span>
-              <span>
-                <b>{span}</b> {span === 1 ? 'year' : 'years'}
-              </span>
-            </div>
-          )}
-          <h3 className='m-0 flex flex-wrap items-center gap-2 rounded-xl border border-solid border-[color-mix(in_srgb,var(--color-st-gold)_44%,var(--color-st-surface))] bg-[color-mix(in_srgb,var(--color-st-gold)_11%,var(--color-st-surface))] px-4 py-2 text-[0.8125rem] font-[550] text-[light-dark(#774a0b,#ffde9d)] max-md:px-2.5 max-md:py-1.5 max-[38rem]:w-full max-[38rem]:text-right'>
+          <h3 className='m-0 flex items-center gap-3 rounded-xl bg-st-subtle px-4 py-2 text-sm font-semibold text-st-brand max-lg:justify-between'>
             <IconSchool className='max-md:hidden' size={30} aria-hidden />
             <span>
               {remaining ? 'Estimated finish' : 'Requirements covered'}:{' '}
@@ -297,23 +286,30 @@ export default function ProgramMap({
       <div className='min-w-0 rounded-[0.875rem] border border-solid border-st-line bg-st-surface shadow-[0_2px_5px_#00305706] print:hidden'>
         <div className={bar}>
           <div
-            className='flex rounded-[0.625rem] bg-st-subtle p-[3px] max-[38rem]:[&_svg]:hidden'
+            className='flex rounded-[0.625rem] bg-st-subtle p-[3px] max-[38rem]:w-full max-[38rem]:*:flex-1 max-[38rem]:[&_svg]:hidden'
             role='group'
             aria-label='Timeline view'
           >
             <PlanButton
               className={viewButton}
-              aria-pressed={!detailed}
-              onClick={() => setDetailed(false)}
+              aria-pressed={mode === 'compact'}
+              onClick={() => setMode('compact')}
             >
               <IconLayoutGrid size={16} aria-hidden /> Compact
             </PlanButton>
             <PlanButton
               className={viewButton}
               aria-pressed={detailed}
-              onClick={() => setDetailed(true)}
+              onClick={() => setMode('detailed')}
             >
               <IconList size={17} aria-hidden /> Detailed
+            </PlanButton>
+            <PlanButton
+              className={viewButton}
+              aria-pressed={mode === 'courses'}
+              onClick={() => jump()}
+            >
+              <IconEdit size={17} aria-hidden /> Edit courses
             </PlanButton>
           </div>
           {change && (
@@ -339,21 +335,35 @@ export default function ProgramMap({
                 }}
               />
               <div
-                className={`${buttonRow} max-[38rem]:w-full max-[38rem]:justify-between`}
+                className={`${buttonRow} max-[38rem]:ml-auto max-[38rem]:gap-0 max-[38rem]:[&_button]:min-w-0 max-[38rem]:[&_button]:px-1!`}
               >
                 <PlanButton
                   aria-pressed={mode === 'loads'}
-                  onClick={() => setMode(mode === 'loads' ? 'view' : 'loads')}
+                  onClick={() =>
+                    setMode(mode === 'loads' ? 'compact' : 'loads')
+                  }
                 >
-                  {mode === 'loads'
-                    ? 'Done editing loads'
-                    : 'Edit course loads'}
+                  <span className='max-[38rem]:sr-only'>
+                    {mode === 'loads'
+                      ? 'Done editing loads'
+                      : 'Edit course loads'}
+                  </span>
+                  <span aria-hidden className='hidden max-[38rem]:inline'>
+                    {mode === 'loads' ? 'Done' : 'Loads'}
+                  </span>
                 </PlanButton>
                 <PlanButton
                   aria-pressed={mode === 'breaks'}
-                  onClick={() => setMode(mode === 'breaks' ? 'view' : 'breaks')}
+                  onClick={() =>
+                    setMode(mode === 'breaks' ? 'compact' : 'breaks')
+                  }
                 >
-                  {mode === 'breaks' ? 'Done editing breaks' : 'Edit breaks'}
+                  <span className='max-[38rem]:sr-only'>
+                    {mode === 'breaks' ? 'Done editing breaks' : 'Edit breaks'}
+                  </span>
+                  <span aria-hidden className='hidden max-[38rem]:inline'>
+                    {mode === 'breaks' ? 'Done' : 'Breaks'}
+                  </span>
                 </PlanButton>
               </div>
             </>
@@ -365,13 +375,6 @@ export default function ProgramMap({
               onClick={undo}
             >
               <IconArrowBackUp size={18} aria-hidden /> Undo
-            </PlanButton>
-            <PlanButton
-              className={actionButton}
-              disabled={!nextYear}
-              onClick={addYear}
-            >
-              <IconPlus size={17} aria-hidden /> Add year
             </PlanButton>
             {actions && (
               <div className='[&_button]:bg-st-brand [&_button]:text-st-on-brand [&_button:enabled:hover]:bg-st-link'>
@@ -428,9 +431,9 @@ export default function ProgramMap({
             />
           </div>
         )}
-        <div className='max-h-[36rem] scroll-pt-11 overflow-auto border-0 border-y border-solid border-st-line'>
+        <div className='border-0 border-y border-solid border-st-line'>
           <div
-            className={`${yearRow} sticky top-0 z-1 bg-st-subtle max-[38rem]:hidden [&>strong]:flex [&>strong]:items-center [&>strong]:gap-2 [&>strong]:px-4 [&>strong]:py-2.5`}
+            className={`${yearRow} bg-st-subtle max-[38rem]:hidden [&>strong]:flex [&>strong]:items-center [&>strong]:gap-2 [&>strong]:px-4 [&>strong]:py-2.5`}
           >
             <strong className='justify-center font-[550] text-st-muted'>
               Year
@@ -443,6 +446,16 @@ export default function ProgramMap({
             ))}
           </div>
           {rows.map((value) => {
+            if (mode === 'courses' && value === year) {
+              return (
+                <div
+                  key={value}
+                  className='min-w-0 border-0 border-y-2 border-solid border-st-brand bg-st-canvas p-4 max-md:p-2'
+                >
+                  {children}
+                </div>
+              );
+            }
             const off = seasons.every((code) => isOff(study, value + code));
             const yearAction = (button: HTMLButtonElement) =>
               change
@@ -450,7 +463,7 @@ export default function ProgramMap({
                 : jump(value + seasons[0]);
             return (
               <div
-                className={`${yearRow} group/year border-0 border-t border-solid border-st-line`}
+                className={`${yearRow} border-0 border-t border-solid border-st-line ${detailed ? 'max-[38rem]:[&>div]:col-span-full max-[38rem]:[&>div]:border-t max-[38rem]:[&>div]:border-l-0' : ''}`}
                 key={value}
                 data-current={year === value}
               >
@@ -478,7 +491,7 @@ export default function ProgramMap({
                 >
                   {value}
                 </Button>
-                {off && change && mode === 'view' ? (
+                {off && change && action.kind === 'view' ? (
                   <Button
                     variant='subtle'
                     radius={0}
@@ -527,22 +540,44 @@ export default function ProgramMap({
         <div className='flex flex-wrap items-center justify-between gap-2 px-4 py-2 max-md:px-2 max-md:py-1.5 max-[38rem]:flex-col max-[38rem]:gap-0 max-[38rem]:text-center'>
           {nextYear && (
             <PlanButton
-              className='min-h-11! max-[65rem]:px-2 max-[65rem]:text-[0.8125rem]'
               onClick={addYear}
+              aria-label='Add year'
+              title={`Extend the plan through ${nextYear}`}
             >
-              <IconPlus size={17} aria-hidden /> Add {nextYear}
+              <IconPlus size={17} aria-hidden /> Add year
             </PlanButton>
           )}
-          <p className={caption}>
-            {change && mode === 'view'
-              ? 'Select a semester to change its course count or take a break.'
-              : 'Choose a semester to view its courses.'}
-          </p>
+          <div
+            className={`${buttonRow} max-sm:w-full max-sm:justify-between max-sm:gap-0 max-sm:[&_button]:px-1 max-sm:[&_svg]:hidden`}
+          >
+            <PlanButton
+              onClick={() => document.getElementById('requirements')?.focus()}
+            >
+              <IconListCheck size={18} aria-hidden /> Requirements
+            </PlanButton>
+            <PlanButton
+              onClick={() => document.getElementById('plan-cost')?.focus()}
+            >
+              <IconCalculator size={18} aria-hidden /> Costs
+            </PlanButton>
+            <PlanButton primary onClick={() => browse()}>
+              <IconSearch size={18} aria-hidden /> Find a course
+            </PlanButton>
+          </div>
         </div>
       </div>
       {selection && change && (
         <ScheduleDialog
-          {...{ selection, plan, study, current, workloads, change, jump }}
+          {...{
+            selection,
+            plan,
+            study,
+            current,
+            workloads,
+            change,
+            jump,
+            browse,
+          }}
           semester={
             selection.kind === 'term'
               ? semesters.get(selection.term)
@@ -551,11 +586,6 @@ export default function ProgramMap({
           close={() => setSelection(undefined)}
         />
       )}
-      <p className={caption}>
-        <b>Open</b> leaves room for a course. <b>Off</b> reserves a break. “To
-        place” shows projected spots, not scheduled courses. Estimates cover
-        requirements, not graduation or registration.
-      </p>
       {plan.items.some((item) => item.term < current && !item.completed) && (
         <p className='m-0'>
           Past planned courses still count in this estimate. Mark them complete
@@ -592,6 +622,11 @@ export default function ProgramMap({
         <summary className='cursor-pointer touch-manipulation py-2.5 font-semibold text-st-link hover:bg-st-subtle'>
           How the estimate works
         </summary>
+        <p>
+          <b>Open</b> leaves room for a course. <b>Off</b> reserves a break. “To
+          place” shows projected spots, not scheduled courses. Estimates cover
+          requirements, not graduation or registration.
+        </p>
         <p>
           Each matched course fills one requirement slot, regardless of credits.
           Planned courses count once. We fill remaining slots at your pace from

@@ -90,7 +90,7 @@ export default function CoursePicker({
   return (
     <section
       aria-labelledby='explore'
-      className='mt-6 border-0 border-t border-solid border-st-line py-6 print:hidden'
+      className='min-w-0 print:hidden'
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -245,10 +245,10 @@ export default function CoursePicker({
                   py={8}
                   ta='left'
                   fw={500}
-                  className='touch-manipulation px-3 max-[38rem]:px-1'
+                  className='touch-manipulation px-2 max-[38rem]:px-1'
                   classNames={{
                     label:
-                      'grid! w-full items-center gap-2 whitespace-normal! leading-normal text-st-ink md:grid-cols-[minmax(0,1fr)_14rem_8rem]',
+                      'grid! w-full grid-cols-1 items-center gap-x-2 gap-y-0.5 whitespace-normal! leading-normal text-st-ink sm:grid-cols-[minmax(0,1fr)_auto] sm:[&>span:first-child]:col-span-full',
                   }}
                   aria-pressed={selected}
                   onClick={() => select(id)}

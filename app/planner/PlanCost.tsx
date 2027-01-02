@@ -1,6 +1,7 @@
 import type { TuitionSchedule } from '@/lib/studentResources';
 import { studentTools as tools } from '@/components/studentTools';
-import { money } from '../costs/format';
+import { money, residencies } from '../costs/format';
+import { PlanLabel, PlanSelect } from './PlannerControls';
 import { estimateCost, type Residency } from '../costs/pricing';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import type { Plan, PlanItem } from './_lib';
@@ -63,10 +64,12 @@ export default function PlanCost({
   estimate,
   available,
   residency,
+  setResidency,
 }: {
   estimate: Estimate;
   available: boolean;
   residency?: Residency;
+  setResidency: (value?: Residency) => void;
 }) {
   const { semesters, tuition, fees, priced } = estimate;
   const count = semesters.length;
@@ -74,11 +77,33 @@ export default function PlanCost({
   return (
     <section
       aria-labelledby='plan-cost'
-      className='mt-4 break-inside-avoid rounded-xl bg-st-surface p-4'
+      className='break-inside-avoid rounded-xl border border-solid border-st-line bg-st-surface p-4'
     >
-      <h3 id='plan-cost' className={tools.sectionTitle}>
+      <h2 id='plan-cost' className={tools.sectionTitle} tabIndex={-1}>
         Current plan cost
-      </h3>
+      </h2>
+      {available && (
+        <PlanLabel className='mt-3 print:hidden'>
+          Residency for estimates
+          <PlanSelect
+            name='residency'
+            autoComplete='off'
+            value={residency ?? ''}
+            onChange={(event) =>
+              setResidency(
+                residencies[event.currentTarget.selectedIndex - 1]?.value,
+              )
+            }
+          >
+            <option value=''>No estimates</option>
+            {residencies.map(({ label, value }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </PlanSelect>
+        </PlanLabel>
+      )}
       <div
         aria-live='polite'
         aria-atomic='true'
@@ -93,7 +118,7 @@ export default function PlanCost({
         ) : (
           <>
             {priced > 0 && Number.isSafeInteger(tuition + fees) ? (
-              <dl className='m-0 grid grid-cols-[1fr_1fr_1.2fr] gap-3 border-0 border-t border-solid border-st-line py-3 tabular-nums max-[32rem]:grid-cols-1 max-[32rem]:gap-1 max-[32rem]:*:flex max-[32rem]:*:flex-wrap max-[32rem]:*:items-baseline max-[32rem]:*:justify-between max-[32rem]:*:gap-1'>
+              <dl className='m-0 grid gap-1 py-3 tabular-nums *:flex *:flex-wrap *:items-baseline *:justify-between *:gap-1'>
                 <div>
                   <dt>Tuition</dt>
                   <dd className='m-0 text-lg/normal font-semibold text-st-ink max-[32rem]:text-base'>

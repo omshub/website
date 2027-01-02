@@ -60,59 +60,12 @@ export type Editor = {
 };
 
 const lane =
-  'relative flex min-w-0 flex-col rounded-[0.625rem] border-0 border-l-4 border-solid border-l-(color:--season) px-3.5 pt-3 pb-3.5 ring-1 ring-st-line max-[38rem]:px-3 max-[38rem]:pt-2.5 max-[38rem]:pb-3 md:grid md:grid-cols-[18.5rem_minmax(0,1fr)] md:items-start md:gap-x-5';
-const seasonHeader = 'flex items-center justify-between gap-2';
-const seasonTitle =
-  'm-0 font-st-serif text-[1.375rem] leading-[1.2] font-normal text-(color:--season)';
+  'relative flex min-w-0 flex-col gap-2 rounded-lg border-0 border-t-2 border-solid border-t-(color:--season) p-3 wrap-anywhere ring-1 ring-st-line';
+const seasonHeader =
+  'flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5';
 const metric =
-  'flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm/normal text-st-muted';
-const mainFigure = 'text-[1.125rem] tracking-[-0.02em] text-st-ink';
-
-function SeasonArt({ code }: { code: string }) {
-  return (
-    <svg
-      className='h-auto w-10 text-(color:--season)'
-      width='90'
-      height='64'
-      viewBox='0 0 90 64'
-      aria-hidden='true'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth='1.8'
-      strokeLinecap='round'
-      strokeLinejoin='round'
-    >
-      {code === '02' ? (
-        <>
-          <path d='M8 60 Q43 52 73 5 M38 45 Q30 32 33 19 M55 29 Q73 30 83 18' />
-          <path
-            fill='currentColor'
-            opacity='.32'
-            d='M33 26 Q16 25 16 6 Q36 8 33 26 M42 43 Q55 32 73 43 Q60 55 42 43 M53 30 Q39 13 57 4 Q65 19 53 30'
-          />
-          <circle cx='34' cy='16' r='4' />
-          <circle cx='83' cy='18' r='4' />
-          <circle cx='73' cy='6' r='3' />
-        </>
-      ) : code === '05' ? (
-        <>
-          <circle cx='48' cy='29' r='16' fill='currentColor' opacity='.32' />
-          <path d='M48 2v5 M67 10l-4 4 M75 29h-6 M29 10l4 4 M21 29h6 M13 45q9-6 18 0t18 0t18 0t18 0 M20 54q7-5 15 0t16 0t16 0t16 0' />
-        </>
-      ) : (
-        <>
-          <path d='M12 57Q40 50 68 9 M33 47l9-22 M47 36l18-8' />
-          <path
-            fill='currentColor'
-            opacity='.32'
-            d='M29 48Q19 28 29 13l8 8L49 4l4 12 26-14-6 23 10 4-19 11 6 7Q56 54 29 48Z'
-          />
-          <path d='M8 32Q21 28 18 17Q7 19 8 32Z M68 57Q82 47 87 55Q78 64 68 57Z' />
-        </>
-      )}
-    </svg>
-  );
-}
+  'flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-sm/normal text-st-muted tabular-nums';
+const mainFigure = 'text-base font-semibold text-st-ink';
 
 function meterWidth(value: number, maximum: number) {
   if (!(maximum > 0)) return 0;
@@ -131,7 +84,7 @@ function LaneMeter({
   const overflow = value != null && maximum > 0 && value > maximum;
   return (
     <div
-      className='relative mt-1.5 mb-3 h-1.5 rounded-lg bg-st-subtle data-[overflow=true]:after:absolute data-[overflow=true]:after:inset-y-0 data-[overflow=true]:after:right-0 data-[overflow=true]:after:w-[0.55rem] data-[overflow=true]:after:rounded-r-lg data-[overflow=true]:after:bg-[repeating-linear-gradient(135deg,transparent_0_2px,var(--color-st-ink)_2px_4px)] data-[overflow=true]:after:opacity-75 data-[overflow=true]:after:pointer-events-none'
+      className='relative mt-1 mb-2 h-1.5 rounded-lg bg-st-subtle data-[overflow=true]:after:absolute data-[overflow=true]:after:inset-y-0 data-[overflow=true]:after:right-0 data-[overflow=true]:after:w-[0.55rem] data-[overflow=true]:after:rounded-r-lg data-[overflow=true]:after:bg-[repeating-linear-gradient(135deg,transparent_0_2px,var(--color-st-ink)_2px_4px)] data-[overflow=true]:after:opacity-75 data-[overflow=true]:after:pointer-events-none'
       data-overflow={overflow || undefined}
       aria-hidden='true'
     >
@@ -177,7 +130,7 @@ function PlanImpact({
   const partial = priced < semesters.length;
   const difference = total - current.tuition - current.fees;
   return (
-    <div className={`${metric} mb-4`}>
+    <div className={metric}>
       <span>{priced && partial ? 'Plan subtotal' : 'Placed courses'}</span>
       <strong className={mainFigure}>
         {priced && Number.isSafeInteger(total) ? money(total) : 'Unavailable'}
@@ -226,7 +179,7 @@ function CourseRows({
   onGripKeyDown,
 }: CourseRowsProps) {
   return (
-    <ul className='relative m-0 grid list-none gap-2 p-0'>
+    <ul className='relative m-0 grid grid-cols-1 list-none gap-2 p-0'>
       {items.map((item, index) => {
         const { code, title, credits } = catalog[item.courseId];
         const group = progress.decisions.find(({ matched }) =>
@@ -243,11 +196,7 @@ function CourseRows({
         return (
           <li
             key={item.courseId}
-            className={`relative grid gap-1 rounded-lg border border-solid border-st-line bg-st-canvas py-2 pr-2.5 pl-1 data-[dragging=true]:border-dashed data-[dragging=true]:opacity-55 data-[picked=true]:bg-st-subtle data-[picked=true]:inset-ring-2 data-[picked=true]:inset-ring-st-brand max-[38rem]:pr-2 md:items-center ${
-              selection
-                ? 'grid-cols-[3rem_minmax(0,1fr)]'
-                : 'grid-cols-[auto_minmax(0,1fr)] md:grid-cols-[auto_minmax(0,1fr)_auto]'
-            } ${
+            className={`relative grid grid-cols-[2.5rem_minmax(0,1fr)] gap-1 rounded-md border border-solid border-st-line bg-st-canvas py-2 pr-2.5 pl-1 data-[dragging=true]:border-dashed data-[dragging=true]:opacity-55 data-[picked=true]:bg-st-subtle data-[picked=true]:inset-ring-2 data-[picked=true]:inset-ring-st-brand ${
               dropBefore || dropAfter
                 ? 'before:absolute before:inset-x-0 before:z-1 before:h-1 before:rounded-full before:bg-st-gold data-[drop-before=true]:before:-top-1.5 data-[drop-after=true]:before:-bottom-1.5'
                 : ''
@@ -260,7 +209,7 @@ function CourseRows({
           >
             {(!selection || picked) && (
               <DragHandle
-                className='col-start-1 row-start-1 row-span-2 md:row-span-1'
+                className='col-start-1 row-start-1'
                 id={`move-${item.courseId}`}
                 aria-label={
                   selection
@@ -273,19 +222,17 @@ function CourseRows({
             )}
             <Button
               variant='transparent'
-              radius={0}
+              radius='sm'
               justify='start'
               classNames={{
-                label: 'h-auto flex-wrap gap-x-2.5 gap-y-0.5 whitespace-normal',
+                label: 'h-auto flex-wrap gap-x-2 gap-y-0.5 whitespace-normal',
               }}
-              className={`col-start-2 row-start-1 h-auto min-w-0 touch-manipulation p-0 text-left [font:inherit] text-st-ink ${selection ? 'min-h-12' : 'min-h-0'}`}
+              className='col-start-2 row-start-1 h-auto min-h-12 min-w-0 touch-manipulation p-0 text-left [font:inherit] text-st-ink'
               aria-pressed={picked}
               onClick={() => select(item.courseId)}
             >
               {selection && <Checkbox.Indicator checked={picked} aria-hidden />}
-              <strong className='text-[1.0625rem] tracking-[0.02em] text-st-brand'>
-                {code}
-              </strong>
+              <strong className='text-base text-st-brand'>{code}</strong>
               <span
                 className={`inline-flex items-center gap-1 text-[0.8125rem] font-[650] ${item.completed ? 'text-st-brand' : 'text-st-muted'}`}
               >
@@ -300,7 +247,7 @@ function CourseRows({
                 )}
                 {item.completed ? 'Completed' : 'Planned'}
               </span>
-              <span className='basis-full leading-[1.375] font-[550]'>
+              <span className='basis-full text-[0.9375rem] leading-5 font-[550]'>
                 {title}
               </span>
               <span className='basis-full text-sm/normal text-st-muted'>
@@ -309,7 +256,7 @@ function CourseRows({
               </span>
             </Button>
             {!selection && (
-              <div className='col-start-2 flex flex-wrap items-center gap-1 md:col-start-3 md:row-start-1 md:justify-end [&_button]:min-h-10 [&_button]:px-2 [&_button:first-child]:border-st-edge'>
+              <div className='col-start-2 flex flex-wrap items-center gap-1 [&_button]:min-h-11 [&_button]:px-2 [&_button:first-child]:border-st-edge'>
                 <PlanButton
                   aria-label={`${action}: ${code}`}
                   onClick={() =>
@@ -366,9 +313,7 @@ export function Timeline({
   apply,
   ...editor
 }: Props) {
-  const { courseId, preferred, plan, workloads, progress, change, select } =
-    editor;
-  const { placement } = editor;
+  const { courseId, preferred, plan, workloads, change, placement } = editor;
   const { selection, drag, dragging, notice, setNotice } = placement;
   const moving = plan.items.some((item) => item.courseId === courseId);
 
@@ -423,7 +368,6 @@ export function Timeline({
     const actualItems = actualSemester?.items ?? [];
     return {
       term,
-      code,
       starts,
       theme,
       proposed,
@@ -449,17 +393,7 @@ export function Timeline({
       dragging ? actualTotal : (semester?.total ?? 0),
     ),
   );
-  const other = estimate.semesters.filter(({ term }) => !term.startsWith(year));
   const dragged = dragging ? catalog[dragging.courseId] : undefined;
-  const boardProps = {
-    plan,
-    progress,
-    change,
-    select,
-    workloads,
-    placement,
-    onGripKeyDown: gripKeyDown,
-  };
 
   return (
     <>
@@ -469,20 +403,19 @@ export function Timeline({
         </p>
       ) : (
         !courseId &&
-        plan.items.length > 0 && (
+        summaries.some(({ actual }) => actual?.items.length) && (
           <p className='m-0 mb-2 text-sm/normal text-st-muted print:hidden'>
             Drag the handle or select a course to move it.
           </p>
         )
       )}
       <div
-        className='mb-4 grid gap-3 min-[65rem]:grid-cols-1 print:hidden'
+        className='grid grid-cols-1 gap-3 lg:grid-cols-3 print:hidden'
         data-dragging={dragging ? 'true' : undefined}
       >
         {summaries.map(
           ({
             term,
-            code,
             starts,
             theme,
             proposed,
@@ -498,15 +431,19 @@ export function Timeline({
           }) => {
             const label = getTermLabel(term);
             const off = isOff(study, term);
-            const breakButton =
-              study &&
+            const heading = (
+              <h3
+                className='m-0 text-base leading-6 font-bold text-(color:--season)'
+                id={`term-${term}`}
+                tabIndex={-1}
+              >
+                {label}
+              </h3>
+            );
+            const breakButton = study &&
               !selection &&
               !courseId &&
-              (actual?.items.length ? (
-                <span className='m-0 text-sm/normal text-st-muted'>
-                  Move courses first to take this semester off.
-                </span>
-              ) : (
+              !actual?.items.length && (
                 <PlanButton
                   aria-label={off ? `Reopen ${label}` : `Take ${label} off`}
                   onClick={() => {
@@ -520,7 +457,7 @@ export function Timeline({
                 >
                   {off ? 'Reopen semester' : 'Take semester off'}
                 </PlanButton>
-              ));
+              );
             if (off)
               return (
                 <section
@@ -528,24 +465,17 @@ export function Timeline({
                   aria-labelledby={`term-${term}`}
                   className={`${lane} ${theme} bg-st-subtle`}
                 >
-                  <div className={`${seasonHeader} min-w-0 md:row-span-2`}>
-                    <h3
-                      className={seasonTitle}
-                      id={`term-${term}`}
-                      tabIndex={-1}
-                    >
-                      {label}
-                    </h3>
-                    <SeasonArt code={code} />
+                  <div className={seasonHeader}>
+                    {heading}
+                    <strong className='text-sm text-st-muted'>
+                      Semester off
+                    </strong>
                   </div>
-                  <div className='mt-1 flex min-w-0 flex-wrap items-center justify-between md:mt-0'>
-                    <strong>Semester off</strong>
-                    {breakButton || (
-                      <p className='m-0'>
-                        Reopen this semester before placing courses.
-                      </p>
-                    )}
-                  </div>
+                  {breakButton || (
+                    <p className='m-0 text-sm/normal text-st-muted'>
+                      Reopen this semester before placing courses.
+                    </p>
+                  )}
                 </section>
               );
             const here = !!courseId && proposed === plan;
@@ -572,40 +502,31 @@ export function Timeline({
                 data-term={term}
                 data-drop-target={dropTarget ? 'true' : undefined}
               >
-                <div className='min-w-0 md:row-span-2'>
+                <div>
                   <div className={seasonHeader}>
-                    <div>
-                      <h3
-                        className={seasonTitle}
-                        id={`term-${term}`}
-                        tabIndex={-1}
-                      >
-                        {label}
-                      </h3>
-                      <p className='m-0 mt-0.5 text-[0.8125rem] text-st-muted'>
-                        Starts in {starts} · {semester?.credits ?? 0} credits
-                      </p>
-                      {courseId && chosen && (
-                        <strong className='mt-1 inline-flex items-center gap-1 text-[0.8125rem]'>
-                          <IconCheck size={16} aria-hidden /> Selected term
-                        </strong>
-                      )}
-                    </div>
-                    <SeasonArt code={code} />
+                    {heading}
+                    {courseId && chosen && (
+                      <strong className='inline-flex items-center gap-1 text-[0.8125rem] text-st-brand'>
+                        <IconCheck size={16} aria-hidden /> Selected term
+                      </strong>
+                    )}
+                    <span
+                      className='text-[0.8125rem] font-semibold text-st-brand empty:sr-only'
+                      aria-live='polite'
+                    >
+                      {dropTarget && dragging
+                        ? samePlace
+                          ? 'Same place'
+                          : selection
+                            ? `Drop ${selection.size} here · Position ${1 + (dragging.target?.index ?? 0)}`
+                            : `Drop ${dragged?.code ?? 'course'} here`
+                        : ''}
+                    </span>
                   </div>
-                  <span
-                    className='block min-h-5 truncate text-[0.8125rem] leading-5 font-[650] text-st-brand'
-                    aria-live='polite'
-                  >
-                    {dropTarget && dragging
-                      ? samePlace
-                        ? 'Same place'
-                        : selection
-                          ? `Drop ${selection.size} here · Position ${1 + (dragging.target?.index ?? 0)}`
-                          : `Drop ${dragged?.code ?? 'course'} here`
-                      : ''}
-                  </span>
-                  <div className='pt-2 pb-2.5'>
+                  <p className='m-0 text-[0.8125rem] text-st-muted'>
+                    Starts in {starts} · {semester?.credits ?? 0} credits
+                  </p>
+                  <div className='mt-2'>
                     <div className={metric}>
                       <strong className={mainFigure}>{workload}</strong>
                       <span>
@@ -631,7 +552,7 @@ export function Timeline({
                       <>
                         <div className={metric}>
                           <span>Term cost</span>
-                          <strong className='text-base text-st-ink'>
+                          <strong className={mainFigure}>
                             {!semester
                               ? 'No courses'
                               : price == null
@@ -650,7 +571,7 @@ export function Timeline({
                     )}
                   </div>
                 </div>
-                <div className='mt-1 min-w-0 md:mt-0'>
+                <div className='min-w-0'>
                   {courseId ? (
                     <p className='m-0 text-sm/normal text-st-muted'>
                       {others.length
@@ -659,7 +580,8 @@ export function Timeline({
                     </p>
                   ) : laneItems.length > 0 ? (
                     <CourseRows
-                      {...boardProps}
+                      {...editor}
+                      onGripKeyDown={gripKeyDown}
                       items={laneItems}
                       dropIndex={markerIndex}
                     />
@@ -669,7 +591,9 @@ export function Timeline({
                     </p>
                   )}
                 </div>
-                <div className={`${actions} md:mt-1 md:justify-self-start`}>
+                <div
+                  className={`${actions} text-center [&_button]:min-h-11 [&_button]:w-full [&_button:first-child]:border-st-edge ${courseId ? 'mt-auto' : ''}`}
+                >
                   {courseId ? (
                     <PlanButton
                       primary
@@ -694,50 +618,6 @@ export function Timeline({
               </section>
             );
           },
-        )}
-        {!courseId && other.length > 0 && (
-          <section
-            className='my-6 grid gap-4 print:hidden'
-            aria-label='Other planned semesters'
-          >
-            {other.map(({ term, items }) => {
-              const projected = dragEstimate.semesters.find(
-                (entry) => entry.term === term,
-              );
-              const drop = dragging?.target?.term === term;
-              return (
-                <div
-                  className='border-0 border-t border-solid border-st-line pt-4 data-[drop-target=true]:bg-st-subtle data-[drop-target=true]:inset-ring-2 data-[drop-target=true]:inset-ring-st-brand'
-                  key={term}
-                  data-term={term}
-                  data-drop-target={drop || undefined}
-                >
-                  <h3 className='m-0 font-st-serif text-[1.375rem] leading-[1.2] font-normal'>
-                    {getTermLabel(term)}
-                  </h3>
-                  <p className='mx-0 my-2'>
-                    {projected?.credits ?? 0} credits ·{' '}
-                    {studyLoad(projected?.items ?? [], workloads).label}
-                    {residency &&
-                      ` · ${!projected ? 'No courses' : projected.total == null ? 'Estimate unavailable' : `Estimated ${money(projected.total)}`}`}
-                  </p>
-                  <CourseRows
-                    {...boardProps}
-                    items={items}
-                    dropIndex={
-                      drop && dragging?.target && plan !== dragPlan
-                        ? dropMarkerIndex(
-                            items,
-                            dragging.ids,
-                            dragging.target.index,
-                          )
-                        : null
-                    }
-                  />
-                </div>
-              );
-            })}
-          </section>
         )}
       </div>
       {courseId && placement.choosing && (
@@ -775,36 +655,46 @@ export function Timeline({
           {notice}
         </p>
       )}
-      <div className={printOnly} aria-hidden='true'>
-        {study?.skipSummers && (
-          <p className='m-0'>
-            Summers off
-            {study.openSummers &&
-              ` except ${study.openSummers.map(getTermLabel).join(', ')}`}
-          </p>
-        )}
-        {study && study.breaks.length > 0 && (
-          <p className='m-0'>
-            Semesters off: {study.breaks.map(getTermLabel).join(', ')}
-          </p>
-        )}
-        {estimate.semesters.map(({ term, items, total, credits }) => (
-          <section className='break-inside-avoid' key={term}>
-            <strong>
-              {getTermLabel(term)} · {credits} credits
-              {residency &&
-                ` · ${total == null ? 'Estimate unavailable' : money(total)}`}
-            </strong>
-            {items.map(({ courseId, completed }) => (
-              <p className='m-0' key={courseId}>
-                {catalog[courseId].code} {catalog[courseId].title} ·{' '}
-                {completed ? 'Completed' : 'Planned'} ·{' '}
-                {courseHours(workloads[courseId])}
-              </p>
-            ))}
-          </section>
-        ))}
-      </div>
     </>
+  );
+}
+
+export function PrintablePlan({
+  study,
+  estimate,
+  residency,
+  workloads,
+}: Pick<Props, 'study' | 'estimate' | 'residency' | 'workloads'>) {
+  return (
+    <div className={printOnly} aria-hidden='true'>
+      {study?.skipSummers && (
+        <p className='m-0'>
+          Summers off
+          {study.openSummers &&
+            ` except ${study.openSummers.map(getTermLabel).join(', ')}`}
+        </p>
+      )}
+      {study && study.breaks.length > 0 && (
+        <p className='m-0'>
+          Semesters off: {study.breaks.map(getTermLabel).join(', ')}
+        </p>
+      )}
+      {estimate.semesters.map(({ term, items, total, credits }) => (
+        <section className='break-inside-avoid' key={term}>
+          <strong>
+            {getTermLabel(term)} · {credits} credits
+            {residency &&
+              ` · ${total == null ? 'Estimate unavailable' : money(total)}`}
+          </strong>
+          {items.map(({ courseId, completed }) => (
+            <p className='m-0' key={courseId}>
+              {catalog[courseId].code} {catalog[courseId].title} ·{' '}
+              {completed ? 'Completed' : 'Planned'} ·{' '}
+              {courseHours(workloads[courseId])}
+            </p>
+          ))}
+        </section>
+      ))}
+    </div>
   );
 }
