@@ -32,7 +32,7 @@ export default function HeroStat({
         </ThemeIcon>
         <div>
           <Text size='xl' fw={700} c='white' lh={1}>
-            {typeof value === 'number' ? value.toLocaleString() : value}
+            {typeof value === 'number' ? value.toLocaleString('en-US') : value}
           </Text>
           <Text
             size={compact ? 'xs' : 'sm'}

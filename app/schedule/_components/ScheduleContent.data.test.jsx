@@ -701,9 +701,9 @@ describe('ScheduleContent public data loading', () => {
     ).toBe(false);
     expect(
       screen.getByText(
-        `Availability last changed ${formatPublishedTimestamp(timestamps.future)}`,
+        'Availability last changed Dec 27, 2026, 1:17:12 AM EST',
       ),
-    ).toBeTruthy();
+    ).toBeVisible();
   });
 
   it('deduplicates initial catalog and term loads under StrictMode', async () => {
@@ -1017,9 +1017,9 @@ describe('ScheduleContent public data loading', () => {
     expect(counts.get(paths.term(activeTerm))).toBeUndefined();
     expect(
       screen.getByText(
-        `Availability last changed ${formatPublishedTimestamp(timestamps.past)}`,
+        'Availability last changed Jul 31, 2026, 7:56:13 PM EDT',
       ),
-    ).toBeTruthy();
+    ).toBeVisible();
   });
 
   it('preserves CRNs and waitlist values from the selected term snapshot', async () => {

@@ -13,7 +13,8 @@ import { courseCatalog } from './courseDataFields';
 
 const STATIC_CACHE_TTL_MS = 5 * 60 * 1000;
 export const PUBLISHED_INDEX_STORAGE_KEY = 'omshub:published-terms-index:v1';
-const PUBLISHED_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const PUBLISHED_TIMESTAMP_PATTERN =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 export interface PublishedTerm {
   term: string;
@@ -121,7 +122,10 @@ export function primeCourseStats(stats: TCourseStats): void {
   writeStaticCache('static/course-stats.json', stats);
 }
 
-export function fetchCourseData(path: string, init?: RequestInit): Promise<Response> {
+export function fetchCourseData(
+  path: string,
+  init?: RequestInit,
+): Promise<Response> {
   const url = courseDataUrl(path);
   if (process.env.browserCourseData !== 'true') return fetch(url, init);
   return fetch(`https://www.omshub.org${url}`, {
@@ -205,9 +209,11 @@ export async function getCourseCatalog(
       throw new Error('Invalid courses.json');
     }
     if (signal?.aborted) throw abortError();
-    const catalog = (process.env.browserCourseData === 'true'
-      ? courseCatalog.project(data)
-      : data) as TPayloadCoursesDataStatic;
+    const catalog = (
+      process.env.browserCourseData === 'true'
+        ? courseCatalog.project(data)
+        : data
+    ) as TPayloadCoursesDataStatic;
     writeStaticCache(path, catalog);
     return catalog;
   };
@@ -225,7 +231,10 @@ export async function getCourseCatalog(
   return withAbortSignal(shared, options.signal);
 }
 
-async function getOptionalStaticRecord<T>(path: string, fallback: T): Promise<T> {
+async function getOptionalStaticRecord<T>(
+  path: string,
+  fallback: T,
+): Promise<T> {
   const cached = readStaticCache<T>(path);
   if (cached) return cached;
 
@@ -249,11 +258,13 @@ async function getOptionalStaticRecord<T>(path: string, fallback: T): Promise<T>
 export async function getCourseStats(): Promise<TPayloadCoursesDataDynamic> {
   return getOptionalStaticRecord<TPayloadCoursesDataDynamic>(
     'static/course-stats.json',
-    {} as TPayloadCoursesDataDynamic
+    {} as TPayloadCoursesDataDynamic,
   );
 }
 
-export async function getSpecializations<T = Record<string, unknown>>(): Promise<T> {
+export async function getSpecializations<
+  T = Record<string, unknown>,
+>(): Promise<T> {
   return getOptionalStaticRecord<T>('static/specializations.json', {} as T);
 }
 
@@ -275,7 +286,11 @@ export async function getRegistrationWindows(): Promise<unknown | null> {
 }
 
 export function parsePublishedTermsIndex(value: unknown): PublishedTermsIndex {
-  if (!isRecord(value) || value.schemaVersion !== 1 || !Array.isArray(value.terms)) {
+  if (
+    !isRecord(value) ||
+    value.schemaVersion !== 1 ||
+    !Array.isArray(value.terms)
+  ) {
     throw new Error('Invalid published term list');
   }
   if (value.terms.length === 0) {
@@ -357,7 +372,9 @@ export async function getPublishedTermsIndex(): Promise<PublishedTermsResult> {
         signal: AbortSignal.timeout(12_000),
       });
       if (!response.ok) {
-        throw new Error(`Failed to fetch published term list: ${response.status}`);
+        throw new Error(
+          `Failed to fetch published term list: ${response.status}`,
+        );
       }
       const data: unknown = await response.json();
       return parsePublishedTermsIndex(data);
@@ -371,11 +388,15 @@ export async function getPublishedTermsIndex(): Promise<PublishedTermsResult> {
       lastKnownIndex = fallback;
       return { status: 'stale', index: fallback, error: describeError(error) };
     }
-    throw error instanceof Error ? error : new Error('Published term list unavailable');
+    throw error instanceof Error
+      ? error
+      : new Error('Published term list unavailable');
   }
 }
 
-export function getLatestPublishedTimestamp(index: PublishedTermsIndex): string | null {
+export function getLatestPublishedTimestamp(
+  index: PublishedTermsIndex,
+): string | null {
   let latest: string | null = null;
   let latestMs = -Infinity;
   for (const term of index.terms) {
@@ -388,11 +409,19 @@ export function getLatestPublishedTimestamp(index: PublishedTermsIndex): string 
   return latest;
 }
 
-export function formatPublishedTimestamp(value: string | null | undefined): string | null {
+const campusTime = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  dateStyle: 'medium',
+  timeStyle: 'long',
+});
+
+export function formatPublishedTimestamp(
+  value: string | null | undefined,
+): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleString();
+  return campusTime.format(date);
 }
 
 function parseTermSnapshot(data: unknown, expectedTerm: string): TermSnapshot {
@@ -403,7 +432,8 @@ function parseTermSnapshot(data: unknown, expectedTerm: string): TermSnapshot {
   if (!isRecord(data.courses)) throw new Error('Invalid course data');
 
   const lastUpdated =
-    typeof data.lastUpdated === 'string' && !Number.isNaN(Date.parse(data.lastUpdated))
+    typeof data.lastUpdated === 'string' &&
+    !Number.isNaN(Date.parse(data.lastUpdated))
       ? data.lastUpdated
       : undefined;
 
@@ -418,7 +448,7 @@ function parseTermSnapshot(data: unknown, expectedTerm: string): TermSnapshot {
 async function loadTermSnapshot(
   term: string,
   path: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<TermSnapshot | null> {
   const response = await fetchCourseData(path, {
     cache: 'no-store',
@@ -434,7 +464,7 @@ async function loadTermSnapshot(
 
 export async function getTermSnapshot(
   term: string,
-  options: TermSnapshotOptions = {}
+  options: TermSnapshotOptions = {},
 ): Promise<TermSnapshot | null> {
   const path = `data/${term}.json`;
   courseDataUrl(path);
@@ -443,10 +473,12 @@ export async function getTermSnapshot(
   let entry = termRequests.get(path);
   if (!entry) {
     const controller = new AbortController();
-    const promise = loadTermSnapshot(term, path, controller.signal).finally(() => {
-      const current = termRequests.get(path);
-      if (current && current.promise === promise) termRequests.delete(path);
-    });
+    const promise = loadTermSnapshot(term, path, controller.signal).finally(
+      () => {
+        const current = termRequests.get(path);
+        if (current && current.promise === promise) termRequests.delete(path);
+      },
+    );
     promise.catch(() => {});
     entry = { promise, controller, waiters: 0, abortTimer: null };
     termRequests.set(path, entry);
@@ -464,7 +496,8 @@ export async function getTermSnapshot(
     if (released) return;
     released = true;
     current.waiters -= 1;
-    if (!aborted || current.waiters > 0 || termRequests.get(path) !== current) return;
+    if (!aborted || current.waiters > 0 || termRequests.get(path) !== current)
+      return;
     if (current.abortTimer) return;
     current.abortTimer = setTimeout(() => {
       current.abortTimer = null;
@@ -506,7 +539,7 @@ export async function getTermSnapshot(
         signal.removeEventListener('abort', onAbort);
         release(false);
         reject(error);
-      }
+      },
     );
   });
 }
