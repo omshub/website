@@ -61,6 +61,7 @@ import HeroStat from '../../_components/HeroStat';
 import PageIntro from '../../_components/PageIntro';
 import PageState from '../../_components/PageState';
 import SpecializationSelect from '../../_components/SpecializationSelect';
+import ScheduleDelayIcon from './ScheduleDelayIcon';
 import {
   getSpecializationCourses,
   mergeSpecializations,
@@ -121,17 +122,7 @@ function OverdueCheck({ lastChecked }: { lastChecked: string }) {
     return () => window.clearTimeout(timer);
   }, [lastChecked]);
 
-  return overdue ? (
-    <Alert
-      color='yellow'
-      icon={<IconAlertCircle size={16} aria-hidden />}
-      mb='lg'
-      role='status'
-    >
-      The last OSCAR check was over 75 minutes ago. Check OSCAR for current
-      seats and waitlists.
-    </Alert>
-  ) : null;
+  return overdue ? <ScheduleDelayIcon /> : null;
 }
 
 interface ScheduleNotice {
@@ -1372,10 +1363,23 @@ export default function ScheduleContent({
             <Group gap='xs' role='status' aria-atomic='true'>
               {hasScheduleData ? (
                 <>
-                  <Text size='sm' c='dimmed'>
-                    Last checked:{' '}
-                    {formatPublishedTimestamp(lastChecked) ?? 'Unavailable'}
-                  </Text>
+                  <Group gap={6} wrap='nowrap'>
+                    {stale ? (
+                      <ScheduleDelayIcon />
+                    ) : (
+                      activeSemester >= initialActiveSemester &&
+                      lastChecked && (
+                        <OverdueCheck
+                          key={lastChecked}
+                          lastChecked={lastChecked}
+                        />
+                      )
+                    )}
+                    <Text size='sm' c='dimmed'>
+                      Last checked:{' '}
+                      {formatPublishedTimestamp(lastChecked) ?? 'Unavailable'}
+                    </Text>
+                  </Group>
                   <Text size='sm' c='dimmed'>
                     Last changed:{' '}
                     {formatPublishedTimestamp(lastUpdated) ?? 'Unavailable'}
@@ -1390,7 +1394,9 @@ export default function ScheduleContent({
                       : 'Course data unavailable'}
                 </Text>
               )}
-              {stale && <Text size='sm'>Data may be out of date</Text>}
+              {!hasScheduleData && stale && (
+                <Text size='sm'>Data may be out of date</Text>
+              )}
             </Group>
           </div>
           {hasScheduleData && (
@@ -1400,12 +1406,6 @@ export default function ScheduleContent({
             </Badge>
           )}
         </Group>
-
-        {hasScheduleData &&
-          activeSemester >= initialActiveSemester &&
-          lastChecked && (
-            <OverdueCheck key={lastChecked} lastChecked={lastChecked} />
-          )}
 
         {/* Table(s) */}
         {loading ? (

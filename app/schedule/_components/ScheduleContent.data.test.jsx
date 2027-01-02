@@ -299,6 +299,8 @@ describe('ScheduleContent published changes', () => {
       await jest.advanceTimersByTimeAsync(minutes * 60_000);
     });
   const row = () => within(screen.getByText('25470').closest('[role="row"]'));
+  const delayIcon = () =>
+    screen.queryByRole('button', { name: 'Schedule updates delayed' });
 
   beforeEach(() => {
     jest.useFakeTimers();
@@ -341,16 +343,25 @@ describe('ScheduleContent published changes', () => {
         }}
       />,
     );
-    const warning = /last OSCAR check was over 75 minutes ago/;
     await advance(1);
-    expect(screen.queryByText(warning)).toBeNull();
+    expect(delayIcon()).toBeNull();
     await advance(1);
-    expect(screen.getByText(warning)).toBeVisible();
+    const icon = delayIcon();
+    expect(icon).toBeVisible();
+    expect(icon.closest('[role="status"]')).toHaveTextContent(
+      `Last checked: ${formatPublishedTimestamp(firstCheck)}`,
+    );
+    expect(screen.queryByText('Updates are delayed.')).toBeNull();
+    fireEvent.mouseEnter(icon);
+    await waitFor(() =>
+      expect(screen.getByText('Updates are delayed.')).toBeVisible(),
+    );
     expect(
-      screen.getByText(`Last checked: ${formatPublishedTimestamp(firstCheck)}`),
-    ).toBeVisible();
+      screen.getByRole('link', { name: 'Check seats and waitlists in OSCAR' }),
+    ).toHaveAttribute('href', 'https://oscar.gatech.edu/');
     await advance(3);
-    expect(screen.queryByText(warning)).toBeNull();
+    expect(delayIcon()).toBeNull();
+    expect(screen.queryByText('Updates are delayed.')).toBeNull();
     expect(
       screen.getByText(
         `Last checked: ${formatPublishedTimestamp(secondCheck)}`,
@@ -395,7 +406,7 @@ describe('ScheduleContent published changes', () => {
     expect(
       screen.getByText('Last checked: Jul 31, 2026, 7:56:13 PM EDT'),
     ).toBeVisible();
-    expect(screen.queryByText(/over 75 minutes ago/)).toBeNull();
+    expect(delayIcon()).toBeNull();
     expect(urls()).toEqual([paths.specializations, paths.term(pastTerm)]);
   });
 
@@ -646,7 +657,7 @@ describe('ScheduleContent published changes', () => {
     mountSchedule(fetchMock, seeded);
     await advance(15);
     expect(counts.has(paths.index)).toBe(false);
-    expect(screen.queryByText(/Data may be out of date/)).toBeNull();
+    expect(delayIcon()).toBeNull();
     hidden.mockReturnValue(false);
     fireEvent(document, new Event('visibilitychange'));
     fireEvent(window, new Event('focus'));
@@ -671,13 +682,13 @@ describe('ScheduleContent published changes', () => {
     await advance(14);
     expect(counts.get(paths.index)).toBe(1);
     expect(row().getByText('90 / 100')).toBeVisible();
-    expect(screen.getByText(/Data may be out of date/)).toBeVisible();
+    expect(delayIcon()).toBeVisible();
     await advance(20);
     expect(counts.get(paths.index)).toBe(2);
     fireEvent(window, new Event('online'));
     await advance(0);
     expect(row().getByText('7')).toBeVisible();
-    expect(screen.queryByText(/Data may be out of date/)).toBeNull();
+    expect(delayIcon()).toBeNull();
   });
 
   it('retains the good revision through index, missing, older, mismatched and failed reads, then recovers', async () => {
@@ -700,7 +711,7 @@ describe('ScheduleContent published changes', () => {
     for (const wait of [5, 10, 10, 10, 10]) {
       await advance(wait);
       expect(row().getByText('90 / 100')).toBeVisible();
-      expect(screen.getByText(/Data may be out of date/)).toBeVisible();
+      expect(delayIcon()).toBeVisible();
       expect(
         screen.getByText(
           `Last changed: ${formatPublishedTimestamp(timestamps.future)}`,
@@ -709,7 +720,7 @@ describe('ScheduleContent published changes', () => {
     }
     await advance(20);
     expect(row().getByText('7')).toBeVisible();
-    expect(screen.queryByText(/Data may be out of date/)).toBeNull();
+    expect(delayIcon()).toBeNull();
   });
 
   it('does not overlap refreshes or let a late term overwrite a new selection', async () => {
