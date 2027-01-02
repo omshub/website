@@ -1408,7 +1408,7 @@ export default function ScheduleContent({
               <Text size='sm' c='dimmed'>
                 {dataState === 'ready'
                   ? lastUpdated
-                    ? `Last updated ${formatPublishedTimestamp(lastUpdated) ?? lastUpdated}`
+                    ? `Availability last changed ${formatPublishedTimestamp(lastUpdated) ?? lastUpdated}`
                     : 'Update time unavailable'
                   : dataState === 'missing'
                     ? 'Course data unavailable'
@@ -1572,8 +1572,8 @@ export default function ScheduleContent({
 
         {/* Data Source Attribution */}
         <Text size='xs' c='dimmed' ta='center' mt='xl'>
-          Course availability data is maintained by OMSHub from Georgia Tech
-          OSCAR.
+          OMSHub checks Georgia Tech OSCAR for schedule changes. The date shows
+          when availability last changed, not when OMSHub last checked.
         </Text>
       </Container>
     </>
