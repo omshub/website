@@ -4,6 +4,7 @@ import { parseBrowserPlan } from './_lib/plan';
 const legacy = '#plan=v1.';
 const scheduled = '#plan=v2.';
 const targeted = '#plan=v3.';
+const summersOff = '#plan=v4.';
 const maxLength = 4096;
 
 // Only these fields cross the link boundary, even if the saved plan grows.
@@ -26,10 +27,20 @@ export function shareSnapshot(plan: Plan) {
   const study = snapshot.study;
   let prefix = legacy;
   if (study) {
-    const { start, pace, breaks, targets } = study;
-    prefix = `${targets ? targeted : scheduled}${start}.${pace}.${breaks.length}.${breaks.join(',')}.`;
-    if (targets) {
-      const entries = Object.entries(targets);
+    const {
+      start,
+      pace,
+      breaks,
+      targets,
+      skipSummers,
+      openSummers = [],
+    } = study;
+    const version = skipSummers ? summersOff : targets ? targeted : scheduled;
+    prefix = `${version}${start}.${pace}.${breaks.length}.${breaks.join(',')}.`;
+    if (skipSummers)
+      prefix += `${openSummers.length}.${openSummers.join(',')}.`;
+    if (targets || skipSummers) {
+      const entries = Object.entries(targets ?? {});
       prefix += `${entries.length}.${entries.map(([term, load]) => `${term}~${load}`).join(',')}.`;
     }
   }
@@ -39,7 +50,7 @@ export function shareSnapshot(plan: Plan) {
 
 export function readPlanLink(hash: string): Plan | null {
   if (hash.length > maxLength) return null;
-  const prefix = [legacy, scheduled, targeted].find((value) =>
+  const prefix = [legacy, scheduled, targeted, summersOff].find((value) =>
     hash.startsWith(value),
   );
   if (!prefix) return null;
@@ -49,20 +60,36 @@ export function readPlanLink(hash: string): Plan | null {
     const [start, pace, count, list] = parts.splice(0, 4);
     const breaks = list ? list.split(',') : [];
     if (!/^[123]$/.test(pace) || String(breaks.length) !== count) return null;
-    const study = { start, pace: Number(pace), breaks };
-    if (prefix === targeted) {
+    const study: Record<string, unknown> = {
+      start,
+      pace: Number(pace),
+      breaks,
+    };
+    if (prefix === summersOff) {
+      const [size, exceptions] = parts.splice(0, 2);
+      const open = exceptions ? exceptions.split(',') : [];
+      if (String(open.length) !== size) return null;
+      study.skipSummers = true;
+      if (open.length) study.openSummers = open;
+    }
+    if (prefix === targeted || prefix === summersOff) {
       const [size, encoded] = parts.splice(0, 2);
-      if (!encoded) return null;
+      const pairs = encoded ? encoded.split(',') : [];
+      if (
+        String(pairs.length) !== size ||
+        (prefix === targeted && !pairs.length)
+      )
+        return null;
       const targets: Record<string, number> = {};
-      for (const pair of encoded.split(',')) {
+      for (const pair of pairs) {
         if (!/^\d{6}~[123]$/.test(pair)) return null;
         const term = pair.slice(0, 6);
         if (Object.hasOwn(targets, term)) return null;
         targets[term] = Number(pair[7]);
       }
-      if (String(Object.keys(targets).length) !== size) return null;
-      settings = { study: { ...study, targets } };
-    } else settings = { study };
+      if (pairs.length) study.targets = targets;
+    }
+    settings = { study };
   }
   const [program, track, count, ...rows] = parts;
   // A truncated link must not silently import just the first few semesters.

@@ -1,9 +1,11 @@
 .shelf {
-  display: grid;
-  gap: 0.375rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
   color: var(--st-muted);
   font-size: 0.875rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.5rem;
   scroll-margin-block-start: 5rem;
 }
 .shelf strong {
@@ -18,7 +20,12 @@
   min-width: 0;
 }
 .bar {
+  flex: 1 1 auto;
   justify-content: space-between;
+}
+.shelf > :not(.bar, .help),
+.help[open] {
+  flex-basis: 100%;
 }
 .row > * {
   max-width: 100%;

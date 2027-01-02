@@ -6,6 +6,8 @@ export type Study = {
   start: string;
   pace: Pace;
   breaks: string[];
+  skipSummers?: true;
+  openSummers?: string[];
   targets?: Record<string, Pace>;
 };
 
@@ -67,13 +69,38 @@ export function studySettings(plan: Plan, initial: string): Study {
   );
 }
 
+export function isOff(study: Study | undefined, term: string): boolean {
+  if (!study) return false;
+  return (
+    study.breaks.includes(term) ||
+    (study.skipSummers === true &&
+      term.endsWith('05') &&
+      !study.openSummers?.includes(term))
+  );
+}
+
+export function setBreak(study: Study, term: string, off: boolean): Study {
+  if (off === isOff(study, term)) return study;
+  const next = {
+    ...study,
+    breaks: off
+      ? [...study.breaks, term].sort()
+      : study.breaks.filter((value) => value !== term),
+  };
+  if (study.skipSummers && term.endsWith('05')) {
+    const open = study.openSummers ?? [];
+    next.openSummers = off
+      ? open.filter((value) => value !== term)
+      : [...open, term].sort();
+    if (!next.openSummers.length) delete next.openSummers;
+  }
+  return next;
+}
+
 export function toggleBreak(plan: Plan, study: Study, term: string): Plan {
   if (!terms.includes(term) || plan.items.some((item) => item.term === term))
     return plan;
-  const breaks = study.breaks.includes(term)
-    ? study.breaks.filter((value) => value !== term)
-    : [...study.breaks, term].sort();
-  return { ...plan, study: { ...study, breaks } };
+  return { ...plan, study: setBreak(study, term, !isOff(study, term)) };
 }
 
 function countSlots(progress: Progress) {
@@ -104,7 +131,7 @@ export function project(
   study: Study,
   current: string,
 ) {
-  const { start, pace, breaks, targets } = study;
+  const { start, pace, targets } = study;
   const { decisions } = progress;
   const total = decisions.reduce((n, d) => n + d.required, 0);
   const completed = decisions.reduce((n, d) => n + d.completed.length, 0);
@@ -114,11 +141,10 @@ export function project(
     (d) => d.id === 'practicum' && !d.matched.length,
   );
   const loads = new Map<string, number>();
-  const unavailable = new Map<string, 'Off' | 'Completed'>();
-  for (const term of breaks) unavailable.set(term, 'Off');
+  const done = new Set<string>();
   for (const { term, completed } of plan.items) {
     loads.set(term, (loads.get(term) ?? 0) + 1);
-    if (completed) unavailable.set(term, 'Completed');
+    if (completed) done.add(term);
   }
   const occupied = [...loads.keys()].sort();
   const first = occupied[0] && occupied[0] < start ? occupied[0] : start;
@@ -132,10 +158,9 @@ export function project(
   );
   const from = start > current ? start : current;
   function skip(term: string) {
-    return (
-      unavailable.get(term) ??
-      (term <= lastDone ? 'Before completion' : undefined)
-    );
+    if (done.has(term)) return 'Completed';
+    if (isOff(study, term)) return 'Off';
+    return term <= lastDone ? 'Before completion' : undefined;
   }
   function capacity(term: string) {
     return (targets?.[term] ?? pace) - (loads.get(term) ?? 0);
@@ -167,7 +192,7 @@ export function project(
     const counted = new Set(decisions.flatMap((decision) => decision.matched));
     for (const item of plan.items) {
       if (
-        !unavailable.has(item.term) &&
+        !done.has(item.term) &&
         item.term <= end &&
         counted.has(item.courseId)
       )
@@ -177,7 +202,7 @@ export function project(
   const span = terms.slice(terms.indexOf(first), terms.indexOf(end) + 1);
   let streak = 0;
   const longBreak = span.some((term) => {
-    streak = breaks.includes(term) ? streak + 1 : 0;
+    streak = isOff(study, term) ? streak + 1 : 0;
     return streak === 3;
   });
   return {

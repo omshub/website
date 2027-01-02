@@ -617,11 +617,9 @@ test('keyboard result navigation and dismissal preserve the timeline and focus',
   expect(screen.queryByRole('heading', { name: /^Compare / })).toBeNull();
   expect(progress()[1]).toBe('Planned 0');
   add('CS 6265');
-  const timeline = within(
-    screen.getByRole('region', { name: 'Semester plan' }),
-  );
+  const spring = within(screen.getByRole('region', { name: 'Spring 2032' }));
   expect(
-    timeline.getByText(
+    spring.getByText(
       'Information Security Lab: Reverse Engineering and Binary Exploitation',
     ),
   ).toBeVisible();
@@ -1674,6 +1672,67 @@ test('infers the earliest legacy semester without writing, then preserves it whe
   expect(screen.getByLabelText('Starting semester')).toHaveValue('203108');
 });
 
+test('skips recurring summers and whole years beyond six years, with Undo and reload', async () => {
+  const view = planner();
+  change('Starting semester', '203202');
+  const finish = (label) =>
+    screen.getByRole('heading', { name: `Estimated finish: ${label}` });
+  const summers = () => screen.getByRole('switch', { name: 'Skip summers' });
+  const pause = async (year) => {
+    click(`Edit ${year}`);
+    const dialog = await screen.findByRole('dialog', { name: String(year) });
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: new RegExp(`Take ${year} off`),
+      }),
+    );
+  };
+
+  expect(finish('Spring 2035')).toBeVisible();
+  fireEvent.click(summers());
+  expect(finish('Fall 2036')).toBeVisible();
+  await pause(2034);
+  expect(finish('Fall 2037')).toBeVisible();
+  await pause(2035);
+  expect(finish('Fall 2038')).toBeVisible();
+  expect(screen.getByRole('link', { name: /six-year/ })).toBeVisible();
+  click('Undo');
+  expect(finish('Fall 2037')).toBeVisible();
+
+  view.unmount();
+  planner();
+  expect(summers()).toBeChecked();
+  expect(finish('Fall 2037')).toBeVisible();
+  click('Add year');
+  expect(screen.getByRole('button', { name: 'Edit 2038' })).toBeEnabled();
+  expect(finish('Fall 2037')).toBeVisible();
+});
+
+test('taking a scheduled term off moves its courses past skipped summers and can be undone', async () => {
+  planner(syntheticSchedule, { 'CS-6200': 14 });
+  change('Starting semester', '203202');
+  add('6200');
+  fireEvent.click(screen.getByRole('switch', { name: 'Skip summers' }));
+  const order = (season) =>
+    tileOrder(screen.getByRole('region', { name: `${season} 2032` }));
+  expect(order('Spring')).toEqual(['CS 6200']);
+  click('Edit Spring 2032');
+  const dialog = await screen.findByRole('dialog', { name: 'Spring 2032' });
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: /Take semester off/ }),
+  );
+  expect(order('Fall')).toEqual(['CS 6200']);
+  expect(screen.getByRole('region', { name: 'Spring 2032' })).toHaveTextContent(
+    'Semester off',
+  );
+  click('Undo');
+  expect(order('Spring')).toEqual(['CS 6200']);
+  expect(order('Fall')).toEqual([]);
+  expect(screen.getByRole('region', { name: 'Summer 2032' })).toHaveTextContent(
+    'Semester off',
+  );
+});
+
 test('compares combinations on the same plan and applies only the final preview', () => {
   const view = planner();
   change('Starting semester', '203202');
@@ -1745,6 +1804,7 @@ test('does not claim equal finishes beyond the horizon and restores an in-range 
   expect(map).toHaveTextContent('With this pattern: Beyond Fall 2099');
   click('Apply once');
   expect(map).toHaveTextContent('Estimated finish: Beyond Fall 2099');
+  expect(map).not.toHaveTextContent(/study terms? left|\d+ years?\b/);
 });
 
 test('previews one dated pattern before saving and supports individual changes, reset, Undo and reload', () => {
