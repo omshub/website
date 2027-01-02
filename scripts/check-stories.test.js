@@ -11,8 +11,8 @@ const story = 'src/stories/Panel.stories.tsx';
 const example = `import Panel from '@/components/Panel';
   export default { component: Panel };
   export const Default = {};`;
-const env = { ...process.env };
-for (const key of Object.keys(env)) if (key.startsWith('GIT_')) delete env[key];
+// Keep the temporary repository independent of the caller's Git index and worktree.
+const env = { PATH: process.env.PATH };
 let cwd;
 
 function write(file, source) {
