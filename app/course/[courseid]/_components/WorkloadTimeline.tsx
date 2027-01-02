@@ -1,12 +1,6 @@
 'use client';
 
-import {
-  useId,
-  useMemo,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-} from 'react';
+import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { Text, Title, Tooltip } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import type { SurveyTimeline } from './historicalWorkload';
@@ -28,28 +22,34 @@ function WorkloadChart({
   const tooltip = useId();
   const { ref, width: measured } = useElementSize();
   const width = Math.max(40, measured || 320);
-  const { height, left, right, y, radius, dots, labels, years } = useMemo(
-    () => workloadPlot(series, width),
-    [series, width],
-  );
+  const { semesters } = series;
+  const { height, left, right, x, y, step, radius, dots, labels, years } =
+    useMemo(() => workloadPlot(series, width), [series, width]);
   const [selected, select] = useState<number | null>(null);
-  const active = selected === null ? null : dots[selected];
+  const active = selected === null ? undefined : semesters[selected];
+  const activeX = active && x(active.slot);
+  const placement =
+    activeX === undefined || width < 420
+      ? 'top'
+      : activeX < width / 2
+        ? 'right'
+        : 'left';
 
   function navigate(event: KeyboardEvent<SVGSVGElement>) {
     switch (event.key) {
       case 'ArrowLeft':
       case 'ArrowDown':
-        select(((selected ?? 0) + dots.length - 1) % dots.length);
+        select(((selected ?? 0) + semesters.length - 1) % semesters.length);
         break;
       case 'ArrowRight':
       case 'ArrowUp':
-        select(((selected ?? -1) + 1) % dots.length);
+        select(((selected ?? -1) + 1) % semesters.length);
         break;
       case 'Home':
         select(0);
         break;
       case 'End':
-        select(dots.length - 1);
+        select(semesters.length - 1);
         break;
       case 'Escape':
         select(null);
@@ -58,28 +58,6 @@ function WorkloadChart({
         return;
     }
     event.preventDefault();
-  }
-
-  function inspect(event: MouseEvent<SVGSVGElement>) {
-    const target = event.target;
-    if (target instanceof SVGElement && target.dataset.point !== undefined) {
-      select(Number(target.dataset.point));
-      return;
-    }
-    // A tap near a small dot should inspect the closest reading, not a neighbor.
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-    let nearest = null;
-    let distance = 22 ** 2;
-    for (let i = 0; i < dots.length; i++) {
-      const d = (dots[i].cx - x) ** 2 + (dots[i].cy - y) ** 2;
-      if (d < distance) {
-        distance = d;
-        nearest = i;
-      }
-    }
-    select(nearest);
   }
 
   return (
@@ -91,16 +69,12 @@ function WorkloadChart({
         viewBox={`0 0 ${width} ${height}`}
         role='img'
         tabIndex={0}
-        aria-label='Weekly hours by semester. Use arrow keys to inspect values.'
+        aria-label='Weekly hours by semester. Use arrow keys to compare semester averages and medians.'
         aria-describedby={`${description} ${tooltip}`}
         onKeyDown={navigate}
         onBlur={() => select(null)}
-        onPointerLeave={(event) => {
-          if (event.pointerType !== 'touch') select(null);
-        }}
         onPointerCancel={() => select(null)}
-        onPointerDown={inspect}
-        onClick={inspect}
+        onPointerDown={() => select(null)}
       >
         <desc id={description}>
           Weekly hours from Georgia Tech CIOS semester averages via SGA Course
@@ -136,19 +110,26 @@ function WorkloadChart({
             {label}
           </text>
         ))}
+        {active && (
+          <line
+            x1={activeX}
+            x2={activeX}
+            y2={y(0)}
+            className='stroke-(--dot) opacity-60'
+            strokeDasharray='3 3'
+          />
+        )}
         <g
-          className='cursor-pointer fill-(--dot) stroke-white dark:stroke-[#1a1b1e]'
+          className='fill-(--dot) stroke-white dark:stroke-[#1a1b1e]'
           strokeWidth={0.5}
         >
-          {dots.map(({ cx, cy }, index) => (
+          {dots.map(({ slot, cx, cy }, index) => (
             <circle
               key={index}
-              data-point={index}
               cx={cx}
               cy={cy}
-              r={selected === index ? radius + 1.5 : radius}
-              fillOpacity={selected === index ? 1 : 0.85}
-              onPointerEnter={() => select(index)}
+              r={active?.slot === slot ? radius + 0.5 : radius}
+              fillOpacity={!active ? 0.85 : active.slot === slot ? 1 : 0.45}
             />
           ))}
         </g>
@@ -157,33 +138,64 @@ function WorkloadChart({
             {text}
           </text>
         ))}
+        {semesters.map(({ slot }, index) => (
+          <rect
+            key={slot}
+            x={x(slot) - step / 2}
+            width={step}
+            height={height}
+            fill='transparent'
+            className='cursor-crosshair'
+            onPointerEnter={() => select(index)}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              select(index);
+            }}
+            onPointerLeave={(event) => {
+              if (event.pointerType !== 'touch') select(null);
+            }}
+          />
+        ))}
       </svg>
       <div id={tooltip} aria-live='polite' aria-atomic='true'>
         {selected !== null && (
           <span className='sr-only'>
-            Point {selected + 1} of {dots.length}.
+            Semester {selected + 1} of {semesters.length}.
           </span>
         )}
         {active && (
           <Tooltip
             key={selected}
-            label={`${semester(active.slot)} · ${active.hours} h/week`}
+            label={
+              <span className='block tabular-nums'>
+                <strong className='mb-1 block'>{semester(active.slot)}</strong>
+                <span className='flex justify-between gap-5'>
+                  Average <strong>{active.average.toFixed(1)} h/week</strong>
+                </span>
+                <span className='flex justify-between gap-5'>
+                  Median <strong>{active.median.toFixed(1)} h/week</strong>
+                </span>
+              </span>
+            }
             opened
             withinPortal={false}
             hideDetached={false}
-            position={active.cy > 48 ? 'top' : 'bottom'}
-            offset={active.cy > 48 ? 12 : 10}
+            position={placement}
+            offset={16}
             transitionProps={{ duration: 0 }}
             classNames={{
               tooltip:
-                'pointer-events-none flex min-h-[30px] min-w-[172px] items-center justify-center rounded-md bg-[#062f54] text-[11px] text-white dark:bg-[#f1f3f5] dark:text-[#062f54] @min-[570px]:text-[12px]',
+                'pointer-events-none min-w-[180px] rounded-lg bg-[#062f54] px-3 py-2 text-xs leading-5 text-white shadow-md dark:bg-[#f1f3f5] dark:text-[#062f54] @min-[570px]:text-sm',
             }}
           >
             <span
               className='pointer-events-none absolute'
               style={{
-                left: Math.max(86, Math.min(width - 88, active.cx)),
-                top: active.cy,
+                left: activeX,
+                top: Math.max(
+                  placement === 'top' ? 98 : 48,
+                  y(active.median) - 35,
+                ),
               }}
             />
           </Tooltip>
