@@ -21,8 +21,19 @@ import { place } from './_lib/placement';
 import { usePlacement } from './usePlacement';
 import CoursePicker from './CoursePicker';
 import PlanCost, { pricePlan } from './PlanCost';
-import styles from './planner.module.css';
+import {
+  actions as buttonRow,
+  feedback,
+  field,
+  PlanButton,
+  PlanLabel,
+  PlanSelect,
+  printOnly,
+} from './PlannerControls';
 
+const stepper =
+  'flex items-center gap-2 font-[650] text-st-ink [&_button]:border-st-line [&_button]:p-0 [&_button]:text-[1.375rem]';
+const setting = 'min-h-[44px]! w-full p-1.5! text-base font-[550]';
 const startOptions = terms.map((term) => (
   <option key={term} value={term}>
     {getTermLabel(term)}
@@ -218,12 +229,19 @@ function ProgramPlan({
 
   return (
     <>
-      <div className={styles.settings}>
-        <div className={styles.pair}>
+      <div
+        className={`mb-2 grid items-center gap-3 border-0 border-y border-solid border-st-line py-2.5 *:min-w-0 max-[38rem]:gap-2 print:block ${
+          browserPlan
+            ? 'md:grid-cols-[minmax(0,1fr)_20rem] md:max-[65rem]:[&>section]:col-span-full min-[65rem]:grid-cols-[minmax(0,1fr)_20rem_minmax(21rem,0.85fr)]'
+            : 'md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]'
+        }`}
+      >
+        <div className='grid grid-cols-[minmax(7rem,1fr)_minmax(0,2.5fr)] gap-3 max-[38rem]:grid-cols-[minmax(6.5rem,1fr)_minmax(0,1.65fr)] max-[38rem]:gap-2 print:hidden'>
           {switchProgram ? (
-            <label>
+            <PlanLabel>
               Program
-              <select
+              <PlanSelect
+                className={setting}
                 value={plan.program}
                 onChange={(event) =>
                   switchProgram(labels[event.currentTarget.selectedIndex].value)
@@ -234,16 +252,17 @@ function ProgramPlan({
                     {label}
                   </option>
                 ))}
-              </select>
-            </label>
+              </PlanSelect>
+            </PlanLabel>
           ) : (
             <strong>
               {labels.find(({ value }) => value === plan.program)?.label}
             </strong>
           )}
-          <label>
+          <PlanLabel>
             {plan.program === 'cs' ? 'Specialization' : 'Track'}
-            <select
+            <PlanSelect
+              className={setting}
               value={plan.track}
               onChange={(event) => {
                 close(null);
@@ -258,14 +277,15 @@ function ProgramPlan({
                   {name}
                 </option>
               ))}
-            </select>
-          </label>
+            </PlanSelect>
+          </PlanLabel>
         </div>
         {browserPlan && (
-          <div className={styles.mapControls}>
-            <label>
+          <div className='grid grid-cols-2 gap-3 max-[38rem]:gap-2 print:hidden'>
+            <PlanLabel>
               Starting semester
-              <select
+              <PlanSelect
+                className={setting}
                 value={study.start}
                 onChange={(event) => {
                   const start = event.currentTarget.value;
@@ -276,11 +296,12 @@ function ProgramPlan({
                 }}
               >
                 {startOptions}
-              </select>
-            </label>
-            <label>
+              </PlanSelect>
+            </PlanLabel>
+            <PlanLabel>
               Study pace
-              <select
+              <PlanSelect
+                className={setting}
                 value={study.pace}
                 onChange={(event) => {
                   const pace = Number(event.currentTarget.value);
@@ -294,13 +315,13 @@ function ProgramPlan({
                 <option value='1'>1 course / term</option>
                 <option value='2'>2 courses / term</option>
                 <option value='3'>3 courses / term</option>
-              </select>
-            </label>
+              </PlanSelect>
+            </PlanLabel>
           </div>
         )}
         <CreditKey progress={progress} credits={program.credits} />
       </div>
-      <p className={styles.printOnly}>
+      <p className={printOnly}>
         {program.name}, {track?.name}
         {residency &&
           `, ${residencies.find((entry) => entry.value === residency)?.label}`}
@@ -341,17 +362,19 @@ function ProgramPlan({
               setJumpTo(term);
             }}
           />
-          <div className={styles.controls}>
-            <div className={styles.step}>
-              <button
-                type='button'
+          <div className='flex flex-wrap items-center justify-between gap-4 border-0 border-b border-solid border-st-line pt-1 pb-4 max-[38rem]:w-full print:hidden'>
+            <div
+              className={`${stepper} max-[38rem]:w-full max-[38rem]:justify-center!`}
+            >
+              <PlanButton
                 aria-label='Previous year'
                 disabled={year === years[0]}
                 onClick={() => changeYear(years[years.indexOf(year) - 1])}
               >
                 ‹
-              </button>
-              <select
+              </PlanButton>
+              <PlanSelect
+                className='w-28 px-3 text-[1.125rem] font-[550] max-[38rem]:flex-1 max-[38rem]:text-center'
                 aria-label='Plan year'
                 value={year}
                 onChange={(event) => changeYear(event.currentTarget.value)}
@@ -359,28 +382,27 @@ function ProgramPlan({
                 {years.map((value) => (
                   <option key={value}>{value}</option>
                 ))}
-              </select>
-              <button
-                type='button'
+              </PlanSelect>
+              <PlanButton
                 aria-label='Next year'
                 disabled={year === years.at(-1)}
                 onClick={() => changeYear(years[years.indexOf(year) + 1])}
               >
                 ›
-              </button>
+              </PlanButton>
             </div>
-            <div className={styles.target}>
-              <label htmlFor='hours'>Weekly target</label>
-              <div className={styles.step}>
-                <button
-                  type='button'
+            <div className='flex flex-wrap items-center gap-2 max-[38rem]:w-full max-[38rem]:justify-between'>
+              <PlanLabel htmlFor='hours'>Weekly target</PlanLabel>
+              <div className={stepper}>
+                <PlanButton
                   aria-label='Decrease weekly target'
                   disabled={target <= 1}
                   onClick={() => setTarget(Math.max(1, target - 5))}
                 >
                   −
-                </button>
+                </PlanButton>
                 <input
+                  className={`${field} w-16 appearance-[textfield] px-1 text-center text-base font-[650] [&::-webkit-inner-spin-button]:appearance-none`}
                   key={target}
                   id='hours'
                   type='number'
@@ -403,20 +425,20 @@ function ProgramPlan({
                   }}
                 />{' '}
                 h
-                <button
-                  type='button'
+                <PlanButton
                   aria-label='Increase weekly target'
                   disabled={target >= 168}
                   onClick={() => setTarget(Math.min(168, target + 5))}
                 >
                   +
-                </button>
+                </PlanButton>
               </div>
             </div>
             {Boolean(schedule?.terms.length) && (
-              <label className={styles.residency}>
+              <label className='flex min-w-0 flex-wrap items-center gap-2 text-sm/normal font-[550] text-st-muted max-[38rem]:w-full max-[38rem]:justify-between'>
                 Residency for estimates
-                <select
+                <PlanSelect
+                  className='w-auto px-3 text-base font-[550]'
                   name='residency'
                   autoComplete='off'
                   value={residency ?? ''}
@@ -432,65 +454,63 @@ function ProgramPlan({
                       {label}
                     </option>
                   ))}
-                </select>
+                </PlanSelect>
               </label>
             )}
           </div>
-          <p className={styles.feedback} role='status' aria-atomic='true'>
+          <p className={feedback} role='status' aria-atomic='true'>
             {message}
           </p>
-          <div className={styles.intro}>
-            <h3 ref={heading} tabIndex={-1}>
+          <div className='my-4 flex flex-wrap items-center justify-between gap-2 print:hidden'>
+            <h3
+              className='m-0 font-st-serif text-[clamp(1.5rem,3vw,1.875rem)] leading-[1.2] font-normal text-balance'
+              ref={heading}
+              tabIndex={-1}
+            >
               {course
                 ? `Compare ${course.code} · ${course.title}`
                 : `My ${year} plan`}
             </h3>
             {course ? (
               <>
-                <p>
+                <p className='m-0'>
                   {course.credits} credits · {courseHours(workloads[courseId])}
                   {existing && ` · Currently in ${getTermLabel(existing.term)}`}
                 </p>
                 {!residency && (
-                  <p className={styles.caption}>
+                  <p className='m-0 text-sm/normal text-st-muted'>
                     {schedule?.terms.length
                       ? 'Choose residency above to compare costs.'
                       : 'Pricing unavailable.'}
                   </p>
                 )}
-                <div className={styles.actions}>
-                  <button type='button' onClick={cancel}>
-                    Cancel comparison
-                  </button>
-                  <button
-                    type='button'
+                <div className={buttonRow}>
+                  <PlanButton onClick={cancel}>Cancel comparison</PlanButton>
+                  <PlanButton
                     aria-haspopup='dialog'
                     onClick={(event) =>
                       placement.setChoosing(event.currentTarget)
                     }
                   >
                     Choose exact position
-                  </button>
+                  </PlanButton>
                   {existing && (
                     <>
-                      <button
-                        type='button'
+                      <PlanButton
                         disabled={position <= 0}
                         aria-label={`Move ${course.code} up in ${getTermLabel(existing.term)}`}
                         onClick={() => moveWithin(-1)}
                       >
                         Move up
-                      </button>
-                      <button
-                        type='button'
+                      </PlanButton>
+                      <PlanButton
                         disabled={position >= siblings.length - 1}
                         aria-label={`Move ${course.code} down in ${getTermLabel(existing.term)}`}
                         onClick={() => moveWithin(1)}
                       >
                         Move down
-                      </button>
-                      <button
-                        type='button'
+                      </PlanButton>
+                      <PlanButton
                         onClick={() => {
                           change(
                             {
@@ -505,23 +525,22 @@ function ProgramPlan({
                         }}
                       >
                         Remove course
-                      </button>
+                      </PlanButton>
                     </>
                   )}
                 </div>
               </>
             ) : (
-              <div className={styles.actions}>
-                <button
-                  type='button'
+              <div className={buttonRow}>
+                <PlanButton
                   aria-pressed={!!placement.selection}
                   onClick={(event) => selectCourses(event.currentTarget)}
                 >
                   Select courses
-                </button>
-                <button type='button' onClick={() => browse()}>
+                </PlanButton>
+                <PlanButton onClick={() => browse()}>
                   Explore courses
-                </button>
+                </PlanButton>
               </div>
             )}
           </div>
@@ -552,7 +571,7 @@ function ProgramPlan({
             }}
           />
         </div>
-        <p className={styles.caption}>
+        <p className='m-0 text-sm/normal text-st-muted'>
           Weekly hours are student averages, not guarantees. Check the{' '}
           <a href='/schedule'>schedule</a> for offerings and{' '}
           <a href='/costs'>costs</a> for published rates.
@@ -562,13 +581,10 @@ function ProgramPlan({
           available={!!schedule?.terms.length}
           residency={residency}
         />
-        <div className={styles.tools}>
-          <button type='button' onClick={() => window.print()}>
-            Print plan
-          </button>
+        <div className='mt-3 flex flex-wrap items-center justify-end gap-2 print:hidden [&_button]:px-3'>
+          <PlanButton onClick={() => window.print()}>Print plan</PlanButton>
           {plan.items.length > 0 && (
-            <button
-              type='button'
+            <PlanButton
               onClick={() => {
                 if (
                   window.confirm(
@@ -585,7 +601,7 @@ function ProgramPlan({
               }}
             >
               Clear plan
-            </button>
+            </PlanButton>
           )}
         </div>
       </section>

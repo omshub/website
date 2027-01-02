@@ -5,8 +5,18 @@ import { programs, type Plan } from './_lib';
 import { currentPlan } from './storage';
 import type { GuestNotebook } from './useGuestNotebook';
 import type { PrivatePlans } from './usePrivatePlans';
-import styles from './planner.module.css';
-import shelf from './shelf.module.css';
+import {
+  field,
+  notice,
+  PlanButton,
+  PlanLabel,
+  PlanSelect,
+} from './PlannerControls';
+
+const row =
+  'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 *:min-w-0 *:max-w-full *:wrap-anywhere [&_button]:text-left [&_button]:whitespace-normal';
+const panelFrame =
+  'border-0 border-s-3 border-solid border-st-gold bg-st-surface p-3.5';
 
 type Panel = 'list' | 'create' | 'rename' | null;
 
@@ -17,11 +27,11 @@ function BrowserPlans({ guest }: { guest: GuestNotebook }) {
   const { copies, copy } = book;
   return (
     <>
-      <div className={shelf.row}>
+      <div className={row}>
         {copies?.length ? (
-          <label>
+          <PlanLabel>
             Browser plan
-            <select
+            <PlanSelect
               value={copy ?? ''}
               onChange={(event) => {
                 const value = event.currentTarget.value;
@@ -37,8 +47,8 @@ function BrowserPlans({ guest }: { guest: GuestNotebook }) {
                   Copy {index + 1} · {programs[plan.program].name}
                 </option>
               ))}
-            </select>
-          </label>
+            </PlanSelect>
+          </PlanLabel>
         ) : (
           <strong>Browser plan</strong>
         )}
@@ -51,8 +61,7 @@ function BrowserPlans({ guest }: { guest: GuestNotebook }) {
                 : 'Autosaves in this browser')}
         </span>
         {copies && copy !== undefined && (
-          <button
-            type='button'
+          <PlanButton
             onClick={() => {
               if (
                 window.confirm(
@@ -68,17 +77,16 @@ function BrowserPlans({ guest }: { guest: GuestNotebook }) {
             }}
           >
             Delete browser copy
-          </button>
+          </PlanButton>
         )}
       </div>
       {status !== 'ready' && (
-        <div className={styles.notice} role='alert'>
+        <div className={notice} role='alert'>
           {status === 'damaged' && (
             <>
               Some saved data couldn’t be read. Review the recovered courses in
               each program. The original data has not been overwritten.{' '}
-              <button
-                type='button'
+              <PlanButton
                 disabled={saving}
                 onClick={() => {
                   if (
@@ -90,15 +98,14 @@ function BrowserPlans({ guest }: { guest: GuestNotebook }) {
                 }}
               >
                 Save recovered plans
-              </button>
+              </PlanButton>
             </>
           )}
           {status === 'changed' && (
             <>
               Plans changed in another tab. The other copy has not been
               overwritten.{' '}
-              <button
-                type='button'
+              <PlanButton
                 disabled={saving}
                 onClick={() => {
                   if (
@@ -110,7 +117,7 @@ function BrowserPlans({ guest }: { guest: GuestNotebook }) {
                 }}
               >
                 Load browser plans
-              </button>
+              </PlanButton>
             </>
           )}
           {(status === 'unavailable' || status === 'tab') && (
@@ -118,23 +125,19 @@ function BrowserPlans({ guest }: { guest: GuestNotebook }) {
               {status === 'tab'
                 ? 'Saved only in this tab. Closing it can erase your changes.'
                 : 'Browser storage is unavailable.'}{' '}
-              <button
-                type='button'
-                disabled={saving}
-                onClick={() => write(book)}
-              >
+              <PlanButton disabled={saving} onClick={() => write(book)}>
                 Retry saving
-              </button>
+              </PlanButton>
             </>
           )}
           {status !== 'tab' && (
-            <p>
+            <p className='m-0'>
               Changes are in memory only. Print a copy before leaving this page.
             </p>
           )}
-          <button type='button' onClick={() => window.print()}>
+          <PlanButton onClick={() => window.print()}>
             Print this program
-          </button>
+          </PlanButton>
         </div>
       )}
     </>
@@ -155,7 +158,7 @@ function NamePlan({
   const creating = mode === 'create';
   return (
     <form
-      className={shelf.form}
+      className={panelFrame}
       onSubmit={(event) => {
         event.preventDefault();
         const name = new FormData(event.currentTarget).get('planName');
@@ -165,16 +168,17 @@ function NamePlan({
       }}
     >
       {creating && (
-        <p>
+        <p className='m-0 mb-2 max-w-[75ch]'>
           Save this program, courses, completion, shortlist and weekly target to
           your account. Edits to the private copy will sync across devices. Your
           browser plan stays here.
         </p>
       )}
-      <div className={shelf.row}>
-        <label>
+      <div className={`${row} mt-2 items-end!`}>
+        <PlanLabel>
           Plan name
           <input
+            className={`${field} px-3 text-base font-[550]`}
             type='text'
             name='planName'
             autoComplete='off'
@@ -184,17 +188,18 @@ function NamePlan({
             title='Enter a name, not just spaces'
             defaultValue={creating ? '' : profile.active?.name}
           />
-        </label>
-        <button
-          className={styles.primary}
+        </PlanLabel>
+        <PlanButton
+          primary
+          className='px-5!'
           type='submit'
           disabled={profile.busy || (!creating && profile.unsaved)}
         >
           {creating ? 'Create private plan' : 'Save name'}
-        </button>
-        <button type='button' disabled={profile.busy} onClick={close}>
+        </PlanButton>
+        <PlanButton disabled={profile.busy} onClick={close}>
           Cancel
-        </button>
+        </PlanButton>
       </div>
     </form>
   );
@@ -233,10 +238,14 @@ export default function PlanShelf({
   if (!guest.session) return null;
   const plan = active?.plan ?? currentPlan(guest.session.book);
   return (
-    <section id='saved' aria-label='Plan storage' className={shelf.shelf}>
-      <div className={shelf.bar}>
+    <section
+      id='saved'
+      aria-label='Plan storage'
+      className='mb-2 flex scroll-mt-20 flex-wrap items-center gap-x-4 gap-y-1 text-sm/normal text-st-muted print:hidden [&_strong]:text-st-ink [&>:not(:first-child,details)]:basis-full'
+    >
+      <div className='flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-2 gap-y-1'>
         {active ? (
-          <div className={shelf.row}>
+          <div className={row}>
             <strong>Private · {active.name}</strong>
             <span aria-live='polite'>
               {active.state === 'saved'
@@ -250,14 +259,13 @@ export default function PlanShelf({
           <BrowserPlans guest={guest} />
         )}
         {account && (
-          <div className={shelf.row}>
+          <div className={row}>
             {active && (
-              <button type='button' disabled={busy} onClick={profile.leave}>
+              <PlanButton disabled={busy} onClick={profile.leave}>
                 Browser plan
-              </button>
+              </PlanButton>
             )}
-            <button
-              type='button'
+            <PlanButton
               disabled={busy}
               aria-expanded={panel === 'list'}
               onClick={() => {
@@ -269,15 +277,14 @@ export default function PlanShelf({
               }}
             >
               My plans
-            </button>
-            <button
-              type='button'
+            </PlanButton>
+            <PlanButton
               disabled={busy || !!plan.study}
               aria-expanded={panel === 'create'}
               onClick={() => setPanel('create')}
             >
               Save a private copy
-            </button>
+            </PlanButton>
             {plan.study && (
               <span>
                 Private copies don’t support start, pace, course goals or
@@ -286,20 +293,18 @@ export default function PlanShelf({
             )}
             {active && (
               <>
-                <button
-                  type='button'
+                <PlanButton
                   disabled={busy || profile.unsaved}
                   onClick={() => setPanel('rename')}
                 >
                   Rename
-                </button>
-                <button
-                  type='button'
+                </PlanButton>
+                <PlanButton
                   disabled={busy || profile.unsaved}
                   onClick={profile.remove}
                 >
                   Delete
-                </button>
+                </PlanButton>
               </>
             )}
           </div>
@@ -314,14 +319,12 @@ export default function PlanShelf({
         )}
       </div>
       {active && !busy && profile.unsaved && (
-        <div className={styles.notice} role='alert'>
+        <div className={notice} role='alert'>
           {active.state === 'failed' ? (
             <>
               Changes are in memory only. Keep this tab open and retry when
               private plans are available.{' '}
-              <button type='button' onClick={profile.retry}>
-                Retry saving
-              </button>
+              <PlanButton onClick={profile.retry}>Retry saving</PlanButton>
             </>
           ) : active.state === 'deleted' ? (
             'This private plan was deleted elsewhere. Save a private copy to keep these changes.'
@@ -329,55 +332,44 @@ export default function PlanShelf({
             <>
               This private plan changed elsewhere. Save a private copy to keep
               your edits or load the latest version.{' '}
-              <button
-                type='button'
-                onClick={() => void profile.open(active.id)}
-              >
+              <PlanButton onClick={() => void profile.open(active.id)}>
                 Load latest version
-              </button>
+              </PlanButton>
             </>
           )}
         </div>
       )}
       {error && (
-        <p className={styles.notice} role='alert'>
+        <p className={`${notice} mx-0 mt-0`} role='alert'>
           {error}
         </p>
       )}
       {action && (
-        <p aria-live='polite'>
+        <p className='m-0' aria-live='polite'>
           {action === 'list' || action === 'open'
             ? 'Loading private plans…'
             : 'Saving changes…'}
         </p>
       )}
       {account && panel === 'list' && (
-        <div className={shelf.list}>
-          <div className={shelf.row}>
+        <div className={panelFrame}>
+          <div className={row}>
             <strong>Private plans</strong>
-            <button
-              type='button'
-              disabled={busy}
-              onClick={() => void refresh()}
-            >
+            <PlanButton disabled={busy} onClick={() => void refresh()}>
               Refresh list
-            </button>
+            </PlanButton>
           </div>
           {plans?.length === 0 && (
-            <p>
+            <p className='m-0'>
               No private plans yet. Save a private copy of this program to
               start.
             </p>
           )}
           {plans?.map(({ id, name, updatedAt }) => (
-            <div key={id} className={shelf.row}>
-              <button
-                type='button'
-                disabled={busy}
-                onClick={() => void profile.open(id)}
-              >
+            <div key={id} className={row}>
+              <PlanButton disabled={busy} onClick={() => void profile.open(id)}>
                 Open {name}
-              </button>
+              </PlanButton>
               <time dateTime={updatedAt}>
                 {new Date(updatedAt).toLocaleString()}
               </time>
@@ -395,8 +387,10 @@ export default function PlanShelf({
             close={() => setPanel(null)}
           />
         )}
-      <details className={shelf.help}>
-        <summary>Where is my plan saved?</summary>
+      <details className='open:basis-full [&_p]:m-0 [&_p]:mb-2 [&_p]:max-w-[75ch]'>
+        <summary className='min-h-[44px] w-fit cursor-pointer touch-manipulation py-2.5 text-st-link hover:bg-st-subtle'>
+          Where is my plan saved?
+        </summary>
         <p>
           Browser plans stay on this device, even after sign-out. Anyone using
           this browser can see them. Clearing site data removes them. Signing in

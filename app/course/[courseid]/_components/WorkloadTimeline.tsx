@@ -11,7 +11,6 @@ import {
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import type { SurveyTimeline } from './historicalWorkload';
 import type { WorkloadReports } from '@/lib/supabase/publicReviews';
-import styles from './WorkloadTimeline.module.css';
 
 type TimelineProps = SurveyTimeline & {
   review: { hours: string; count: number } | null;
@@ -20,6 +19,13 @@ type TimelineProps = SurveyTimeline & {
 const seasons = ['Spring', 'Summer', 'Fall'];
 const minColumnWidth = 64;
 const plotHeight = 216;
+
+const timelineButton =
+  'cursor-pointer touch-manipulation p-0 [font:inherit] text-(--sea) focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-(--sea) not-aria-disabled:hover:bg-(--sea)/10';
+const arrowButton = `${timelineButton} grid size-[44px] place-items-center rounded-lg border border-solid border-current bg-(--paper) aria-disabled:cursor-default aria-disabled:border-(--guide) aria-disabled:bg-transparent aria-disabled:text-(--muted)`;
+const legendLabel =
+  'mb-[0.2rem] flex items-center gap-1.5 text-[0.9375rem] @max-[24rem]:text-[0.875rem] @max-[18rem]:gap-1 @max-[18rem]:text-[0.8125rem]';
+const selectionRow = 'col-span-full flex items-center justify-between gap-2';
 
 function semester(slot: number) {
   return `${seasons[slot % 3]} ${Math.floor(slot / 3)}`;
@@ -80,7 +86,12 @@ const ReportDots = memo(function ReportDots({
   const required = 12 + Math.floor(previous.length / 2) * 2 * spacing;
   const width = Math.ceil(required / columnWidth) * columnWidth;
   return (
-    <svg width={width} height={plotHeight} aria-hidden='true'>
+    <svg
+      className='relative z-2 mx-auto block overflow-visible fill-(--figure) forced-colors:fill-[CanvasText]'
+      width={width}
+      height={plotHeight}
+      aria-hidden='true'
+    >
       {dots.map(({ offset, y }, i) => (
         <circle key={i} cx={width / 2 + offset * spacing} cy={y} r={radius} />
       ))}
@@ -136,11 +147,12 @@ function Arrows({
   const label = verified ? 'verified semester' : 'semester with data';
   return (
     <div
-      className={styles.arrows}
+      className='flex gap-2'
       onKeyDown={(event) => navigate(event, targets, select)}
     >
       <button
         type='button'
+        className={arrowButton}
         aria-label={`Previous ${label}`}
         aria-disabled={previous === undefined}
         onClick={() => previous !== undefined && select(previous)}
@@ -149,6 +161,7 @@ function Arrows({
       </button>
       <button
         type='button'
+        className={arrowButton}
         aria-label={`Next ${label}`}
         aria-disabled={next === undefined}
         onClick={() => next !== undefined && select(next)}
@@ -227,16 +240,21 @@ export default function WorkloadTimeline({
 
   return (
     <div
-      className={styles.timeline}
+      className='@container [--plot-height:216px] [--paper:var(--mantine-color-body)] dark:[--paper:#142932]'
       role='group'
       aria-label='Weekly workload by semester'
     >
-      <div className={styles.legend}>
-        <div className={styles.reviews}>
-          <b>OMSHub reports</b>
+      <div className='mt-3.5 flex flex-wrap justify-between gap-3 text-[0.8125rem] @max-[18rem]:gap-1.5 @max-[18rem]:text-[0.75rem]'>
+        <div>
+          <b
+            className={`${legendLabel} text-(--figure) before:size-2.5 before:rounded-full before:bg-current`}
+          >
+            OMSHub reports
+          </b>
           {review ? (
             <>
-              <strong>{review.hours} h/wk</strong> avg.
+              <strong className='text-(--figure)'>{review.hours} h/wk</strong>{' '}
+              avg.
               <br />
               {review.count} {review.count === 1 ? 'review' : 'reviews'}
             </>
@@ -248,39 +266,42 @@ export default function WorkloadTimeline({
             `${count} ${count === 1 ? 'report' : 'reports'}`
           )}
         </div>
-        <div className={styles.survey}>
-          <b>{single ? 'CIOS reading' : 'CIOS average'}</b>
-          <strong>{averageHours} h/wk</strong>
+        <div className='text-right'>
+          <b
+            className={`${legendLabel} justify-end text-(--sea) before:w-5 before:border-0 before:border-t-2 before:border-dashed @max-[18rem]:before:w-3.5`}
+          >
+            {single ? 'CIOS reading' : 'CIOS average'}
+          </b>
+          <strong className='text-(--sea)'>{averageHours} h/wk</strong>
           <br />
           {single ? terms[0].term : `Across ${terms.length} semesters`}
         </div>
       </div>
-      <div className={styles.chart}>
+      <div className='mt-2 mb-1 grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-[0.8125rem]'>
         <div
-          className={styles.axis}
+          className='mt-4 flex h-(--plot-height) flex-col items-end justify-between leading-[0]'
           aria-hidden='true'
-          style={{ height: plotHeight }}
         >
           {ticks.map((tick) => (
             <span key={tick}>{tick}</span>
           ))}
         </div>
         <div
-          className={styles.viewport}
+          className='snap-x snap-mandatory overflow-x-auto pt-4 pb-1 [scrollbar-width:thin]'
           ref={viewport}
           tabIndex={-1}
           onKeyDown={(event) => navigate(event, available, focusSemester)}
         >
-          <div className={styles.plot}>
+          <div className='relative flex w-max min-w-full text-center'>
             {ticks.map((tick) => (
               <span
                 key={tick}
-                className={styles.guide}
+                className='pointer-events-none absolute w-full border-0 border-t border-solid border-(--guide)'
                 style={{ top: plotHeight * (1 - tick / top) }}
               />
             ))}
             <span
-              className={styles.average}
+              className='pointer-events-none absolute z-1 w-full -translate-y-1/2 border-0 border-t-2 border-dashed border-(--sea)'
               style={{ top: plotHeight * (1 - Number(averageHours) / top) }}
             />
             {columns.map((slot) => {
@@ -288,7 +309,7 @@ export default function WorkloadTimeline({
               const points = reports?.[slot];
               const active = selected === slot;
               const label = (
-                <span className={styles.label} aria-hidden='true'>
+                <span className='block pt-3 pb-1.5' aria-hidden='true'>
                   {seasons[slot % 3]}
                   <br />
                   {Math.floor(slot / 3)}
@@ -298,8 +319,8 @@ export default function WorkloadTimeline({
                 return (
                   <span
                     key={slot}
-                    className={styles.gap}
-                    style={{ paddingTop: plotHeight, minWidth: columnWidth }}
+                    className='relative flex-[1_0_auto] snap-start bg-[repeating-linear-gradient(-45deg,transparent_0_5px,var(--guide)_5px_7px)] pt-(--plot-height) *:bg-(--paper)'
+                    style={{ minWidth: columnWidth }}
                   >
                     {label}
                   </span>
@@ -312,16 +333,14 @@ export default function WorkloadTimeline({
                   key={slot}
                   type='button'
                   ref={active ? current : null}
+                  className={`${timelineButton} relative flex-[1_0_auto] snap-start border-0 bg-transparent aria-pressed:bg-(--sea)/9 aria-pressed:font-bold aria-pressed:shadow-[inset_0_-3px_var(--sea)] forced-colors:aria-pressed:outline-3 forced-colors:aria-pressed:-outline-offset-3 forced-colors:aria-pressed:outline-[Highlight]`}
                   style={{ minWidth: columnWidth }}
                   aria-pressed={active}
                   aria-label={name}
                   tabIndex={active ? 0 : -1}
                   onClick={() => select(slot)}
                 >
-                  <span
-                    className={styles.points}
-                    style={{ height: plotHeight }}
-                  >
+                  <span className='block h-(--plot-height) shadow-[inset_1px_0_var(--guide)]'>
                     {points && (
                       <ReportDots
                         readings={points}
@@ -338,30 +357,40 @@ export default function WorkloadTimeline({
         </div>
       </div>
       {overflow && (
-        <div className={styles.range}>
+        <div className='mt-2 mb-3 text-center text-[0.8125rem]'>
           Scroll through {semester(available.first)} –{' '}
           {semester(available.last)}
         </div>
       )}
-      <div className={styles.selection}>
-        <div className={styles.row}>
-          <b>{semester(selected)}</b>
+      <div className='grid grid-cols-1 items-center gap-x-3 gap-y-1.5 rounded-[0.625rem] bg-[#e7f5f3] p-3.5 dark:bg-[#183c42] @max-[24rem]:gap-x-2 @max-[24rem]:p-2.5'>
+        <div className={selectionRow}>
+          <b className='text-[1rem] text-(--ink)'>{semester(selected)}</b>
           {hasExtraTerms && (
             <Arrows targets={available} select={select} verified={false} />
           )}
         </div>
-        <div role='status' aria-label='Selected semester' aria-atomic='true'>
-          <span className={styles.srOnly}>{semester(selected)}</span>
+        <div
+          className='grid gap-1.5'
+          role='status'
+          aria-label='Selected semester'
+          aria-atomic='true'
+        >
+          <span className='sr-only'>{semester(selected)}</span>
           {readings ? (
             <>
-              <strong>
+              <strong className='text-(--figure)'>
                 {total} OMSHub {total === 1 ? 'report' : 'reports'} (h/wk)
               </strong>
-              <ul className={styles.distribution}>
+              <ul className='m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-(--ink)'>
                 {readings.map(([hours, n]) => (
-                  <li key={hours}>
+                  <li key={hours} className='wrap-anywhere'>
                     {hours}
-                    {n > 1 && <span> × {n}</span>}
+                    {n > 1 && (
+                      <span className='whitespace-nowrap text-(--figure)'>
+                        {' '}
+                        × {n}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -373,10 +402,14 @@ export default function WorkloadTimeline({
                 : 'No OMSHub workload reports.'}
             </div>
           )}
-          <div className={styles.detail}>
+          <div className='mt-1 border-0 border-t border-solid border-(--guide) pt-2 text-(--ink)'>
             {survey ? (
               <>
-                {!single && <strong>CIOS · {survey.hours} h/wk</strong>}
+                {!single && (
+                  <strong className='block text-[1rem] text-(--sea)'>
+                    CIOS · {survey.hours} h/wk
+                  </strong>
+                )}
                 <span>
                   {single && 'CIOS '}Section {survey.section},{' '}
                   {survey.responses}{' '}
@@ -389,7 +422,7 @@ export default function WorkloadTimeline({
           </div>
         </div>
         {!single && (
-          <div className={styles.row}>
+          <div className={selectionRow}>
             <span>
               {survey
                 ? `CIOS · ${terms.indexOf(survey) + 1} of ${terms.length}`

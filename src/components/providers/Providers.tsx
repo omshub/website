@@ -64,7 +64,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           </MenuContextProvider>
           <main
             data-student-resource={studentResource || undefined}
-            style={{ minHeight: 'calc(100vh - 200px)' }}
+            className='min-h-[calc(100vh-200px)]'
           >
             {children}
           </main>

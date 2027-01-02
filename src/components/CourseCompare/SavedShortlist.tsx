@@ -2,10 +2,15 @@
 
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { IconAlertCircle } from '@tabler/icons-react';
 import { COMPARE_MAX_COURSES } from '@/lib/compareSelection';
 import type { CompareCourseOption } from '@/lib/courseCompare';
-import styles from './CourseCompare.module.css';
+import {
+  CompareAction,
+  CompareBadge,
+  CompareNote,
+  CompareNotice,
+  ComparePanel,
+} from './CompareControls';
 
 interface SavedShortlistProps {
   catalog: readonly CompareCourseOption[];
@@ -64,97 +69,79 @@ export default function SavedShortlist({
   }
 
   return (
-    <section
-      className={styles.panel}
-      aria-labelledby='saved-shortlist-title'
+    <ComparePanel
+      titleId='saved-shortlist-title'
+      title='Saved shortlist'
       data-saved-shortlist
-    >
-      <div className={styles.panelHeader}>
-        <h2 className={styles.sectionTitle} id='saved-shortlist-title'>
-          Saved shortlist
-        </h2>
-        <span
-          className={styles.badge}
-          data-saved-count
-          role='status'
-          aria-live='polite'
-        >
+      aside={
+        <CompareBadge data-saved-count role='status' aria-live='polite'>
           {hydrated ? savedIds.length : 0} saved
-        </span>
-      </div>
-      <p className={styles.muted}>
+        </CompareBadge>
+      }
+    >
+      <CompareNote>
         Saved only in this browser. Shared links never change this list.
-      </p>
+      </CompareNote>
 
       {!hydrated ? (
-        <p className={styles.muted} data-saved-loading>
-          Loading saved shortlist…
-        </p>
+        <CompareNote data-saved-loading>Loading saved shortlist…</CompareNote>
       ) : (
         <>
           {!storageAvailable && (
-            <div
-              className={`${styles.alert} ${styles.error}`}
-              role='status'
-              data-saved-storage-unavailable
-            >
-              <IconAlertCircle size={18} aria-hidden />
-              <span>
-                Shortlist storage is unavailable in this browser. Saved changes
-                stay only until you reload this page.
-              </span>
-            </div>
+            <CompareNotice data-saved-storage-unavailable>
+              Shortlist storage is unavailable in this browser. Saved changes
+              stay only until you reload this page.
+            </CompareNotice>
           )}
 
           {savedIds.length === 0 ? (
-            <p className={styles.muted} data-saved-empty>
+            <CompareNote data-saved-empty>
               No saved courses yet. Use Save to shortlist on a compared course
               or bookmark a course page.
-            </p>
+            </CompareNote>
           ) : (
-            <ul className={styles.savedList}>
+            <ul className='m-0 mt-3 grid list-none gap-2 p-0'>
               {savedIds.map((courseId) => {
                 const course = catalogById.get(courseId);
                 const inComparison = selection.includes(courseId);
                 return (
                   <li
                     key={courseId}
-                    className={styles.savedItem}
+                    className='flex flex-wrap items-center justify-between gap-2 rounded-md border border-solid border-st-line bg-st-canvas px-3 py-2'
                     data-saved-course={courseId}
                   >
-                    <div className={styles.savedCourse}>
+                    <div className='min-w-0'>
                       {course ? (
                         <Link
                           href={`/course/${courseId}`}
                           prefetch={false}
-                          className={styles.savedCourseName}
+                          className='block text-[0.875rem] font-semibold text-st-link underline-offset-[0.18em]'
                         >
                           {course.name}
                         </Link>
                       ) : (
-                        <span className={styles.savedCourseName}>
+                        <span className='block'>
                           {courseId} (unavailable course)
                         </span>
                       )}
-                      <span className={styles.savedCourseId}>{courseId}</span>
+                      <span className='block text-[0.75rem] text-st-muted'>
+                        {courseId}
+                      </span>
                     </div>
-                    <div className={styles.savedActions}>
+                    <div className='flex flex-wrap items-center gap-1.5'>
                       {inComparison ? (
-                        <span className={styles.badge}>In comparison</span>
+                        <CompareBadge>In comparison</CompareBadge>
                       ) : course ? (
-                        <button
-                          type='button'
-                          className={`${styles.button} ${styles.primary}`}
+                        <CompareAction
                           disabled={atMax}
                           aria-label={`Add ${courseId} from saved shortlist to comparison`}
                           onClick={() => onAddToCompare(courseId)}
                         >
                           Add to compare
-                        </button>
+                        </CompareAction>
                       ) : null}
-                      <button
-                        type='button'
-                        className={`${styles.button} ${styles.savedAction}`}
+                      <CompareAction
+                        variant='remove'
                         aria-label={`Remove ${courseId} from saved shortlist`}
                         ref={(element) => {
                           if (element) {
@@ -166,7 +153,7 @@ export default function SavedShortlist({
                         onClick={() => handleRemoveSaved(courseId)}
                       >
                         Remove
-                      </button>
+                      </CompareAction>
                     </div>
                   </li>
                 );
@@ -178,12 +165,12 @@ export default function SavedShortlist({
               (courseId) =>
                 catalogById.has(courseId) && !selection.includes(courseId),
             ) && (
-              <p className={styles.muted}>
+              <CompareNote>
                 Remove a course from the comparison to add another.
-              </p>
+              </CompareNote>
             )}
         </>
       )}
-    </section>
+    </ComparePanel>
   );
 }

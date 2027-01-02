@@ -47,10 +47,8 @@ export const DesktopView: Story = {
 export const WithPageContent: Story = {
   decorators: [
     (Story) => (
-      <div
-        style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}
-      >
-        <div style={{ flex: 1, padding: '40px' }}>
+      <div className='flex min-h-screen flex-col'>
+        <div className='flex-1 p-10'>
           <h1>Page Content</h1>
           <p>
             This demonstrates how the footer appears at the bottom of a page.

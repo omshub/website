@@ -59,14 +59,9 @@ function CrnButton({
               <IconCopy size={14} />
             )
           }
-          styles={{
-            root: {
-              color: '#ffffff',
-              padding: '4px 6px',
-              height: 'auto',
-              minHeight: 32,
-            },
-            label: { fontWeight: 600 },
+          classNames={{
+            root: 'h-auto min-h-8 px-1.5 py-1 text-white',
+            label: 'font-semibold',
           }}
         >
           {showSection && (

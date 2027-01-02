@@ -83,7 +83,11 @@ function Workspace({
 }: AccountProps & { profile: PrivatePlans }) {
   useEffect(guest.activate, [guest.activate]);
   if (!guest.session) {
-    return <p>Enable JavaScript to build and save a plan in this browser.</p>;
+    return (
+      <p className='m-0'>
+        Enable JavaScript to build and save a plan in this browser.
+      </p>
+    );
   }
   const { book } = guest.session;
   const { active } = profile;

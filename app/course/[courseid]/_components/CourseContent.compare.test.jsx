@@ -11,6 +11,7 @@ import {
   PUBLISHED_INDEX_STORAGE_KEY,
   resetCourseDataForTests,
 } from '@/lib/courseData';
+import { loadUtilities } from '@/lib/testUtilities';
 import CourseContent from './CourseContent';
 
 jest.mock('@/context/AuthContext', () => ({
@@ -109,6 +110,10 @@ function show(props = {}) {
     </MantineProvider>,
   );
 }
+
+beforeAll(async () => {
+  await loadUtilities();
+});
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/course/CS-6200');
@@ -628,7 +633,7 @@ it('keeps robots metadata aligned with URL visibility through transitions and hi
 
 it('restores focus to the Compare button below the sticky header with minimal scrolling', async () => {
   const header = document.createElement('header');
-  header.style.position = 'sticky';
+  header.className = 'sticky';
   header.getBoundingClientRect = () => ({
     top: 0,
     bottom: 56,

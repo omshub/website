@@ -49,6 +49,25 @@ over the network.
 - See [optional development tools](docs/development.md#app-commands) for
   debugging, formatting, production previews, and hosted sign-in.
 
+### UI rules for contributors and coding agents
+
+- Reuse [React components](src/components) before adding new ones. Use Mantine
+  for controls such as `Button`, `Select`, and `Drawer`. Set shared defaults
+  in the [Mantine theme](src/components/providers/MantineProvider.tsx).
+- Use Tailwind utilities for layout, breakpoints, and visual states. For example,
+  use `className="grid gap-4 md:grid-cols-2"` for a responsive pair of fields.
+  Use complete class names so Tailwind can detect them at build time.
+- Keep [the Tailwind entry point](app/tailwind.css) for framework imports,
+  tokens, and variants. Do not add CSS modules, custom selectors, `<style>`
+  blocks, or static inline styles. Use inline values only for data that changes
+  at runtime, such as a chart point's position.
+- Check keyboard focus, light and dark themes, and narrow screens in a browser.
+  For printable pages, also check print preview.
+
+Run `pnpm check:ui` to check the repository for stylesheets, custom CSS rules,
+`<style>` blocks, and static JSX styles. The pre-commit hook checks staged
+files. CI checks the full repository, even when a commit skips the hook.
+
 ## Resources
 
 [Contact our team!](mailto:gt.omshub@gmail.com)
@@ -67,6 +86,7 @@ over the network.
 ## Tech stack
 
 The site uses TypeScript, the [Next.js App Router](https://nextjs.org/),
-[Mantine](https://mantine.dev/), and [Supabase](https://supabase.com/).
+[Mantine](https://mantine.dev/), [Tailwind CSS](https://tailwindcss.com/),
+and [Supabase](https://supabase.com/).
 See the [service architecture](ARCHITECTURE.md) for how Vercel serves the
 site and where to request access.

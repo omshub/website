@@ -8,7 +8,6 @@ import {
 } from '@/lib/supabase/publicReviews';
 import { isRecord } from '@/lib/typeGuards';
 import { productionProjectSha256, sectionsSha256 } from './ciosRelease';
-import styles from './historicalWorkload.module.css';
 import WorkloadReading from './WorkloadReading';
 
 const seasons = ['Spring', 'Summer', 'Fall'];
@@ -196,7 +195,10 @@ export async function historicalWorkload(
             <WorkloadReading
               label={
                 <>
-                  CIOS <span>{single.term}</span>
+                  CIOS{' '}
+                  <span className='ml-1 font-normal whitespace-nowrap'>
+                    {single.term}
+                  </span>
                 </>
               }
               hours={single.hours}
@@ -204,11 +206,17 @@ export async function historicalWorkload(
               1 semester: Section {single.section}, {single.responses}{' '}
               {single.responses === 1 ? 'response' : 'responses'}
             </WorkloadReading>
-            <div className={styles.scale} aria-hidden='true'>
+            <div
+              className='mt-1.25 grid grid-cols-[1fr_1fr_1fr_0] text-[0.75rem] [counter-reset:tick]'
+              aria-hidden='true'
+            >
               <span>0</span>
-              <span />
-              <span />
-              <span />
+              {[1, 2, 3].map((tick) => (
+                <span
+                  key={tick}
+                  className='w-max -translate-x-1/2 [counter-increment:tick_calc(var(--hours)/3)] before:content-[counter(tick)] last:-translate-x-full'
+                />
+              ))}
             </div>
           </>
         )}

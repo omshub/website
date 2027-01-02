@@ -18,10 +18,7 @@ export default function PageIntro({
   return (
     <Box
       py='xl'
-      style={{
-        background: `linear-gradient(135deg, ${GT_COLORS.navy} 0%, #001a30 100%)`,
-        borderBottom: `3px solid ${GT_COLORS.techGold}`,
-      }}
+      className='border-0 border-b-[3px] border-solid border-(--mantine-color-techGold-5) bg-linear-135/srgb from-(--mantine-color-navy-5) to-[#001a30]'
     >
       <Container size='lg'>
         <Stack align='center' gap='md' ta='center' mb={children ? 'xl' : 0}>
@@ -29,14 +26,14 @@ export default function PageIntro({
             size='lg'
             variant='gradient'
             gradient={{ from: GT_COLORS.techGold, to: GT_COLORS.buzzGold }}
-            style={{ color: GT_COLORS.navy }}
+            className='text-(color:--mantine-color-navy-5)'
           >
             {badge}
           </Badge>
-          <Title order={1} c='white' fw={700} style={{ textWrap: 'balance' }}>
+          <Title order={1} c='white' fw={700} className='text-balance'>
             {title}
           </Title>
-          <Text c='white' size='lg' maw={600} style={{ textWrap: 'pretty' }}>
+          <Text c='white' size='lg' maw={600} className='text-pretty'>
             {description}
           </Text>
         </Stack>

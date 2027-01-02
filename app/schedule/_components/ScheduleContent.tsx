@@ -48,11 +48,15 @@ import {
 import { GT_COLORS } from '@/lib/theme';
 import {
   compareMetric,
+  courseLinkClass,
   Difficulty,
   Rating,
+  TableFrame,
   TableHeader,
+  tableHeadClass,
   Workload,
 } from '../../_components/CourseTableCells';
+import HeroStat from '../../_components/HeroStat';
 import PageIntro from '../../_components/PageIntro';
 import PageState from '../../_components/PageState';
 import {
@@ -86,14 +90,6 @@ import {
   getTermLabel,
   type SemesterOption,
 } from '../_lib/semesters';
-import {
-  courseLinkColor,
-  getSharedTablePaperProps,
-  sharedTableBorderColor,
-  sharedTableHeaderBackground,
-  sharedTableHeaderBorderColor,
-  sharedTableHeaderHeight,
-} from '../../_components/tableStyles';
 
 // Decode HTML entities from API data
 function decodeHtmlEntities(text: string): string {
@@ -179,13 +175,6 @@ interface CourseSection {
   numReviews?: number;
 }
 
-interface StatCardProps {
-  icon: React.ReactNode;
-  value: string | number;
-  label: string;
-  color: string;
-}
-
 interface GroupedScheduleSections {
   all: CourseSection[];
   core: CourseSection[];
@@ -214,7 +203,8 @@ function hasMissingOffering(
       !Object.hasOwn(previous, id) &&
       (!catalog || (catalog[id] && !catalog[id].isDeprecated)) &&
       isScheduleOffering(id, snapshot.courses[id])
-    ) return true;
+    )
+      return true;
   }
   return false;
 }
@@ -263,16 +253,6 @@ export function buildScheduleSections(
   return combinedSections;
 }
 
-const scheduleTableHeaderHeight = sharedTableHeaderHeight;
-const currentScheduleTableColumns =
-  '100px 100px minmax(250px, 2fr) minmax(120px, 1fr) 90px 85px 75px 120px 75px';
-const historicalScheduleTableColumns =
-  '100px minmax(250px, 2fr) minmax(120px, 1fr) 90px 85px 75px 120px 75px';
-
-export function getScheduleTablePaperProps() {
-  return getSharedTablePaperProps();
-}
-
 export function getGroupedScheduleSections(
   filteredSections: CourseSection[],
   selectedSpec: Specialization | null,
@@ -311,42 +291,6 @@ export function getDisplayedScheduleSections(
     ...(groupedSections.electives || []),
     ...(groupedSections.freeElectives || []),
   ];
-}
-
-function StatCard({ icon, value, label, color }: StatCardProps) {
-  return (
-    <Paper
-      p='lg'
-      radius='md'
-      style={{
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
-        backdropFilter: 'blur(10px)',
-        border: '1px solid rgba(255, 255, 255, 0.15)',
-        overflow: 'hidden' /* Prevent overflow */,
-        position: 'relative' /* Contain stacking context */,
-      }}
-    >
-      <Group gap='md'>
-        <ThemeIcon
-          size={48}
-          radius='md'
-          variant='light'
-          color={color}
-          style={{ backgroundColor: 'rgba(255,255,255,0.15)' }}
-        >
-          {icon}
-        </ThemeIcon>
-        <div>
-          <Text size='xl' fw={700} c='white' lh={1}>
-            {value}
-          </Text>
-          <Text size='sm' c='white' style={{ opacity: 0.8 }} fw={500}>
-            {label}
-          </Text>
-        </div>
-      </Group>
-    </Paper>
-  );
 }
 
 // Score function for alias-priority search
@@ -795,7 +739,8 @@ export default function ScheduleContent({
     return watchSchedule({
       snapshot: schedule?.snapshot ?? { term: activeSemester },
       currentOrUpcoming: activeSemester >= initialActiveSemester,
-      initialFilters: schedule?.snapshot === initialSnapshot ? filtersRef.current : null,
+      initialFilters:
+        schedule?.snapshot === initialSnapshot ? filtersRef.current : null,
       onStale: () => setStale(true),
       async onFresh(index, snapshot, signal) {
         const current = snapshot ?? schedule?.snapshot;
@@ -814,9 +759,11 @@ export default function ScheduleContent({
         if (
           snapshot ||
           !previous ||
-          (metadata !== previous && hasMissingOffering(current, previous, metadata))
+          (metadata !== previous &&
+            hasMissingOffering(current, previous, metadata))
         ) {
-          if (metadata !== previous) catalogPromiseRef.current = Promise.resolve(metadata);
+          if (metadata !== previous)
+            catalogPromiseRef.current = Promise.resolve(metadata);
           const statsByCourse =
             schedule?.statsByCourse ??
             (process.env.browserCourseData === 'true'
@@ -961,21 +908,6 @@ export default function ScheduleContent({
   const uniqueCourses = new Set(safeSections.map((s) => s.courseId)).size;
   const hasScheduleData = dataState === 'ready';
 
-  // Accessible text colors (5:1+ contrast on white)
-  const getEnrollmentColor = (enrolled: number, capacity: number) => {
-    const ratio = enrolled / capacity;
-    if (ratio >= 0.9) return '#c92a2a'; // Dark red (accessible)
-    if (ratio >= 0.7) return '#7a5d00'; // Dark amber (5.2:1 on white)
-    return '#256029'; // Dark green (accessible)
-  };
-
-  const getEnrollmentBadgeColor = (enrolled: number, capacity: number) => {
-    const ratio = enrolled / capacity;
-    if (ratio >= 0.9) return 'red';
-    if (ratio >= 0.7) return 'orange';
-    return 'green';
-  };
-
   // Get registration status based on enrollment data
   const getRegistrationStatus = (section: CourseSection) => {
     const { seatsAvailable, capacity, waitlist } = section;
@@ -984,7 +916,7 @@ export default function ScheduleContent({
     if (waitlist > 0) {
       return {
         status: 'Waitlist',
-        color: GT_COLORS.newHorizon,
+        tone: 'bg-(--mantine-color-newHorizon-5) text-white',
         description: `${waitlist} on waitlist`,
       };
     }
@@ -993,7 +925,7 @@ export default function ScheduleContent({
     if (seatsAvailable <= 0) {
       return {
         status: 'Closed',
-        color: GT_COLORS.grayMatter,
+        tone: 'bg-(--mantine-color-grayMatter-5) text-white',
         description: 'No seats available',
       };
     }
@@ -1006,7 +938,7 @@ export default function ScheduleContent({
     if (fillPercentage >= 80) {
       return {
         status: 'Limited',
-        color: GT_COLORS.buzzGold,
+        tone: 'bg-(--mantine-color-buzzGold-5) text-(color:--mantine-color-navy-5)',
         description: `${seatsAvailable} seat${seatsAvailable === 1 ? '' : 's'} left (${Math.round(fillPercentage)}% full)`,
       };
     }
@@ -1014,7 +946,7 @@ export default function ScheduleContent({
     // Under 80% full = Open
     return {
       status: 'Open',
-      color: GT_COLORS.canopyLime,
+      tone: 'bg-(--mantine-color-canopyLime-5) text-(color:--mantine-color-navy-5)',
       description: `${seatsAvailable} seats available`,
     };
   };
@@ -1024,9 +956,9 @@ export default function ScheduleContent({
   // in Summer 2026.
   const isLatestAvailableSemester =
     activeSemester !== '' && activeSemester === latestAvailableSemester;
-  const scheduleTableColumns = isLatestAvailableSemester
-    ? currentScheduleTableColumns
-    : historicalScheduleTableColumns;
+  const rowColumns = isLatestAvailableSemester
+    ? 'grid-cols-[100px_100px_minmax(250px,2fr)_minmax(120px,1fr)_90px_85px_75px_120px_75px]'
+    : 'grid-cols-[100px_minmax(250px,2fr)_minmax(120px,1fr)_90px_85px_75px_120px_75px]';
 
   // Reusable table row renderer
   const renderSectionRow = (
@@ -1034,23 +966,21 @@ export default function ScheduleContent({
     showCoreElectiveBadge = false,
   ) => {
     const regStatus = getRegistrationStatus(section);
+    const ratio = section.enrolled / section.capacity;
     const enrollmentPercentage =
-      section.capacity > 0
-        ? Math.round((section.enrolled / section.capacity) * 100)
-        : 0;
+      section.capacity > 0 ? Math.round(ratio * 100) : 0;
+    const [enrollmentTone, progressColor] =
+      ratio >= 0.9
+        ? ['text-[#c92a2a]', 'red']
+        : ratio >= 0.7
+          ? ['text-[#7a5d00]', 'orange']
+          : ['text-[#256029]', 'green'];
 
     return (
       <Box
         key={`${section.crn}-${section.sectionNumber}`}
         role='row'
-        style={{
-          display: 'grid',
-          gridTemplateColumns: scheduleTableColumns,
-          alignItems: 'center',
-          borderBottom:
-            '1px solid var(--table-border-color, var(--mantine-color-dark-4))',
-          minHeight: 74,
-        }}
+        className={`grid min-h-[74px] items-center border-0 border-b border-solid border-(--mantine-color-default-border) ${rowColumns}`}
       >
         <Box role='cell' px='xs' py='sm'>
           <Group gap={4} wrap='nowrap'>
@@ -1085,18 +1015,7 @@ export default function ScheduleContent({
         {isLatestAvailableSemester && (
           <Box role='cell' px='xs' py='sm' ta='center'>
             <Tooltip label={regStatus.description}>
-              <Badge
-                variant='filled'
-                size='sm'
-                style={{
-                  backgroundColor: regStatus.color,
-                  color:
-                    regStatus.status === 'Open' ||
-                    regStatus.status === 'Limited'
-                      ? GT_COLORS.navy
-                      : 'white',
-                }}
-              >
+              <Badge variant='filled' size='sm' className={regStatus.tone}>
                 {regStatus.status}
               </Badge>
             </Tooltip>
@@ -1111,7 +1030,7 @@ export default function ScheduleContent({
                 prefetch={false}
                 onClick={rememberScheduleState}
                 fw={600}
-                style={{ color: courseLinkColor, whiteSpace: 'nowrap' }}
+                className={`${courseLinkClass} whitespace-nowrap`}
                 underline='always'
               >
                 {section.courseId}
@@ -1127,7 +1046,7 @@ export default function ScheduleContent({
                     variant='subtle'
                     color='gray'
                     aria-label={`View ${section.courseId} on Georgia Tech website (opens in new tab)`}
-                    style={{ minWidth: 24, minHeight: 24 }}
+                    className='min-h-6 min-w-6'
                   >
                     <IconExternalLink size={14} aria-hidden='true' />
                   </ActionIcon>
@@ -1153,10 +1072,7 @@ export default function ScheduleContent({
                   <Badge
                     variant='light'
                     size='xs'
-                    style={{
-                      backgroundColor: `${GT_COLORS.olympicTeal}25`,
-                      color: '#006670',
-                    }}
+                    className='bg-(--mantine-color-olympicTeal-5)/[14.51%] text-[#006670]'
                   >
                     {section.aliases.join(' / ')}
                   </Badge>
@@ -1202,7 +1118,7 @@ export default function ScheduleContent({
                 href={`/course/${section.courseId}`}
                 prefetch={false}
                 onClick={rememberScheduleState}
-                style={{ textDecoration: 'none' }}
+                underline='never'
               >
                 <Rating value={section.avgOverall} />
               </Anchor>
@@ -1215,29 +1131,21 @@ export default function ScheduleContent({
               <Text size='xs' c='dimmed'>
                 {section.enrolled} / {section.capacity}
               </Text>
-              <Text
-                size='xs'
-                fw={600}
-                style={{
-                  color: getEnrollmentColor(section.enrolled, section.capacity),
-                }}
-              >
+              <Text size='xs' fw={600} className={enrollmentTone}>
                 {enrollmentPercentage}%
               </Text>
             </Group>
             <Progress.Root size='sm' radius='xl'>
               <Progress.Section
                 value={enrollmentPercentage}
-                color={getEnrollmentBadgeColor(
-                  section.enrolled,
-                  section.capacity,
-                )}
+                color={progressColor}
                 aria-label={`Enrollment progress: ${section.enrolled} out of ${section.capacity} seats filled`}
               />
             </Progress.Root>
             {isLatestAvailableSemester && (
               <Text size='xs' c='dimmed'>
-                {section.seatsAvailable} {section.seatsAvailable === 1 ? 'seat' : 'seats'} left
+                {section.seatsAvailable}{' '}
+                {section.seatsAvailable === 1 ? 'seat' : 'seats'} left
               </Text>
             )}
           </Stack>
@@ -1247,7 +1155,7 @@ export default function ScheduleContent({
             <Badge
               variant='filled'
               size='sm'
-              style={{ backgroundColor: '#7a5d00', color: 'white' }}
+              className='bg-[#7a5d00] text-white'
             >
               {section.waitlist}
             </Badge>
@@ -1266,26 +1174,16 @@ export default function ScheduleContent({
     sectionsList: CourseSection[],
     showCoreElectiveBadge = false,
   ) => (
-    <Box style={{ overflowX: 'auto' }}>
+    <Box className='overflow-x-auto'>
       <Box
         role='table'
-        style={{
-          minWidth: isLatestAvailableSemester ? 1015 : 915,
-          ['--table-border-color' as string]: sharedTableBorderColor,
-          ['--table-header-border-color' as string]:
-            sharedTableHeaderBorderColor,
-        }}
+        className={
+          isLatestAvailableSemester ? 'min-w-[1015px]' : 'min-w-[915px]'
+        }
       >
         <Box
           role='row'
-          style={{
-            display: 'grid',
-            gridTemplateColumns: scheduleTableColumns,
-            alignItems: 'center',
-            minHeight: scheduleTableHeaderHeight,
-            borderBottom: '2px solid var(--table-header-border-color)',
-            backgroundColor: sharedTableHeaderBackground,
-          }}
+          className={`grid items-center ${rowColumns} ${tableHeadClass}`}
         >
           <TableHeader grid>CRN</TableHeader>
           {isLatestAvailableSemester && (
@@ -1353,23 +1251,20 @@ export default function ScheduleContent({
         description='Compare published seat and waitlist counts for OMS courses. Check OSCAR for current availability before registering.'
       >
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing='md' maw={800} mx='auto'>
-          <StatCard
-            icon={<IconSchool size={24} color='white' aria-hidden />}
+          <HeroStat
+            icon={<IconSchool size={24} />}
             value={hasScheduleData ? uniqueCourses : '—'}
             label='Courses Offered'
-            color='blue'
           />
-          <StatCard
-            icon={<IconUsers size={24} color='white' aria-hidden />}
-            value={hasScheduleData ? totalEnrolled.toLocaleString() : '—'}
+          <HeroStat
+            icon={<IconUsers size={24} />}
+            value={hasScheduleData ? totalEnrolled : '—'}
             label='Total Enrolled'
-            color='teal'
           />
-          <StatCard
-            icon={<IconListCheck size={24} color='white' aria-hidden />}
-            value={hasScheduleData ? totalWaitlist.toLocaleString() : '—'}
+          <HeroStat
+            icon={<IconListCheck size={24} />}
+            value={hasScheduleData ? totalWaitlist : '—'}
             label='On Waitlists'
-            color='orange'
           />
         </SimpleGrid>
       </PageIntro>
@@ -1531,7 +1426,7 @@ export default function ScheduleContent({
 
         {/* Table(s) */}
         {loading ? (
-          <Paper radius='lg' withBorder style={{ overflow: 'hidden' }}>
+          <TableFrame>
             <Center h={300}>
               <Stack align='center' gap='md'>
                 <Loader color={GT_COLORS.techGold} />
@@ -1542,9 +1437,9 @@ export default function ScheduleContent({
                 </Text>
               </Stack>
             </Center>
-          </Paper>
+          </TableFrame>
         ) : dataState === 'error' ? (
-          <Paper radius='lg' withBorder style={{ overflow: 'hidden' }}>
+          <TableFrame>
             <Center h={300}>
               <Stack align='center' gap='md'>
                 <ThemeIcon size={60} radius='xl' variant='light' color='red'>
@@ -1558,9 +1453,9 @@ export default function ScheduleContent({
                 </Text>
               </Stack>
             </Center>
-          </Paper>
+          </TableFrame>
         ) : dataState === 'missing' || sections.length === 0 ? (
-          <Paper radius='lg' withBorder style={{ overflow: 'hidden' }}>
+          <TableFrame>
             <Center h={300}>
               <Stack align='center' gap='md'>
                 <ThemeIcon size={60} radius='xl' variant='light' color='gray'>
@@ -1578,7 +1473,7 @@ export default function ScheduleContent({
                 </Text>
               </Stack>
             </Center>
-          </Paper>
+          </TableFrame>
         ) : selectedSpec ? (
           // Grouped view for specialization
           <Stack gap='xl'>
@@ -1602,9 +1497,7 @@ export default function ScheduleContent({
                     courses
                   </Badge>
                 </Group>
-                <Paper {...getScheduleTablePaperProps()}>
-                  {renderTable(groupedSections.core)}
-                </Paper>
+                <TableFrame>{renderTable(groupedSections.core)}</TableFrame>
               </div>
             )}
 
@@ -1633,9 +1526,9 @@ export default function ScheduleContent({
                       courses
                     </Badge>
                   </Group>
-                  <Paper {...getScheduleTablePaperProps()}>
+                  <TableFrame>
                     {renderTable(groupedSections.electives)}
-                  </Paper>
+                  </TableFrame>
                 </div>
               )}
 
@@ -1659,9 +1552,7 @@ export default function ScheduleContent({
           </Stack>
         ) : (
           // Default ungrouped view
-          <Paper {...getScheduleTablePaperProps()}>
-            {renderTable(filteredAndSortedSections)}
-          </Paper>
+          <TableFrame>{renderTable(filteredAndSortedSections)}</TableFrame>
         )}
 
         {/* Empty Search State */}

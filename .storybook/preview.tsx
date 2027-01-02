@@ -4,10 +4,7 @@ import { useMantineColorScheme } from '@mantine/core';
 import MantineThemeProvider from '@/components/providers/MantineProvider';
 import { AuthProvider } from '@/context/AuthContext';
 import { startSession } from './student';
-import '@mantine/core/styles.css';
-import '@mantine/notifications/styles.css';
-import '@mantine/spotlight/styles.css';
-import '../app/globals.css';
+import '../app/tailwind.css';
 
 function Theme({ scheme }: { scheme: 'light' | 'dark' }) {
   const { setColorScheme } = useMantineColorScheme();
@@ -18,13 +15,19 @@ function Theme({ scheme }: { scheme: 'light' | 'dark' }) {
       setColorScheme(scheme);
     }
   }, [scheme, setColorScheme]);
-  return (
-    <style>{`
-      :root { --font-inter: Inter; }
-      /* Empty fixed notification regions otherwise extend every snapshot to the viewport bottom. */
-      .mantine-Notifications-root:has(> div:only-child:empty) { display: contents; }
-    `}</style>
-  );
+  useLayoutEffect(() => {
+    // Empty notification regions would stretch snapshots to the viewport bottom.
+    const root = document.documentElement.classList;
+    const classes = [
+      '[--font-inter:Inter]',
+      'scheme-light',
+      'dark:scheme-dark',
+      '[&_.mantine-Notifications-root:has(>div:only-child:empty)]:contents',
+    ];
+    root.add(...classes);
+    return () => root.remove(...classes);
+  }, []);
+  return null;
 }
 
 const preview: Preview = {

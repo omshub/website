@@ -1,16 +1,18 @@
 'use client';
 
-import tools from '@/components/StudentTools.module.css';
-import styles from './planner.module.css';
+import { studentTools as tools } from '@/components/studentTools';
+import { PlanButton } from './PlannerControls';
 
 export default function PlannerError({ reset }: { reset: () => void }) {
   return (
-    <div className={`${tools.workspace} ${styles.page}`}>
+    <div className={`${tools.workspace} wrap-anywhere`}>
       <h1 className={tools.title}>Degree planner</h1>
-      <p role='alert'>The planner couldn’t open. Try loading it again.</p>
-      <button type='button' className={styles.primary} onClick={reset}>
+      <p className='m-0' role='alert'>
+        The planner couldn’t open. Try loading it again.
+      </p>
+      <PlanButton primary className='px-5!' onClick={reset}>
         Try again
-      </button>
+      </PlanButton>
     </div>
   );
 }

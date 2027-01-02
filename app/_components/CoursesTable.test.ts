@@ -6,7 +6,9 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
+import MantineThemeProvider from '@/components/providers/MantineProvider';
+import { loadUtilities } from '@/lib/testUtilities';
+import { GT_COLORS } from '@/lib/theme';
 import CoursesTable from './CoursesTable';
 import type { CoursesTableProps } from './courseTableRows';
 
@@ -42,7 +44,7 @@ const rows: CoursesTableProps['rows'] = [
 
 const table = () =>
   render(
-    createElement(MantineProvider, {
+    createElement(MantineThemeProvider, {
       children: createElement(CoursesTable, { rows }),
     }),
   );
@@ -52,7 +54,8 @@ const sort = (name: string) =>
   fireEvent.click(within(header(name)).getByRole('button'));
 
 const originalMatchMedia = window.matchMedia;
-beforeAll(() => {
+beforeAll(async () => {
+  await loadUtilities();
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     value: jest.fn(() => ({
@@ -66,6 +69,25 @@ afterAll(() => {
   Object.defineProperty(window, 'matchMedia', { value: originalMatchMedia });
 });
 afterEach(() => localStorage.clear());
+
+it('keeps the navy header and gold rule inside the clipped courses table', () => {
+  table();
+  const courses = screen.getByRole('table');
+  const rating = header('Rating');
+  expect(rating).toHaveStyle({
+    backgroundColor: GT_COLORS.navy,
+    height: '72px',
+    textAlign: 'center',
+  });
+  expect(header('Course')).toHaveStyle({ textAlign: 'left' });
+  expect(rating.closest('thead')).toHaveStyle({
+    borderBottomWidth: '2px',
+    borderBottomColor: GT_COLORS.techGold,
+  });
+  expect(courses.closest('[data-with-border]')).toHaveStyle({
+    overflow: 'hidden',
+  });
+});
 
 it.each(['Difficulty', 'Workload', 'Rating'])(
   'keeps missing %s last in both directions',

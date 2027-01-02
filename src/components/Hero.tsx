@@ -44,63 +44,25 @@ export function Hero({
     <Box
       component='section'
       aria-label='Page header'
-      style={{
-        position: 'relative',
-        overflow: 'hidden',
-        backgroundColor: 'var(--mantine-color-navyBlue-6)',
-        color: 'white',
-        minHeight: isMobile ? '100dvh' : 280,
-        display: 'flex',
-        alignItems: isMobile ? 'center' : undefined,
-        padding: isMobile ? '0' : '60px 0',
-      }}
+      className='relative flex min-h-dvh items-center overflow-hidden bg-(--mantine-color-navy-5) text-white min-[769px]:min-h-[280px] min-[769px]:items-stretch min-[769px]:py-[60px]'
     >
       {/* Background Image */}
       <Box
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundImage: `url(${backgroundImage})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          zIndex: 0,
-        }}
+        className='absolute inset-0 z-0 bg-cover bg-center'
+        style={{ backgroundImage: `url(${backgroundImage})` }}
       />
 
-      {/* Dark Overlay for text readability */}
-      <Box
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: isMobile
-            ? 'rgba(0, 48, 87, 0.75)'
-            : 'linear-gradient(to right, rgba(0, 48, 87, 0.85) 0%, rgba(0, 48, 87, 0.7) 50%, rgba(0, 48, 87, 0.5) 100%)',
-          zIndex: 1,
-        }}
-      />
+      <Box className='absolute inset-0 z-1 bg-(--mantine-color-navy-5)/75 min-[769px]:bg-transparent min-[769px]:bg-linear-to-r/srgb min-[769px]:from-(--mantine-color-navy-5)/85 min-[769px]:via-(--mantine-color-navy-5)/70 min-[769px]:to-(--mantine-color-navy-5)/50' />
 
       {/* Content */}
-      <Container
-        size='lg'
-        style={{ position: 'relative', zIndex: 2, width: '100%' }}
-      >
+      <Container size='lg' className='relative z-2 w-full'>
         <Stack align={isMobile ? 'center' : 'flex-start'} gap='md'>
           <Title
             order={1}
             size='h1'
             fw={700}
             ta={isMobile ? 'center' : 'left'}
-            style={{
-              fontSize: isMobile
-                ? 'clamp(1.5rem, 6vw, 2rem)'
-                : 'clamp(1.75rem, 4vw, 2.5rem)',
-            }}
+            className='text-[clamp(1.5rem,6vw,2rem)] min-[769px]:text-[clamp(1.75rem,4vw,2.5rem)]'
           >
             {title}
           </Title>
@@ -108,7 +70,7 @@ export function Hero({
             size={isMobile ? 'md' : 'lg'}
             maw={600}
             ta={isMobile ? 'center' : 'left'}
-            style={{ opacity: 0.9, lineHeight: 1.6 }}
+            className='leading-[1.6] opacity-90'
           >
             {subtitle}
           </Text>
@@ -117,12 +79,12 @@ export function Hero({
           {(showSearch || (stats && stats.length > 0)) && (
             <Group
               mt='md'
-              gap={isMobile ? 'xl' : 'xl'}
+              gap='xl'
               justify={isMobile ? 'center' : 'space-between'}
               align='center'
               w='100%'
               wrap={isMobile ? 'wrap' : 'nowrap'}
-              style={{ flexDirection: isMobile ? 'column' : 'row' }}
+              className='flex-col min-[769px]:flex-row'
             >
               {showSearch && (
                 <Button
@@ -147,24 +109,15 @@ export function Hero({
                     <Box
                       key={index}
                       ta='center'
-                      style={{
-                        minWidth: isMobile ? 80 : 100,
-                      }}
+                      className='min-w-20 min-[769px]:min-w-25'
                     >
-                      <Box
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'center',
-                          marginBottom: 4,
-                          opacity: 0.9,
-                        }}
-                      >
+                      <Box className='mb-1 flex justify-center opacity-90'>
                         {stat.icon}
                       </Box>
                       <Text size={isMobile ? 'lg' : 'xl'} fw={700} lh={1}>
                         {stat.value}
                       </Text>
-                      <Text size='xs' style={{ opacity: 0.8 }} mt={2}>
+                      <Text size='xs' className='opacity-80' mt={2}>
                         {stat.label}
                       </Text>
                     </Box>

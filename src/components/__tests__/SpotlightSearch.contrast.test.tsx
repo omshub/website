@@ -1,6 +1,4 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import postcss from 'postcss';
+import postcss, { type Root } from 'postcss';
 import {
   fireEvent,
   render,
@@ -10,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { useMantineTheme, MantineTheme } from '@mantine/core';
 import { spotlight } from '@mantine/spotlight';
+import { loadUtilities } from '@/lib/testUtilities';
 import MantineThemeProvider from '../providers/MantineProvider';
 import SpotlightSearch from '../SpotlightSearch';
 
@@ -39,24 +38,28 @@ function ThemeProbe() {
   return null;
 }
 
-// Assert the actual module's rules against real rendered elements. JSDOM does
-// not resolve CSS variables or emulate pointer hover, so map only that pseudo
-// class to an attribute. The browser check covers composed colors/opacity.
+let utilities: Root;
+
 function declarationsFor(element: Element) {
-  const cssPath = path.join(
-    process.cwd(),
-    'src/components/SpotlightSearch.module.css',
-  );
-  const css = fs.readFileSync(cssPath, 'utf8');
   const declarations: Record<string, string> = {};
-  postcss.parse(css).walkRules((rule) => {
+  const classes = Array.from(element.classList);
+  utilities.walkRules((rule) => {
+    const selector = rule.selector.replaceAll('\\', '');
+    if (!classes.some((name) => selector.includes(`.${name}`))) return;
+
+    // JSDOM has no pointer hover. Leave escaped colons in utility names intact.
     if (
-      element.matches(rule.selector.replaceAll(':hover', '[data-test-hover]'))
-    ) {
-      rule.walkDecls((declaration) => {
+      !element.matches(
+        rule.selector.replace(/(?<!\\):hover/g, '[data-test-hover]'),
+      )
+    )
+      return;
+    rule.walkDecls(
+      /^(color|background-color|--action-description-.*)$/,
+      (declaration) => {
         declarations[declaration.prop] = declaration.value;
-      });
-    }
+      },
+    );
   });
   return declarations;
 }
@@ -75,14 +78,13 @@ function contrast(foreground: string, background: string) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-beforeAll(() => {
-  window.matchMedia = jest
-    .fn()
-    .mockImplementation(() => ({
-      matches: false,
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    }));
+beforeAll(async () => {
+  utilities = postcss.parse(await loadUtilities());
+  window.matchMedia = jest.fn().mockImplementation(() => ({
+    matches: false,
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+  }));
   window.HTMLElement.prototype.scrollIntoView = jest.fn();
   global.ResizeObserver = class {
     observe() {}
@@ -125,6 +127,7 @@ it.each(['selected', 'hover', 'focus'] as const)(
     expect(declarationsFor(action)).toMatchObject({
       color: 'var(--mantine-color-navy-5)',
       'background-color': 'var(--mantine-primary-color-filled)',
+      '--action-description-color': 'var(--mantine-color-navy-5)',
       '--action-description-opacity': '1',
     });
     for (const element of [courseId, ...badges]) {
@@ -133,7 +136,9 @@ it.each(['selected', 'hover', 'focus'] as const)(
       );
     }
     for (const badge of badges)
-      expect(declarationsFor(badge)['background-color']).toBe('transparent');
+      expect(declarationsFor(badge)['background-color']).toMatch(
+        /^(transparent|#0000|#00000000)$/,
+      );
     action.removeAttribute('data-selected');
     action.removeAttribute('data-test-hover');
     input.focus();
@@ -162,7 +167,9 @@ it('preserves keyboard selection and course navigation', async () => {
   );
   act(() => spotlight.open());
   const input = await screen.findByPlaceholderText('Search courses...');
-  expect(screen.getByRole('dialog', { name: 'Course search' })).toContainElement(input);
+  expect(
+    screen.getByRole('dialog', { name: 'Course search' }),
+  ).toContainElement(input);
   expect(input).toHaveAccessibleName('Search courses');
   fireEvent.change(input, { target: { value: 'cs-' } });
   await act(async () => {});

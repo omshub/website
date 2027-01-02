@@ -22,12 +22,11 @@ import { notifySuccess, notifyError } from '@/utils/notifications';
 import { useDisclosure } from '@mantine/hooks';
 
 import { mapSemesterIdToName } from '@/utilities';
-import { GT_COLORS, CSS_STAT_COLORS } from '@/lib/theme';
+import { CSS_STAT_COLORS } from '@/lib/theme';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import dynamic from 'next/dynamic';
 import HighlightedText from '@/components/HighlightedText';
-import classes from './ReviewCard.module.css';
 
 const ReviewForm = dynamic(() => import('@/components/ReviewForm'), {
   ssr: false,
@@ -138,6 +137,32 @@ export const deleteReviewRequest = async (reviewId: string) => {
   });
   return false;
 };
+
+function ReviewStat({
+  label,
+  value,
+  detail,
+  color,
+}: {
+  label: string;
+  value: string | number;
+  detail: string;
+  color?: string;
+}) {
+  return (
+    <Box ta='center'>
+      <Text size='xs' c='grayMatter' tt='uppercase' fw={500} mb={4}>
+        {label}
+      </Text>
+      <Text size='lg' fw={700} c={color}>
+        {value}
+      </Text>
+      <Text size='xs' c={color ?? 'grayMatter'}>
+        {detail}
+      </Text>
+    </Box>
+  );
+}
 
 const ReviewCard = ({
   reviewId,
@@ -251,8 +276,17 @@ const ReviewCard = ({
       aria-label={`${courseId}, ${semesterLabel} review posted ${timestamp}`}
     >
       <Paper p='lg' radius='lg' withBorder>
-        <Stack gap='md'>
-          <Group className={classes.heading} justify='space-between' gap='xs'>
+        <Stack
+          gap='md'
+          className='[--review-header-offset:calc(var(--site-header-height)+1px)] [&_:is(a,button,input,[tabindex],[id])]:scroll-mt-[calc(var(--review-header-offset)+6rem)] [&_:is(a,button,input,[tabindex],[id])]:scroll-mb-20'
+        >
+          <Group
+            justify='space-between'
+            gap='xs'
+            className='top-(--review-header-offset) border-0 border-b border-solid border-(--mantine-color-default-border) bg-(--mantine-color-body) py-(--mantine-spacing-xs)
+              [@media_screen_and_(min-width:48em)_and_(min-height:36em)]:sticky
+              [@media_screen_and_(min-width:48em)_and_(min-height:36em)]:z-1'
+          >
             <Group gap='xs' wrap='wrap'>
               <Text component='span' size='sm' fw={700}>
                 {courseId}
@@ -261,12 +295,7 @@ const ReviewCard = ({
                 variant='filled'
                 size='md'
                 radius='sm'
-                styles={{
-                  root: {
-                    backgroundColor: GT_COLORS.navy,
-                    color: '#FFFFFF',
-                  },
-                }}
+                className='bg-(--mantine-color-navy-5) text-white'
               >
                 {semesterLabel}
               </Badge>
@@ -281,6 +310,7 @@ const ReviewCard = ({
                     variant='subtle'
                     color='gray'
                     size='sm'
+                    className='enabled:text-(--mantine-color-gray-7) enabled:outline-current dark:enabled:text-(--mantine-color-gray-4)'
                     onClick={handleCopyToClipboard}
                     aria-label='Screenshot Review'
                   >
@@ -295,6 +325,7 @@ const ReviewCard = ({
                       variant='subtle'
                       color='blue'
                       size='sm'
+                      className='enabled:text-(--mantine-color-blue-9) enabled:outline-current dark:enabled:text-(--mantine-color-blue-3)'
                       onClick={openEditModal}
                       aria-label='Edit Review'
                     >
@@ -306,6 +337,7 @@ const ReviewCard = ({
                       variant='subtle'
                       color='red'
                       size='sm'
+                      className='enabled:text-(--stat-color-red) enabled:outline-current'
                       onClick={openDeleteModal}
                       aria-label='Delete Review'
                     >
@@ -324,88 +356,32 @@ const ReviewCard = ({
             </Text>
           )}
 
-          {/* Stats Bar - Full Width Distribution */}
-          <Box
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: '0.75rem',
-              padding: '0.75rem',
-              backgroundColor: 'var(--mantine-color-default-hover)',
-              borderRadius: 'var(--mantine-radius-md)',
-            }}
-          >
-            {/* Workload */}
-            <Box ta='center'>
-              <Text size='xs' c='grayMatter' tt='uppercase' fw={500} mb={4}>
-                Workload
-              </Text>
-              <Text size='lg' fw={700}>
-                {workload}
-              </Text>
-              <Text size='xs' c='grayMatter'>
-                hrs/week
-              </Text>
-            </Box>
-
-            {/* Difficulty */}
-            <Box
-              ta='center'
-              style={{
-                borderLeft: '1px solid var(--mantine-color-default-border)',
-                borderRight: '1px solid var(--mantine-color-default-border)',
-              }}
-            >
-              <Text size='xs' c='grayMatter' tt='uppercase' fw={500} mb={4}>
-                Difficulty
-              </Text>
-              <Text
-                size='lg'
-                fw={700}
-                style={{ color: getDifficultyCssColor(difficulty) }}
-              >
-                {difficulty}/5
-              </Text>
-              <Text
-                size='xs'
-                style={{ color: getDifficultyCssColor(difficulty) }}
-              >
-                {getDifficultyLabel(difficulty)}
-              </Text>
-            </Box>
-
-            {/* Overall */}
-            <Box ta='center'>
-              <Text size='xs' c='grayMatter' tt='uppercase' fw={500} mb={4}>
-                Overall
-              </Text>
-              <Text
-                size='lg'
-                fw={700}
-                style={{ color: getOverallCssColor(overall) }}
-              >
-                {overall}/5
-              </Text>
-              <Text size='xs' style={{ color: getOverallCssColor(overall) }}>
-                {getOverallLabel(overall)}
-              </Text>
-            </Box>
+          <Box className='grid grid-cols-3 gap-3 rounded-(--mantine-radius-md) bg-(--mantine-color-default-hover) p-3 [&>:nth-child(2)]:border-0 [&>:nth-child(2)]:border-x [&>:nth-child(2)]:border-solid [&>:nth-child(2)]:border-(--mantine-color-default-border)'>
+            <ReviewStat label='Workload' value={workload} detail='hrs/week' />
+            <ReviewStat
+              label='Difficulty'
+              value={`${difficulty}/5`}
+              detail={getDifficultyLabel(difficulty)}
+              color={getDifficultyCssColor(difficulty)}
+            />
+            <ReviewStat
+              label='Overall'
+              value={`${overall}/5`}
+              detail={getOverallLabel(overall)}
+              color={getOverallCssColor(overall)}
+            />
           </Box>
 
           {/* Search Match Highlight */}
           {searchExcerpt && (
             <Box
               p='sm'
-              style={{
-                backgroundColor: 'var(--mantine-color-yellow-light)',
-                borderRadius: 'var(--mantine-radius-sm)',
-                borderLeft: '3px solid var(--mantine-color-yellow-6)',
-              }}
+              className='rounded-(--mantine-radius-sm) border-0 border-l-3 border-solid border-(--mantine-color-yellow-6) bg-(--mantine-color-yellow-light)'
             >
               <Text size='xs' fw={600} c='dimmed' mb={4}>
                 Match found:
               </Text>
-              <Text size='sm' style={{ wordBreak: 'break-word' }}>
+              <Text size='sm' className='wrap-anywhere'>
                 <HighlightedText
                   text={searchExcerpt}
                   highlight={searchHighlight}
@@ -415,7 +391,11 @@ const ReviewCard = ({
           )}
 
           {/* Review Body */}
-          <Box className={classes.body}>
+          <Box
+            className='leading-[1.65] wrap-anywhere [&_pre]:whitespace-pre-wrap [&_img]:h-auto [&_img]:max-w-full
+              [&_a]:text-[#0550ae] [&_a]:underline [&_a:visited:not(:hover)]:text-[#5e3894] [&_a:hover]:text-[#0969da]
+              dark:[&_a]:text-[#58a6ff] dark:[&_a:visited:not(:hover)]:text-[#a371f7] dark:[&_a:hover]:text-[#79c0ff]'
+          >
             <Markdown
               remarkPlugins={[[remarkGfm, { singleTilde: false }]]}
               rehypePlugins={[rehypeRaw]}

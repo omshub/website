@@ -2,7 +2,34 @@ import { useState, type KeyboardEvent } from 'react';
 import { IconChevronRight } from '@tabler/icons-react';
 import type { HistoryRow } from './CostHistory';
 import { money } from './format';
-import styles from './costHistory.module.css';
+
+const pickerControl =
+  'min-h-11 cursor-pointer touch-manipulation rounded-md border border-solid border-st-edge bg-st-surface p-0 [font-family:inherit] text-st-ink enabled:hover:bg-st-subtle';
+const stepButton = `${pickerControl} grid min-w-11 place-items-center disabled:cursor-default disabled:opacity-45`;
+const feeColor =
+  'bg-st-gold shadow-[inset_0_-1px_var(--color-st-canvas),inset_0_1px_var(--color-st-ink)]';
+
+function Marker({
+  variant,
+  bottom,
+}: {
+  variant: 'selected' | 'compared' | 'other';
+  bottom?: number;
+}) {
+  const shape =
+    variant === 'selected'
+      ? 'z-1 size-3 rounded-full border-2 border-solid border-st-canvas bg-st-ink shadow-[0_0_0_1px_var(--color-st-ink)]'
+      : variant === 'compared'
+        ? 'z-1 size-3 rounded-xs border-2 border-solid border-st-ink bg-st-canvas'
+        : 'size-1.25 rounded-full bg-st-brand';
+  return (
+    <span
+      aria-hidden='true'
+      className={`box-border shrink-0 ${shape} ${bottom === undefined ? '' : 'absolute translate-y-1/2 group-hover:shadow-[0_0_0_3px_var(--color-st-focus)] group-focus-visible:shadow-[0_0_0_3px_var(--color-st-focus)] max-[44.01rem]:max-h-2 max-[44.01rem]:max-w-[95%]'}`}
+      style={bottom === undefined ? undefined : { bottom: `${bottom}%` }}
+    />
+  );
+}
 
 const dollars = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -88,11 +115,12 @@ function Comparison({
   const delta = current - previous;
   const index = options.indexOf(other);
   return (
-    <div className={styles.comparison}>
-      <div className={styles.picker}>
-        <label>
+    <div className='col-start-2 row-start-1 items-center gap-6 rounded-lg border border-t-3 border-solid border-st-line border-t-st-gold bg-st-surface p-3 min-[44.01rem]:grid min-[44.01rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] min-[44.01rem]:p-4 min-[60.01rem]:block min-[60.01rem]:p-5'>
+      <div className='flex items-end gap-2 group-disabled/estimator:hidden print:hidden'>
+        <label className='min-w-0 flex-1 font-semibold'>
           Compare with
           <select
+            className={`${pickerControl} mt-1 block w-full px-2 text-base font-normal`}
             value={other.term}
             onChange={(event) => onChange(event.currentTarget.value)}
           >
@@ -105,14 +133,20 @@ function Comparison({
         </label>
         <button
           type='button'
+          className={stepButton}
           aria-label='Earlier comparison term'
           disabled={index === 0}
           onClick={() => onChange(options[index - 1].term)}
         >
-          <IconChevronRight aria-hidden='true' size={18} />
+          <IconChevronRight
+            aria-hidden='true'
+            size={18}
+            className='rotate-180'
+          />
         </button>
         <button
           type='button'
+          className={stepButton}
           aria-label='Later comparison term'
           disabled={index === options.length - 1}
           onClick={() => onChange(options[index + 1].term)}
@@ -120,13 +154,15 @@ function Comparison({
           <IconChevronRight aria-hidden='true' size={18} />
         </button>
       </div>
-      <div className={styles.summary} aria-live='polite' aria-atomic='true'>
+      <div aria-live='polite' aria-atomic='true'>
         <div
-          className={styles.change}
+          className='my-2 flex flex-wrap items-baseline gap-2 text-base font-semibold text-st-brand min-[44.01rem]:mt-0 min-[44.01rem]:mb-3 min-[60.01rem]:mt-3'
           aria-label='Change from comparison term'
           role='group'
         >
-          <strong>{signedMoney(delta)}</strong>
+          <strong className='text-3xl leading-tight font-semibold tracking-[-.03em]'>
+            {signedMoney(delta)}
+          </strong>
           {previous > 0 && (
             <span>
               {delta > 0 ? '+' : ''}
@@ -135,11 +171,15 @@ function Comparison({
           )}
           {perCredit && ' per credit'}
         </div>
-        <div className={styles.selected}>
-          Selected: {anchor.label} <strong>{money(current)}</strong>
+        <div className='my-1.5 flex items-center gap-2'>
+          <Marker variant='selected' />
+          Selected: {anchor.label}{' '}
+          <strong className='ml-auto font-semibold'>{money(current)}</strong>
         </div>
-        <div className={styles.compared}>
-          vs. {other.label} <strong>{money(previous)}</strong>
+        <div className='my-1.5 flex items-center gap-2'>
+          <Marker variant='compared' />
+          vs. {other.label}{' '}
+          <strong className='ml-auto font-semibold'>{money(previous)}</strong>
         </div>
         {!perCredit &&
           anchor.tuition != null &&
@@ -147,7 +187,7 @@ function Comparison({
           anchor.fee != null &&
           other.fee != null && (
             <div
-              className={styles.contributions}
+              className='mt-2 flex flex-wrap items-center justify-between gap-2 border-0 border-t border-solid border-st-line pt-2 text-st-muted min-[60.01rem]:mt-3.5 min-[60.01rem]:pt-2.5 [&_strong]:text-[.9375rem] [&_strong]:font-semibold [&_strong]:text-st-ink min-[60.01rem]:[&_strong]:block min-[60.01rem]:[&_strong]:text-lg'
               role='group'
               aria-label='What changed'
             >
@@ -172,7 +212,10 @@ function YearAxis({ rows }: { rows: HistoryRow[] }) {
     years.set(year, (years.get(year) ?? 0) + 1);
   }
   return (
-    <div className={styles.years} aria-hidden='true'>
+    <div
+      className='mr-2 mb-3 ml-15 flex text-xs text-st-muted'
+      aria-hidden='true'
+    >
       {Array.from(years, ([year, count], index) => {
         const last = years.size - 1;
         const narrowStep = Math.ceil(last / 3);
@@ -183,12 +226,20 @@ function YearAxis({ rows }: { rows: HistoryRow[] }) {
         const wide =
           endpoint || (index % wideStep === 0 && last - index >= wideStep);
         return (
-          <span key={year} style={{ flex: count }}>
+          <span
+            key={year}
+            className='relative h-[calc(1lh+.5rem)] min-w-0 before:block before:h-1 before:border-0 before:border-l before:border-solid before:border-st-edge'
+            style={{ flex: count }}
+          >
             {(narrow || wide) && (
               <span
-                className={
-                  !narrow ? styles.wide : !wide ? styles.narrow : undefined
-                }
+                className={`absolute top-2 w-max whitespace-nowrap ${
+                  !endpoint || last === 0
+                    ? 'left-1/2 -translate-x-1/2'
+                    : index === 0
+                      ? 'left-0'
+                      : 'right-0'
+                } ${!narrow ? 'max-[44.01rem]:hidden' : !wide ? 'min-[44.01rem]:hidden' : ''}`}
               >
                 {year}
               </span>
@@ -247,7 +298,7 @@ export default function CostTimeline({
         .join(' ');
 
   return (
-    <div className={styles.timeline}>
+    <div className='flex flex-col gap-4 border-0 border-b border-solid border-st-line pb-5 min-[60.01rem]:grid min-[60.01rem]:grid-cols-[minmax(0,1fr)_20rem] min-[60.01rem]:items-start min-[60.01rem]:gap-6 min-[60.01rem]:border-t min-[60.01rem]:pt-5 print:break-inside-avoid'>
       {anchor && other && (
         <Comparison
           anchor={anchor}
@@ -257,16 +308,16 @@ export default function CostTimeline({
           perCredit={perCredit}
         />
       )}
-      <figure className={styles.figure}>
-        <figcaption className={styles.legend}>
+      <figure className='col-start-1 row-start-1 m-0 min-w-0 only:col-span-full print:break-inside-avoid print:[print-color-adjust:exact]'>
+        <figcaption className='flex flex-wrap items-center gap-4 text-[.8125rem] font-semibold text-st-muted'>
           {stacked ? (
             <>
-              <span>
-                <i className={styles.tuition} />
+              <span className='flex items-center gap-2'>
+                <i className='size-3.5 rounded-xs bg-st-brand' />
                 Tuition
               </span>
-              <span>
-                <i className={styles.fee} />
+              <span className='flex items-center gap-2'>
+                <i className={`size-3.5 rounded-xs ${feeColor}`} />
                 Mandatory fee
               </span>
             </>
@@ -275,14 +326,14 @@ export default function CostTimeline({
           )}
           {amounts.some((amount) => amount == null) && <span>× Unknown</span>}
         </figcaption>
-        <div className={styles.plot}>
+        <div className='relative mt-9 mr-2 mb-8 ml-15 h-[clamp(10rem,21vh,13rem)]'>
           {ticks.map((tick) => (
             <div
               key={tick}
-              className={styles.tick}
+              className='absolute inset-x-0 border-0 border-t border-solid border-st-line'
               style={{ bottom: `${height(tick)}%` }}
             >
-              <span>
+              <span className='absolute top-0 right-[calc(100%+.625rem)] -translate-y-1/2 text-xs whitespace-nowrap text-st-muted'>
                 {tick % 100
                   ? money(tick)
                   : (tick >= 1000000 ? compactDollars : dollars).format(
@@ -293,7 +344,7 @@ export default function CostTimeline({
           ))}
           {anchorX != null && compareX != null && (
             <div
-              className={styles.interval}
+              className='absolute inset-y-0 bg-st-gold/15'
               style={{
                 left: `${Math.min(anchorX, compareX)}%`,
                 width: `${Math.abs(anchorX - compareX)}%`,
@@ -302,17 +353,19 @@ export default function CostTimeline({
           )}
           {anchor && anchorX != null && current != null && (
             <span
-              className={styles.pin}
+              className='absolute bottom-[calc(100%+.625rem)] flex -translate-x-1/2 items-center gap-1.5 text-[.8125rem] font-semibold whitespace-nowrap'
               style={{ left: `clamp(4.5rem, ${anchorX}%, 100% - 4.5rem)` }}
             >
+              <Marker variant='selected' />
               {anchor.label}
             </span>
           )}
           {other && compareX != null && (
             <span
-              className={styles.reference}
+              className='absolute top-[calc(100%+.625rem)] flex -translate-x-1/2 items-center gap-1.5 text-[.8125rem] font-semibold whitespace-nowrap'
               style={{ left: `clamp(4.5rem, ${compareX}%, 100% - 4.5rem)` }}
             >
+              <Marker variant='compared' />
               {other.label}
             </span>
           )}
@@ -321,7 +374,7 @@ export default function CostTimeline({
               aria-hidden='true'
               viewBox='0 0 100 100'
               preserveAspectRatio='none'
-              className={styles.line}
+              className='absolute inset-0 size-full overflow-visible text-st-brand'
             >
               <path
                 d={path}
@@ -333,7 +386,7 @@ export default function CostTimeline({
             </svg>
           )}
           <div
-            className={styles.points}
+            className='absolute inset-0 flex size-full'
             role='group'
             aria-label='Term comparison'
             onMouseLeave={() => setHovered(undefined)}
@@ -346,6 +399,7 @@ export default function CostTimeline({
                 <button
                   type='button'
                   key={row.term}
+                  className='group relative flex min-w-0 flex-1 cursor-pointer touch-manipulation flex-col items-center justify-end overflow-visible border-none bg-transparent p-0 [font:inherit] text-inherit hover:z-2 hover:bg-st-link/14 focus-visible:z-2 focus-visible:bg-st-link/14 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-st-focus'
                   aria-label={`${row.label}: ${description(row)}${perCredit && row.rate != null ? `, ${money(row.rate)} per credit` : ''}`}
                   aria-current={row === anchor ? 'true' : undefined}
                   aria-pressed={available ? row === other : undefined}
@@ -362,8 +416,14 @@ export default function CostTimeline({
                     if (available) setComparison(row.term);
                   }}
                 >
+                  {(row === anchor || row === other) && (
+                    <span
+                      aria-hidden='true'
+                      className={`absolute h-[calc(100%+.375rem)] border-0 border-l border-st-ink ${row === other ? 'top-0 border-dashed' : 'bottom-0 border-solid'}`}
+                    />
+                  )}
                   {amount == null ? (
-                    <span className={styles.missing} aria-hidden='true'>
+                    <span className='mb-2 font-semibold' aria-hidden='true'>
                       ×
                     </span>
                   ) : (
@@ -374,11 +434,11 @@ export default function CostTimeline({
                         row.tuition != null && (
                           <>
                             <span
-                              className={styles.fee}
+                              className={`w-[min(75%,3rem)] shrink-0 ${feeColor}`}
                               style={{ height: `${height(row.fee)}%` }}
                             />
                             <span
-                              className={styles.tuition}
+                              className='w-[min(75%,3rem)] shrink-0 bg-st-brand'
                               style={{ height: `${height(row.tuition)}%` }}
                             />
                           </>
@@ -387,9 +447,15 @@ export default function CostTimeline({
                         row === anchor ||
                         row === other ||
                         amount === 0) && (
-                        <span
-                          className={styles.dot}
-                          style={{ bottom: `${height(amount)}%` }}
+                        <Marker
+                          variant={
+                            row === anchor
+                              ? 'selected'
+                              : row === other
+                                ? 'compared'
+                                : 'other'
+                          }
+                          bottom={height(amount)}
                         />
                       )}
                     </>
@@ -400,14 +466,14 @@ export default function CostTimeline({
           </div>
         </div>
         <YearAxis rows={rows} />
-        <p className={styles.readout}>
+        <p className='m-0 min-h-12 text-sm min-[44.01rem]:min-h-0 min-[44.01rem]:text-[.9375rem]'>
           <strong>{preview.label}:</strong> {description(preview)}
           {perCredit &&
             preview.rate != null &&
             ` · ${money(preview.rate)} per credit`}
         </p>
         {other && (
-          <p className={styles.hint}>
+          <p className='m-0 text-[.8125rem] text-st-muted group-disabled/estimator:hidden print:hidden'>
             Select a term to compare. Use the arrow keys to explore and Enter to
             pin.
           </p>

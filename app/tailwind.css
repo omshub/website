@@ -1,0 +1,31 @@
+@layer theme, mantine, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import '@mantine/core/styles.css' layer(mantine);
+@import '@mantine/notifications/styles.css' layer(mantine);
+@import '@mantine/spotlight/styles.css' layer(mantine);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+@source './';
+@source '../src';
+@source '../.storybook/preview.tsx';
+@source not '../**/*.test.*';
+
+@custom-variant dark (&:where([data-mantine-color-scheme='dark'], [data-mantine-color-scheme='dark'] *));
+@custom-variant resource (&:has(main[data-student-resource]));
+
+@theme static {
+  --site-header-height: 3.75rem;
+  --color-st-canvas: light-dark(#f8f9f7, #0b1621);
+  --color-st-surface: light-dark(#fff, #122333);
+  --color-st-subtle: light-dark(#edf2f5, #1b3143);
+  --color-st-ink: light-dark(#102b40, #f0f5f9);
+  --color-st-muted: light-dark(#485f70, #b5c8d6);
+  --color-st-line: light-dark(#ccd6dc, #354c5d);
+  --color-st-edge: light-dark(#6a7f8e, #819bae);
+  --color-st-brand: light-dark(#003057, #a7d6f5);
+  --color-st-on-brand: light-dark(#fff, #082238);
+  --color-st-gold: light-dark(#ad8b42, #d8b975);
+  --color-st-link: light-dark(#005f91, #8fd5ff);
+  --color-st-focus: light-dark(#006da8, #ffd676);
+  --font-st-serif: Georgia, Cambria, 'Times New Roman', serif;
+}

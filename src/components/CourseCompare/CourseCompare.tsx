@@ -1,14 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  IconAlertCircle,
-  IconCopy,
-  IconListCheck,
-  IconRefresh,
-  IconX,
-} from '@tabler/icons-react';
-import tools from '@/components/StudentTools.module.css';
+import { IconCopy, IconListCheck, IconX } from '@tabler/icons-react';
+import { studentTools as tools } from '@/components/studentTools';
 import {
   COMPARE_MAX_COURSES,
   buildCompareApiPath,
@@ -31,7 +25,30 @@ import {
 } from '@/lib/comparePublicData';
 import CompareCourseCard from './CompareCourseCard';
 import SavedShortlist from './SavedShortlist';
-import styles from './CourseCompare.module.css';
+import {
+  CompareAction,
+  CompareNote,
+  CompareNotice,
+  ComparePanel,
+} from './CompareControls';
+
+const fieldLabel =
+  'grid min-w-0 gap-1 text-[0.875rem] font-semibold text-st-ink';
+const fieldControl =
+  'min-h-11 w-full min-w-0 max-w-full rounded-md border border-solid border-st-edge bg-st-surface px-3 py-2 text-[1rem] leading-[inherit] font-medium text-st-ink [font-family:inherit]';
+
+function CompareLoading() {
+  return (
+    <div
+      className='rounded-sm border-0 border-l-4 border-solid border-st-gold bg-st-subtle px-4 py-3 text-[0.875rem] leading-normal text-st-ink'
+      role='status'
+      aria-live='polite'
+      data-compare-loading
+    >
+      Loading comparison…
+    </div>
+  );
+}
 
 interface CourseCompareProps {
   anchorCourseId: string;
@@ -59,41 +76,39 @@ function WorkloadSummary({ compare }: { compare: ComparePayload }) {
       : `${total.sum.toFixed(1)} h/wk`;
 
   return (
-    <section
-      className={styles.panel}
-      aria-labelledby='workload-total-title'
+    <ComparePanel
+      titleId='workload-total-title'
+      title='Known workload total'
       data-compare-workload-total
-    >
-      <div className={styles.summaryHeader}>
-        <h2 className={styles.sectionTitle} id='workload-total-title'>
-          Known workload total
-        </h2>
-        <span className={styles.summaryValue} data-workload-total>
+      aside={
+        <span
+          className='inline-flex items-center rounded-md border border-solid border-st-line bg-st-subtle px-[0.65rem] py-[0.3rem] text-lg leading-tight font-bold whitespace-nowrap text-st-ink tabular-nums'
+          data-workload-total
+        >
           {value}
         </span>
-      </div>
+      }
+    >
       {!compare.statsAvailable ? (
-        <p className={styles.muted}>
-          Workload averages are unavailable right now.
-        </p>
+        <CompareNote>Workload averages are unavailable right now.</CompareNote>
       ) : total.sum === null ? (
-        <p className={styles.muted}>
+        <CompareNote>
           None of the compared courses reports an average workload.
-        </p>
+        </CompareNote>
       ) : (
-        <p className={styles.muted}>
+        <CompareNote>
           Sum of the reported average workloads for {total.knownCount} of{' '}
           {total.totalCount} compared course
           {total.totalCount === 1 ? '' : 's'}. Courses without a reported
           average are not counted.
-        </p>
+        </CompareNote>
       )}
-      <p className={styles.muted}>
+      <CompareNote>
         This total is not a prediction of your weekly load. Comparing courses
         does not guarantee they can be paired or offered together in the same
         term; check the official schedule before planning your term.
-      </p>
-    </section>
+      </CompareNote>
+    </ComparePanel>
   );
 }
 
@@ -590,122 +605,89 @@ export default function CourseCompare({
 
   return (
     <section
-      className={`${tools.scope} ${styles.page} ${styles.inline}`}
+      className={`${tools.scope} mb-6 box-border rounded-xl border border-solid border-st-line p-[clamp(0.875rem,3vw,1.5rem)] wrap-anywhere [&_svg]:flex-none motion-reduce:**:scroll-auto motion-reduce:**:animate-none motion-reduce:**:transition-none`}
       aria-labelledby='compare-courses-title'
       data-course-compare-panel
     >
-      <header className={styles.masthead}>
-        <div className={styles.mastheadText}>
+      <header className='mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-0 border-b border-solid border-st-line pb-3'>
+        <div className='min-w-0 flex-[1_1_14rem]'>
           <h2
-            className={styles.title}
+            className='m-0 font-st-serif text-[clamp(1.5rem,1.3rem+0.8vw,2rem)] leading-[1.15] font-normal tracking-[-0.02em] text-balance text-st-ink'
             id='compare-courses-title'
             ref={panelHeadingRef}
             tabIndex={-1}
           >
             Compare courses
           </h2>
-          <p className={styles.subtitle}>
+          <p className='m-0 mt-[0.35rem] max-w-[66ch] text-[0.9375rem] leading-normal text-pretty text-st-muted'>
             Start with {anchorCourseId}. Add up to two other public courses side
             by side without signing in.
           </p>
         </div>
-        <button
-          type='button'
-          className={`${styles.button} ${styles.closeButton}`}
+        <CompareAction
+          variant='secondary'
           aria-label='Close comparison'
           onClick={onClose}
         >
           <IconX size={16} aria-hidden />
           Close
-        </button>
+        </CompareAction>
       </header>
 
-      <div className={styles.stack}>
+      <div className='grid gap-4'>
         {catalogLoading ? (
-          <div
-            className={styles.alert}
-            role='status'
-            aria-live='polite'
-            data-compare-loading
-          >
-            <span>Loading comparison…</span>
-          </div>
+          <CompareLoading />
         ) : (
           <>
             {!catalogAvailable && (
-              <div
-                className={`${styles.alert} ${styles.error}`}
+              <CompareNotice
                 role='alert'
+                title='Course catalog unavailable'
+                retry={{
+                  label: 'Retry catalog',
+                  onClick: () => onRetryCatalog?.(),
+                }}
                 data-compare-catalog-unavailable
               >
-                <IconAlertCircle size={18} aria-hidden />
-                <div>
-                  <strong>Course catalog unavailable</strong>
-                  <span>
-                    Course data cannot be loaded right now. Try again after the
-                    public catalog is available.
-                  </span>
-                  <div className={styles.inlineActions}>
-                    <button
-                      type='button'
-                      className={`${styles.button} ${styles.primary}`}
-                      onClick={() => onRetryCatalog?.()}
-                    >
-                      <IconRefresh size={16} aria-hidden />
-                      Retry catalog
-                    </button>
-                  </div>
-                </div>
-              </div>
+                Course data cannot be loaded right now. Try again after the
+                public catalog is available.
+              </CompareNotice>
             )}
 
             {showAnchorUnavailable && (
-              <div
-                className={`${styles.alert} ${styles.error}`}
-                role='status'
+              <CompareNotice
+                title='Current course details unavailable'
+                retry={{
+                  label: 'Retry catalog',
+                  onClick: () => onRetryCatalog?.(),
+                }}
                 data-compare-anchor-unavailable
               >
-                <IconAlertCircle size={18} aria-hidden />
-                <div>
-                  <strong>Current course details unavailable</strong>
-                  <span>
-                    {anchorCourseId} stays pinned first, but the public catalog
-                    did not include it. Ordered selection is kept; retry the
-                    catalog before relying on incomplete details.
-                  </span>
-                  <div className={styles.inlineActions}>
-                    <button
-                      type='button'
-                      className={`${styles.button} ${styles.primary}`}
-                      onClick={() => onRetryCatalog?.()}
-                    >
-                      <IconRefresh size={16} aria-hidden />
-                      Retry catalog
-                    </button>
-                  </div>
-                </div>
-              </div>
+                {anchorCourseId} stays pinned first, but the public catalog did
+                not include it. Ordered selection is kept; retry the catalog
+                before relying on incomplete details.
+              </CompareNotice>
             )}
 
             {issues.length > 0 && (
-              <div className={styles.alert} role='status' data-compare-issues>
-                <IconAlertCircle size={18} aria-hidden />
-                <div>
-                  <strong>Some course IDs were ignored</strong>
-                  <ul>
-                    {issues.map((issue, index) => (
-                      <li key={`${issue.kind}-${issue.token}-${index}`}>
-                        {issue.message}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
+              <CompareNotice
+                warning
+                title='Some course IDs were ignored'
+                data-compare-issues
+              >
+                <ul className='m-0 grid list-none gap-1 p-0'>
+                  {issues.map((issue, index) => (
+                    <li key={`${issue.kind}-${issue.token}-${index}`}>
+                      {issue.message}
+                    </li>
+                  ))}
+                </ul>
+              </CompareNotice>
             )}
 
             {catalogAvailable && atMax && (
               <p
-                className={styles.selectionNotice}
+                className='m-0 rounded-md border border-l-4 border-solid border-st-line border-l-st-gold bg-st-subtle px-[0.9rem] py-[0.65rem] text-[0.875rem] leading-[1.45] text-pretty text-st-ink'
                 data-compare-max
                 data-compare-state
                 ref={selectionNoticeRef}
@@ -718,27 +700,16 @@ export default function CourseCompare({
             )}
 
             {canChooseCourses && (
-              <section
-                className={styles.panel}
-                aria-labelledby='choose-courses-title'
+              <ComparePanel
+                titleId='choose-courses-title'
+                title='Choose another course'
+                headingRef={chooseHeadingRef}
               >
-                <div className={styles.panelHeader}>
-                  <div>
-                    <h2
-                      className={styles.sectionTitle}
-                      id='choose-courses-title'
-                      ref={chooseHeadingRef}
-                      tabIndex={-1}
-                    >
-                      Choose another course
-                    </h2>
-                  </div>
-                </div>
-
-                <div className={styles.controls}>
-                  <label className={styles.field}>
+                <div className='mt-4 grid gap-3 min-[38rem]:grid-cols-[repeat(2,minmax(0,1fr))_auto] min-[38rem]:items-end'>
+                  <label className={fieldLabel}>
                     <span>Find a course</span>
                     <input
+                      className={fieldControl}
                       type='search'
                       ref={filterInputRef}
                       aria-label='Find a course by name or code'
@@ -751,9 +722,10 @@ export default function CourseCompare({
                       spellCheck={false}
                     />
                   </label>
-                  <label className={styles.field}>
+                  <label className={fieldLabel}>
                     <span>Matching course</span>
                     <select
+                      className={`${fieldControl} cursor-pointer touch-manipulation`}
                       aria-label='Add a course'
                       ref={coursePickerRef}
                       value={effectivePickerValue}
@@ -769,91 +741,60 @@ export default function CourseCompare({
                       ))}
                     </select>
                   </label>
-                  <button
-                    type='button'
-                    className={`${styles.button} ${styles.primary}`}
+                  <CompareAction
                     ref={addButtonRef}
                     disabled={!effectivePickerValue}
                     onClick={() => addCourse(effectivePickerValue)}
                   >
                     <IconListCheck size={18} aria-hidden />
                     Add to compare
-                  </button>
+                  </CompareAction>
                 </div>
 
                 {!pickerMatches && normalizedFilter !== '' && (
-                  <p className={styles.muted} data-compare-no-matches>
+                  <CompareNote data-compare-no-matches>
                     No matching public courses. Try a different course code or
                     name.
-                  </p>
+                  </CompareNote>
                 )}
 
                 {selection.length === 1 && availableOptions.length > 0 && (
-                  <p className={styles.muted} data-compare-hint>
+                  <CompareNote data-compare-hint>
                     Add one more course to compare.
-                  </p>
+                  </CompareNote>
                 )}
-              </section>
+              </ComparePanel>
             )}
 
             {hasNoOtherCourses && (
-              <section
-                className={styles.panel}
-                aria-labelledby='choose-courses-title'
+              <ComparePanel
+                titleId='choose-courses-title'
+                title='Choose courses'
+                headingRef={chooseHeadingRef}
               >
-                <h2
-                  className={styles.sectionTitle}
-                  id='choose-courses-title'
-                  ref={chooseHeadingRef}
-                  tabIndex={-1}
-                >
-                  Choose courses
-                </h2>
-                <p className={styles.muted} data-compare-empty>
+                <CompareNote data-compare-empty>
                   No other public courses are available to compare.
-                </p>
-              </section>
+                </CompareNote>
+              </ComparePanel>
             )}
 
             {error && (
-              <div
-                className={`${styles.alert} ${styles.error}`}
+              <CompareNotice
                 role='alert'
+                title='Comparison unavailable'
+                retry={{ label: 'Retry', onClick: () => void handleRetry() }}
                 data-compare-error
               >
-                <IconAlertCircle size={18} aria-hidden />
-                <div>
-                  <strong>Comparison unavailable</strong>
-                  <span>{error}</span>
-                  <div className={styles.inlineActions}>
-                    <button
-                      type='button'
-                      className={`${styles.button} ${styles.primary}`}
-                      onClick={() => void handleRetry()}
-                    >
-                      <IconRefresh size={16} aria-hidden />
-                      Retry
-                    </button>
-                  </div>
-                </div>
-              </div>
+                {error}
+              </CompareNotice>
             )}
 
-            {loading && (
-              <div
-                className={styles.alert}
-                role='status'
-                aria-live='polite'
-                data-compare-loading
-              >
-                <span>Loading comparison…</span>
-              </div>
-            )}
+            {loading && <CompareLoading />}
 
             {!loading && !error && compare && selection.length > 0 && (
               <>
                 <div
-                  className={styles.grid}
+                  className='grid grid-cols-1 gap-4 md:data-[compare-count=2]:grid-cols-2 md:data-[compare-count=2]:gap-y-0 min-[56rem]:data-[compare-count=3]:grid-cols-3 min-[56rem]:data-[compare-count=3]:gap-y-0'
                   data-compare-grid
                   data-compare-count={compare.courses.length}
                 >
@@ -886,24 +827,22 @@ export default function CourseCompare({
             )}
 
             {catalogAvailable && selection.length > 0 && (
-              <section
-                className={styles.panel}
-                aria-labelledby='share-comparison-title'
+              <ComparePanel
+                titleId='share-comparison-title'
+                title='Share this comparison'
                 data-compare-share
               >
-                <h2 className={styles.sectionTitle} id='share-comparison-title'>
-                  Share this comparison
-                </h2>
-                <p className={styles.muted}>
+                <CompareNote>
                   This link opens this comparison on the course page. It
                   contains only the public course IDs in this order. It never
                   includes review text, your saved shortlist, or account
                   information.
-                </p>
-                <div className={styles.shareControls}>
-                  <label className={styles.field}>
+                </CompareNote>
+                <div className='mt-3 grid gap-2 min-[38rem]:grid-cols-[minmax(0,1fr)_auto] min-[38rem]:items-end'>
+                  <label className={fieldLabel}>
                     <span>Share link</span>
                     <input
+                      className={`${fieldControl} read-only:bg-st-canvas`}
                       readOnly
                       aria-label='Share link'
                       value={shareUrl}
@@ -911,21 +850,17 @@ export default function CourseCompare({
                       data-compare-share-link
                     />
                   </label>
-                  <button
-                    type='button'
-                    className={`${styles.button} ${styles.primary}`}
-                    onClick={() => void handleCopy()}
-                  >
+                  <CompareAction onClick={() => void handleCopy()}>
                     <IconCopy size={16} aria-hidden />
                     Copy link
-                  </button>
+                  </CompareAction>
                 </div>
                 <p
-                  className={
+                  className={`m-0 mt-2 min-h-5 text-[0.875rem] min-[38rem]:mt-0 ${
                     copyStatus === 'failed'
-                      ? `${styles.copyStatus} ${styles.copyError}`
-                      : styles.copyStatus
-                  }
+                      ? 'text-(--stat-color-red)'
+                      : 'text-st-muted'
+                  }`}
                   role='status'
                   aria-live='polite'
                 >
@@ -935,7 +870,7 @@ export default function CourseCompare({
                       ? 'Copy failed. Select the link and copy it manually.'
                       : ''}
                 </p>
-              </section>
+              </ComparePanel>
             )}
 
             <SavedShortlist

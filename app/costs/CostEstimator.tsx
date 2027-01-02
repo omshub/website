@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { NativeSelect, TextInput } from '@mantine/core';
 import { IconCalendar } from '@tabler/icons-react';
-import tools from '@/components/StudentTools.module.css';
+import { studentTools as tools } from '@/components/studentTools';
 import type { TuitionHistory, TuitionSchedule } from '@/lib/studentResources';
 import CostHistory from './CostHistory';
 import { getTermLabel } from '../schedule/_lib/semesters';
@@ -17,14 +17,23 @@ import {
   type Query,
 } from './format';
 import { estimateCost, type Program, type Residency } from './pricing';
-import styles from './costs.module.css';
+
+const controlClasses = {
+  root: 'min-w-0',
+  label: 'mb-1 text-sm font-semibold text-st-ink',
+  input:
+    'min-h-11 rounded-md border-st-edge bg-st-surface pl-3 text-st-ink hover:border-st-focus focus:border-st-focus max-[36.01rem]:pl-2 [&:is(select)]:cursor-pointer',
+};
 
 function EstimateControls({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
 
   return (
-    <fieldset className={styles.estimator} disabled={!ready}>
+    <fieldset
+      className='group/estimator contents disabled:[&_:is(input,select,button)]:pointer-events-none disabled:[&_:is(input,select,button)]:text-st-ink disabled:[&_:is(input,select,button)]:opacity-100 disabled:[&_:is(input,select,button)]:[-webkit-text-fill-color:currentColor]'
+      disabled={!ready}
+    >
       {!ready && (
         <p>Enable JavaScript to customize estimates and compare terms.</p>
       )}
@@ -46,15 +55,19 @@ function PaymentComparison({ amount }: { amount: number }) {
     )
   ) {
     return (
-      <p className={styles.payments}>Amount too large to compare payments.</p>
+      <p className='m-0 border-0 border-t border-solid border-st-line p-4 text-sm text-st-muted wrap-anywhere min-[48.01rem]:px-6'>
+        Amount too large to compare payments.
+      </p>
     );
   }
 
   return (
-    <div className={styles.payments}>
-      <table>
-        <caption>Full payment at current rates</caption>
-        <thead>
+    <div className='grid grid-cols-1 gap-3 border-0 border-t border-solid border-st-line p-4 text-sm wrap-anywhere min-[48.01rem]:px-6 min-[60.01rem]:grid-cols-2 min-[60.01rem]:gap-8'>
+      <table className='w-full border-collapse self-start text-right [&_th]:font-normal [&_th:first-child]:text-left [&_tr>*]:py-1.5 [&_tr>*+*]:pl-2'>
+        <caption className='pb-1 text-left text-base font-semibold'>
+          Full payment at current rates
+        </caption>
+        <thead className='text-st-muted'>
           <tr>
             <th scope='col'>Method</th>
             <th scope='col'>Service fee</th>
@@ -65,21 +78,28 @@ function PaymentComparison({ amount }: { amount: number }) {
           {paymentMethods.map(({ method, basisPoints }) => {
             const fee = Math.round((amount * basisPoints) / 10_000);
             return (
-              <tr key={method}>
+              <tr
+                key={method}
+                className='border-0 border-t border-solid border-st-line'
+              >
                 <th scope='row'>
                   {method}{' '}
                   {basisPoints > 0 && (
-                    <span>{(basisPoints / 100).toFixed(2)}%</span>
+                    <span className='text-st-muted'>
+                      {(basisPoints / 100).toFixed(2)}%
+                    </span>
                   )}
                 </th>
-                <td>{money(fee)}</td>
-                <td>{money(amount + fee)}</td>
+                <td className='min-w-[min(9ch,23vw)]'>{money(fee)}</td>
+                <td className='min-w-[min(11ch,28vw)] font-semibold'>
+                  {money(amount + fee)}
+                </td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <div>
+      <div className='text-st-muted [&_p]:m-0 [&_p+p]:mt-2'>
         <p>
           WebCheck requires an eligible US checking or savings account. Card
           fees depend on the transaction, not residency. Totals are before
@@ -143,12 +163,15 @@ export default function CostEstimator({
   return (
     <EstimateControls>
       <section
-        className={styles.calculator}
+        className='mt-4 mb-6 flex flex-col rounded-lg border border-t-3 border-solid border-st-line border-t-st-brand bg-st-surface min-[36.01rem]:mt-6 min-[36.01rem]:mb-8 min-[36.01rem]:block print:break-inside-avoid'
         aria-label={archiveOnly ? 'Historical costs' : 'Cost estimator'}
       >
-        <div className={styles.controls}>
+        <div
+          className={`grid grid-cols-1 items-start gap-2 bg-st-subtle p-3 min-[23.01rem]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] min-[36.01rem]:gap-3 min-[36.01rem]:rounded-t-md min-[36.01rem]:p-4 min-[48.01rem]:grid-cols-[1.1fr_1fr_1.15fr_.65fr] min-[48.01rem]:gap-4 min-[48.01rem]:px-6 ${estimate?.total == null ? 'max-[36.01rem]:rounded-b-md' : ''}`}
+        >
           <NativeSelect
             size='md'
+            classNames={controlClasses}
             label={archiveOnly ? 'Historical term' : 'Term'}
             value={activeTerm ?? ''}
             disabled={!options.length}
@@ -167,6 +190,7 @@ export default function CostEstimator({
           </NativeSelect>
           <NativeSelect
             size='md'
+            classNames={controlClasses}
             label='Program'
             data={programs}
             value={program}
@@ -176,6 +200,7 @@ export default function CostEstimator({
           />
           <NativeSelect
             size='md'
+            classNames={controlClasses}
             label='Residency'
             data={residencies}
             value={residency}
@@ -185,6 +210,7 @@ export default function CostEstimator({
           />
           <TextInput
             size='md'
+            classNames={controlClasses}
             label='Credit hours'
             type='number'
             inputMode='numeric'
@@ -200,9 +226,13 @@ export default function CostEstimator({
           />
         </div>
         {!archiveOnly && (
-          <div className={styles.receipt} role='status' aria-atomic='true'>
+          <div
+            className='text-sm wrap-anywhere max-[36.01rem]:order-first [&_p]:m-0'
+            role='status'
+            aria-atomic='true'
+          >
             {!term ? (
-              <p>
+              <p className='px-6 py-4'>
                 {selected === undefined
                   ? 'No upcoming payment schedule is available.'
                   : 'Rates are unavailable for the requested term.'}{' '}
@@ -210,45 +240,55 @@ export default function CostEstimator({
               </p>
             ) : (
               <>
-                <div className={styles.statement}>
+                <div className='grid grid-cols-1 items-center gap-3 p-4 min-[36.01rem]:grid-cols-[.85fr_1.15fr] min-[36.01rem]:gap-4 min-[36.01rem]:py-5 min-[48.01rem]:px-6 min-[60.01rem]:grid-cols-[.9fr_1.35fr_1fr] min-[60.01rem]:gap-8'>
                   <div>
                     <h2 className={tools.kicker}>
                       {getTermLabel(term.term)} estimate
                     </h2>
                     {estimate?.total != null && (
-                      <dl className={styles.total}>
-                        <dt>Estimated total</dt>
-                        <dd>{money(estimate.total)}</dd>
+                      <dl className='m-0'>
+                        <dt className='sr-only'>Estimated total</dt>
+                        <dd className='m-0 text-[clamp(2.25rem,4vw,3.25rem)] leading-[1.15] font-semibold tracking-[-.045em] text-st-brand'>
+                          {money(estimate.total)}
+                        </dd>
                       </dl>
                     )}
                   </div>
                   {estimate?.total != null && rate !== null && (
-                    <dl className={styles.math}>
-                      <div>
+                    <dl className='m-0 grid gap-2 min-[36.01rem]:text-base'>
+                      <div className='flex flex-wrap justify-between gap-x-2 gap-y-1'>
                         <dt>
                           Tuition{' '}
-                          <span>
+                          <span className='ml-2 text-sm text-st-muted'>
                             {credits} × {money(rate)}
                           </span>
                         </dt>
-                        <dd>{money(estimate.tuition)}</dd>
+                        <dd className='m-0 ml-auto font-semibold'>
+                          {money(estimate.tuition)}
+                        </dd>
                       </div>
-                      <div>
+                      <div className='flex flex-wrap justify-between gap-x-2 gap-y-1 border-0 border-t border-solid border-st-line pt-2'>
                         <dt>Mandatory term fee</dt>
-                        <dd>{money(estimate.fee)}</dd>
+                        <dd className='m-0 ml-auto font-semibold'>
+                          {money(estimate.fee)}
+                        </dd>
                       </div>
                     </dl>
                   )}
-                  <p className={styles.deadline}>
-                    <IconCalendar aria-hidden='true' size={22} />
+                  <p className='col-span-full grid grid-cols-[auto_1fr] flex-wrap items-center gap-x-3 gap-y-1 border-0 border-t border-solid border-st-line pt-3 text-st-muted min-[36.01rem]:flex min-[36.01rem]:border-t-0 min-[36.01rem]:pt-0 min-[60.01rem]:col-auto min-[60.01rem]:grid min-[60.01rem]:border-l min-[60.01rem]:py-2 min-[60.01rem]:pl-6'>
+                    <IconCalendar
+                      aria-hidden='true'
+                      size={22}
+                      className='row-span-2 self-start text-st-brand'
+                    />
                     Final payment deadline
-                    <strong>
+                    <strong className='text-base font-semibold text-balance text-st-ink'>
                       <Deadline deadline={term.paymentDeadline} />
                     </strong>
                   </p>
                 </div>
                 {estimate?.total != null && (
-                  <div className={styles.threshold}>
+                  <div className='grid gap-1 border-0 border-t border-solid border-st-line px-4 py-3 text-st-muted min-[48.01rem]:px-6 min-[60.01rem]:grid-cols-[1fr_auto] min-[60.01rem]:gap-4 [&_strong]:text-st-ink'>
                     <p>
                       {term.fee.atOrAbove > term.fee.below ? (
                         <>
@@ -296,8 +336,10 @@ export default function CostEstimator({
           selected={activeTerm}
         />
       )}
-      <div className={styles.links}>
-        <p>Estimates are not your account balance or official policy.</p>
+      <div className='mt-2 mb-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-0 border-b border-solid border-st-line pb-2 text-sm text-st-muted min-[36.01rem]:gap-x-6 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center print:[&_a]:hidden'>
+        <p className='m-0 mr-auto'>
+          Estimates are not your account balance or official policy.
+        </p>
         <a href='/planner' rel='noreferrer'>
           Plan a course load
         </a>

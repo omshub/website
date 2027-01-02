@@ -1,9 +1,9 @@
 /** @jest-environment-options {"customExportConditions":["node","node-addons"]} */
 
-import { MantineProvider } from '@mantine/core';
+import { HeadlessMantineProvider, MantineProvider } from '@mantine/core';
 import {
   fireEvent,
-  render,
+  render as renderUI,
   screen,
   waitFor,
   within,
@@ -44,16 +44,18 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+function render(element) {
+  return renderUI(element, { wrapper: HeadlessMantineProvider });
+}
+
 function click(name) {
   fireEvent.click(screen.getByRole('button', { name }));
 }
 
 async function preview() {
-  render(
-    <MantineProvider>
-      <SharePlan plan={plan} workloads={{ 'CS-6515': 12.5 }} />
-    </MantineProvider>,
-  );
+  renderUI(<SharePlan plan={plan} workloads={{ 'CS-6515': 12.5 }} />, {
+    wrapper: MantineProvider,
+  });
   click('Share plan');
   const dialog = await screen.findByRole('dialog', { name: 'Share plan' });
   await waitFor(() => expect(dialog).toBeVisible());
@@ -107,11 +109,9 @@ test('preview, copy and read-only links preserve deliberate within-term order wi
     '#plan=v1.cs.ai.3.202702~CS-6601.202702~CS-6515.202708~CS-7641',
   );
   expect(link?.hash).not.toMatch(/completed|shortlist|target/);
-  const preview = render(
-    <MantineProvider>
-      <SharePlan plan={ordered} workloads={{}} />
-    </MantineProvider>,
-  );
+  const preview = renderUI(<SharePlan plan={ordered} workloads={{}} />, {
+    wrapper: MantineProvider,
+  });
   click('Share plan');
   const dialog = await screen.findByRole('dialog', { name: 'Share plan' });
   await waitFor(() => expect(dialog).toBeVisible());

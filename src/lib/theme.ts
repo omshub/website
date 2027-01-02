@@ -18,7 +18,7 @@ export const GT_COLORS = {
 
 /**
  * CSS variable names for automatic dark/light mode contrast
- * These reference --stat-color-* variables defined in globals.css
+ * The Mantine resolver supplies the values for each color scheme.
  */
 export const CSS_STAT_COLORS = {
   gold: 'var(--stat-color-yellow)',

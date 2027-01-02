@@ -1,13 +1,12 @@
 import { Modal } from '@mantine/core';
-import tools from '@/components/StudentTools.module.css';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import { getProgress, type Plan } from './_lib';
 import { scheduleEdit, type ScheduleEdit } from './_lib/scheduleEdit';
 import { isOff, project, type Study } from './_lib/study';
 import { studyLoad, type Workloads } from './_lib/workload';
 import type { Semester } from './PlanCost';
+import { PlanButton, plannerModal } from './PlannerControls';
 import { catalog } from './storage';
-import styles from './planner.module.css';
 
 export type CalendarSelection =
   { kind: 'term'; term: string } | Extract<ScheduleEdit, { kind: 'year' }>;
@@ -82,15 +81,10 @@ export default function ScheduleDialog({
       onClose={close}
       returnFocus={false}
       closeButtonProps={{ 'aria-label': 'Close schedule editor' }}
-      classNames={{
-        content: tools.drawer,
-        title: tools.drawerTitle,
-        header: tools.drawerHeader,
-        close: tools.close,
-      }}
+      classNames={plannerModal}
     >
       <div
-        className={`${styles.page} ${styles.scheduleDialog}`}
+        className='grid gap-2 wrap-anywhere [&_p]:m-0'
         data-clarity-mask='true'
         data-nosnippet=''
       >
@@ -112,7 +106,7 @@ export default function ScheduleDialog({
                     ? 'Before start'
                     : 'Available for courses'}
             </p>
-            <p className={styles.caption}>
+            <p className='text-sm/normal text-st-muted'>
               Choose a course count to reschedule in order. Auto follows your
               study pace ({study.pace}).
               {off &&
@@ -127,10 +121,9 @@ export default function ScheduleDialog({
               .finish;
           const date = finish ? getTermLabel(finish) : 'Beyond Fall 2099';
           return (
-            <button
-              type='button'
+            <PlanButton
               key={label}
-              className={styles.scheduleOption}
+              className='flex-wrap justify-between! border-st-line! px-3! aria-pressed:disabled:border-st-brand! aria-pressed:disabled:text-st-brand'
               aria-label={label}
               aria-describedby={`preview-${index}`}
               aria-pressed={next === plan}
@@ -142,29 +135,32 @@ export default function ScheduleDialog({
               }}
             >
               {label}
-              <span id={`preview-${index}`}>
+              <span
+                className='text-[0.8125rem] font-medium text-st-muted'
+                id={`preview-${index}`}
+              >
                 {next === plan && 'Current · '}
                 {next ? `Finish: ${date}` : 'Unavailable'}
               </span>
-            </button>
+            </PlanButton>
           );
         })}
         {options.some(({ next }) => !next) && (
-          <p className={styles.caption}>
+          <p className='text-sm/normal text-st-muted'>
             Completed courses and courses before today’s semester or your start
             stay in place. Courses can’t move beyond Fall 2099.
           </p>
         )}
-        <button
-          type='button'
-          className={styles.primary}
+        <PlanButton
+          primary
+          className='px-5!'
           onClick={() => {
             close();
             jump(selection.kind === 'year' ? `${title}02` : selection.term);
           }}
         >
           View / edit courses
-        </button>
+        </PlanButton>
       </div>
     </Modal>
   );

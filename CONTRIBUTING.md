@@ -24,7 +24,7 @@ watch mode instead. Quote paths with brackets so the shell passes them to Jest.
 | Change | Start here | Test file |
 | --- | --- | --- |
 | Catalog rows | [Home](app/page.tsx), [course table](app/_components/CoursesTable.tsx) | [`app/page.test.ts`](app/page.test.ts) |
-| Search result contrast | [Spotlight styles](src/components/SpotlightSearch.module.css) | [`src/components/__tests__/SpotlightSearch.contrast.test.tsx`](src/components/__tests__/SpotlightSearch.contrast.test.tsx) |
+| Search result contrast | [Spotlight search](src/components/SpotlightSearch.tsx) | [`src/components/__tests__/SpotlightSearch.contrast.test.tsx`](src/components/__tests__/SpotlightSearch.contrast.test.tsx) |
 | Schedule and seats | [Term selection](app/schedule/_components/ScheduleContent.tsx) | [`app/schedule/_components/ScheduleContent.data.test.jsx`](app/schedule/_components/ScheduleContent.data.test.jsx) |
 | Initial schedule data | [Server snapshot](app/schedule/_lib/serverSchedule.ts) | [`app/schedule/_lib/serverSchedule.test.ts`](app/schedule/_lib/serverSchedule.test.ts) |
 | Degree progress | [Planner rules](app/planner/_lib/index.ts) | [`app/planner/_lib/index.test.ts`](app/planner/_lib/index.test.ts) |
@@ -45,6 +45,7 @@ pnpm test:ci --runInBand --runTestsByPath 'app/api/reviews/[reviewId]/route.test
 
 ## Where changes belong
 
+- Follow the [UI rules for contributors and coding agents](README.md#ui-rules-for-contributors-and-coding-agents).
 - Keep page-specific UI, helpers, and tests with the route in [app](app).
   Reuse [shared components](src/components) across pages. Their tests live
   in [`src/components/__tests__`](src/components/__tests__).
@@ -68,5 +69,6 @@ Open a pull request against `main` with the issue number, the change, and the
 checks you ran. Include screenshots for visual changes. Keep credentials,
 account details, and private data out of commits, screenshots, and logs.
 
-[CI](.github/workflows/ci.yml) runs `pnpm check:ci` for tests, lint, and the
-production build. It checks [story types](docs/development.md#storybook) separately.
+[CI](.github/workflows/ci.yml) runs `pnpm check:ci` for the UI rules, tests,
+lint, and the production build. It checks [story types](docs/development.md#storybook)
+separately.

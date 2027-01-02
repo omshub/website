@@ -19,7 +19,10 @@ export default function HighlightedText({
       return [{ text, isHighlight: false }];
     }
 
-    const regex = new RegExp(`(${highlight.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+    const regex = new RegExp(
+      `(${highlight.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`,
+      'gi',
+    );
     const splitText = text.split(regex);
 
     return splitText.map((part) => ({
@@ -34,18 +37,15 @@ export default function HighlightedText({
         part.isHighlight ? (
           <Text
             key={i}
-            component="mark"
-            style={{
-              backgroundColor: highlightColor,
-              padding: '0 2px',
-              borderRadius: 2,
-            }}
+            component='mark'
+            bg={highlightColor}
+            className='rounded-xs px-0.5 py-0'
           >
             {part.text}
           </Text>
         ) : (
           <span key={i}>{part.text}</span>
-        )
+        ),
       )}
     </>
   );

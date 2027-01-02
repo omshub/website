@@ -1,27 +1,30 @@
 'use client';
 
-import { Box, Button, Text } from '@mantine/core';
+import { Box, Button, Kbd, Text } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { spotlight } from '@mantine/spotlight';
-import { GT_COLORS } from '@/lib/theme';
 
 export default function SearchButton() {
   return (
-    <Box ta="center">
+    <Box ta='center'>
       <Button
-        size="lg"
+        size='lg'
         leftSection={<IconSearch size={18} />}
         onClick={() => spotlight.open()}
-        radius="md"
-        style={{
-          backgroundColor: GT_COLORS.techGold,
-          color: GT_COLORS.navy,
-        }}
+        radius='md'
+        className='bg-(--mantine-color-techGold-5) text-(color:--mantine-color-navy-5) hover:bg-(--mantine-color-buzzGold-5)'
       >
         Search Courses
       </Button>
-      <Text size="xs" c="white" mt="xs" style={{ opacity: 0.7 }}>
-        Press <kbd style={{ background: 'rgba(255,255,255,0.2)', padding: '2px 6px', borderRadius: 4 }}>Ctrl+K</kbd> to search
+      <Text size='xs' c='white' mt='xs' className='opacity-70'>
+        Press{' '}
+        <Kbd
+          size='xs'
+          className='rounded border-0 bg-white/20 px-1.5 py-0.5 font-normal text-white'
+        >
+          Ctrl+K
+        </Kbd>{' '}
+        to search
       </Text>
     </Box>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import CostTimeline from './CostTimeline';
-import tools from '@/components/StudentTools.module.css';
+import { studentTools as tools } from '@/components/studentTools';
 import type { TuitionHistory, TuitionSchedule } from '@/lib/studentResources';
 import { getTermCode, getTermLabel } from '../schedule/_lib/semesters';
 import { calendarDate, money, programs, residencies } from './format';
@@ -10,7 +10,12 @@ import {
   type Residency,
   type TuitionTerm,
 } from './pricing';
-import styles from './costHistory.module.css';
+
+const views = [
+  { id: 'trend', label: 'Trend' },
+  { id: 'breakdown', label: 'Breakdown' },
+  { id: 'rate', label: 'Per credit' },
+] as const;
 
 interface HistoryProps {
   terms: TuitionSchedule['terms'];
@@ -102,44 +107,38 @@ function price(cents: number | null | undefined) {
 }
 
 export default function CostHistory(props: HistoryProps) {
-  const [view, setView] = useState<'trend' | 'breakdown' | 'rate'>('trend');
+  const [view, setView] = useState<(typeof views)[number]['id']>('trend');
   const { program, residency, credits, selected, history } = props;
   const rows = historyRows(props);
   const selection = `${programs.find((item) => item.value === program)?.label}, ${residencies.find((item) => item.value === residency)?.label.toLowerCase()}, ${credits} ${credits === 1 ? 'credit' : 'credits'}`;
   return (
-    <section aria-label='Cost history' className={styles.history}>
-      <div className={styles.heading}>
+    <section aria-label='Cost history' className='text-sm wrap-anywhere'>
+      <div className='mb-4 flex flex-wrap items-center justify-between gap-4'>
         <div>
           <h2 className={tools.sectionTitle}>Cost history</h2>
-          <p>
+          <p className='m-0 mt-1 text-st-muted'>
             {selection}.{' '}
             {rows.length > 1 && `${rows[0].label} to ${rows.at(-1)?.label}. `}
             {!history && 'Earlier records are unavailable.'}
           </p>
         </div>
-        <div className={styles.mode} role='group' aria-label='Chart view'>
-          <button
-            type='button'
-            aria-pressed={view === 'trend'}
-            onClick={() => setView('trend')}
-          >
-            Trend
-          </button>
-          <button
-            type='button'
-            aria-pressed={view === 'breakdown'}
-            onClick={() => setView('breakdown')}
-          >
-            Breakdown
-          </button>
-          <button
-            type='button'
-            aria-pressed={view === 'rate'}
-            onClick={() => setView('rate')}
-            aria-label='Tuition per credit'
-          >
-            Per credit
-          </button>
+        <div
+          className='flex w-full items-center gap-2 border-0 border-b border-solid border-st-line group-disabled/estimator:hidden min-[44.01rem]:w-auto'
+          role='group'
+          aria-label='Chart view'
+        >
+          {views.map(({ id, label }) => (
+            <button
+              key={id}
+              className='min-h-11 cursor-pointer touch-manipulation border-0 border-b-3 border-solid border-transparent bg-transparent px-3.5 py-0 [font-family:inherit] text-sm font-semibold text-st-muted hover:bg-st-subtle aria-pressed:border-st-brand aria-pressed:text-st-brand max-[44.01rem]:flex-[1_0_auto] max-[44.01rem]:px-1 print:aria-[pressed=false]:hidden'
+              type='button'
+              aria-pressed={view === id}
+              aria-label={id === 'rate' ? 'Tuition per credit' : undefined}
+              onClick={() => setView(id)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
       {rows.length ? (
@@ -150,21 +149,25 @@ export default function CostHistory(props: HistoryProps) {
             selected={selected}
             view={view}
           />
-          <details>
-            <summary>Amounts and sources by term</summary>
-            <p>
+          <details className='print:[&::details-content]:block print:[&::details-content]:[content-visibility:visible]'>
+            <summary className='cursor-pointer py-3.5 font-semibold text-st-link hover:underline'>
+              Amounts and sources by term
+            </summary>
+            <p className='m-0'>
               Amounts use the same credit load, not payments made. Dates refer
               to the rate snapshots.
             </p>
             <div
-              className={styles.scroll}
+              className='overflow-x-auto print:overflow-visible'
               role='region'
               aria-label='Cost history table'
               tabIndex={0}
             >
-              <table>
-                <caption>{selection}</caption>
-                <thead>
+              <table className='w-full border-collapse text-right wrap-normal print:text-xs [&_th]:font-semibold [&_th:first-child]:text-left [&_tr]:border-0 [&_tr]:border-b [&_tr]:border-solid [&_tr]:border-st-line print:[&_tr]:break-inside-avoid [&_tr>*]:p-2 [&_tr>:last-child]:text-left'>
+                <caption className='border-0 border-b border-solid border-st-line p-2 text-left font-semibold'>
+                  {selection}
+                </caption>
+                <thead className='bg-st-subtle'>
                   <tr>
                     <th scope='col'>Term</th>
                     <th scope='col'>Per credit</th>
@@ -188,6 +191,7 @@ export default function CostHistory(props: HistoryProps) {
                     }) => (
                       <tr
                         key={term}
+                        className='aria-[current=true]:bg-st-subtle'
                         aria-current={term === selected ? 'true' : undefined}
                       >
                         <th scope='row'>{label}</th>
@@ -195,10 +199,15 @@ export default function CostHistory(props: HistoryProps) {
                         <td>{price(tuition)}</td>
                         <td>{price(fee)}</td>
                         <td>{price(total)}</td>
-                        <td>
+                        <td className='min-w-44 wrap-anywhere'>
                           {source ?? 'No record'}
                           {asOf && (
-                            <time dateTime={asOf}>{calendarDate(asOf)}</time>
+                            <time
+                              className='block text-[.8125rem] text-st-muted'
+                              dateTime={asOf}
+                            >
+                              {calendarDate(asOf)}
+                            </time>
                           )}
                         </td>
                       </tr>
@@ -210,7 +219,7 @@ export default function CostHistory(props: HistoryProps) {
           </details>
         </>
       ) : (
-        <p>No historical rates for this program.</p>
+        <p className='m-0'>No historical rates for this program.</p>
       )}
     </section>
   );

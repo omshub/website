@@ -42,9 +42,8 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { usePrivatePlanAccess } from '@/context/PrivatePlanAccess';
 import { useMenu } from '@/context/MenuContext';
-import { GT_COLORS } from '@/lib/theme';
+import { studentTools as tools } from '@/components/studentTools';
 import { studentResourceLinks } from './studentResourceLinks';
-import tools from './StudentTools.module.css';
 
 const navLinks = [
   { label: 'Recents', href: '/recents', icon: IconClock },
@@ -58,6 +57,11 @@ const themeChoices = [
   { value: 'light', label: 'Light', icon: IconSun },
   { value: 'dark', label: 'Dark', icon: IconMoon },
 ] as const;
+
+const drawerAction =
+  'bg-transparent text-st-ink hover:bg-st-subtle hover:text-st-brand';
+const signIn =
+  'bg-(--mantine-color-techGold-5) text-(--mantine-color-navy-5) hover:bg-(--mantine-color-buzzGold-5)';
 
 export function NavBarMantine() {
   const pathname = usePathname();
@@ -153,33 +157,24 @@ export function NavBarMantine() {
   return (
     <Box
       component='header'
-      style={{
-        backgroundColor: GT_COLORS.navy,
-        borderBottom: `1px solid ${GT_COLORS.techGold}20`,
-        position: 'sticky',
-        top: 0,
-        zIndex: 100,
-      }}
+      className='sticky top-0 z-100 border-0 border-b border-solid border-[#b3a36920] bg-(--mantine-color-navy-5) print:in-[body:has(main[data-student-resource])]:hidden'
     >
-      <Container size='xl' className={tools.frame}>
+      <Container
+        size='xl'
+        className={`${tools.frame} [&_:is(button,a)]:inline-flex [&_:is(button,a)]:min-h-11 [&_:is(button,a)]:items-center [&_button]:min-w-11 [&_button]:justify-center [&_:focus-visible]:outline-3 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#ffd676] [&_nav_a:focus-visible]:-outline-offset-3`}
+      >
         <Group
-          h='var(--site-header-height)'
+          className='h-(--site-header-height)'
           justify='space-between'
           wrap='nowrap'
         >
           {/* Logo and Nav Links */}
           <Group gap='lg' wrap='nowrap'>
-            <SiteLink href='/' style={{ textDecoration: 'none' }}>
+            <SiteLink href='/' className='no-underline'>
               <Group gap='xs' wrap='nowrap'>
                 <IconBook size={28} color='#d8b975' aria-hidden />
                 <Text size='xl' fw={700} c='white'>
-                  <Text
-                    component='span'
-                    style={{ color: GT_COLORS.techGold }}
-                    inherit
-                  >
-                    OMS
-                  </Text>
+                  <span className='text-(--mantine-color-techGold-5)'>OMS</span>
                   Hub
                 </Text>
               </Group>
@@ -192,7 +187,7 @@ export function NavBarMantine() {
               component='nav'
               aria-label='Main'
               wrap='nowrap'
-              className={tools.mainNav}
+              className='min-[75em]:max-[88em]:gap-0.5'
               onBlur={(event) => {
                 if (
                   !event.relatedTarget &&
@@ -211,9 +206,8 @@ export function NavBarMantine() {
                   aria-current={pathname === link.href ? 'page' : undefined}
                   variant='subtle'
                   size='sm'
-                  px='xs'
                   fw={600}
-                  className={tools.navLink}
+                  className='h-(--site-header-height) rounded-none bg-transparent px-(--mantine-spacing-xs) text-[#e8eff6] min-[75em]:max-[88em]:px-[0.35rem] min-[75em]:max-[88em]:text-[0.8125rem] [&:is(:hover,[aria-current])]:text-white [&:is(:hover,[aria-current])]:shadow-[inset_0_-3px_#d8b975]'
                 >
                   {link.label}
                 </Button>
@@ -226,37 +220,30 @@ export function NavBarMantine() {
             gap='sm'
             visibleFrom='sm'
             wrap='nowrap'
-            className={tools.headerActions}
+            className='min-[75em]:max-[88em]:gap-2'
           >
             {/* Search Button */}
             <Button
               ref={searchButton}
-              className={tools.search}
+              className='border-0 bg-transparent px-2 text-white hover:bg-[#16496d] min-[75em]:max-[88em]:px-[0.35rem]'
               aria-keyshortcuts='Control+K Meta+K /'
               variant='default'
               leftSection={<IconSearch size={16} aria-hidden />}
               rightSection={
-                <Group gap={4} className={tools.searchShortcut} aria-hidden>
-                  <Kbd
-                    size='xs'
-                    style={{
-                      backgroundColor: 'rgba(255,255,255,0.15)',
-                      color: 'white',
-                      border: 'none',
-                    }}
-                  >
-                    ⌘
-                  </Kbd>
-                  <Kbd
-                    size='xs'
-                    style={{
-                      backgroundColor: 'rgba(255,255,255,0.15)',
-                      color: 'white',
-                      border: 'none',
-                    }}
-                  >
-                    K
-                  </Kbd>
+                <Group
+                  gap={4}
+                  className='min-[75em]:max-[88em]:hidden'
+                  aria-hidden
+                >
+                  {['⌘', 'K'].map((key) => (
+                    <Kbd
+                      key={key}
+                      size='xs'
+                      className='border-none bg-white/15 text-white'
+                    >
+                      {key}
+                    </Kbd>
+                  ))}
                 </Group>
               }
               onClick={() => openDialog('search')}
@@ -270,8 +257,7 @@ export function NavBarMantine() {
                   variant='subtle'
                   title='Change theme'
                   aria-label='Change theme'
-                  className={tools.theme}
-                  styles={{ root: { color: 'white' } }}
+                  className='text-white hover:bg-[#16496d]'
                 >
                   <ThemeGlyph size={18} aria-hidden />
                 </ActionIcon>
@@ -306,15 +292,7 @@ export function NavBarMantine() {
                     ref={signInButton}
                     onClick={() => openDialog('sign-in')}
                     leftSection={<IconUser size={16} />}
-                    styles={{
-                      root: {
-                        backgroundColor: GT_COLORS.techGold,
-                        color: GT_COLORS.navy,
-                        '&:hover': {
-                          backgroundColor: GT_COLORS.buzzGold,
-                        },
-                      },
-                    }}
+                    className={signIn}
                   >
                     Sign In
                   </Button>
@@ -333,9 +311,7 @@ export function NavBarMantine() {
                             alt={displayName}
                             radius='xl'
                             size={36}
-                            style={{
-                              border: `2px solid ${GT_COLORS.techGold}`,
-                            }}
+                            className='border-2 border-solid border-(--mantine-color-techGold-5)'
                             imageProps={{ referrerPolicy: 'no-referrer' }}
                           />
                           <IconChevronDown
@@ -411,10 +387,11 @@ export function NavBarMantine() {
         closeButtonProps={{ 'aria-label': 'Close menu' }}
         attributes={{ header: { role: 'presentation' } }}
         classNames={{
-          content: tools.drawer,
-          header: tools.drawerHeader,
-          title: tools.drawerTitle,
-          close: tools.close,
+          content: `${tools.scope} print:hidden [&_:is(a,button)]:min-h-11 [&_:is(a,button)]:min-w-11 [&_:is(a,button)]:scroll-mt-22!`,
+          header:
+            'mb-2 border-0 border-b border-solid border-st-line bg-st-canvas',
+          title: 'font-st-serif text-[1.625rem] leading-[1.2] font-normal',
+          close: drawerAction,
         }}
         title='Navigation'
         hiddenFrom='lg'
@@ -425,7 +402,7 @@ export function NavBarMantine() {
           <Button
             variant='subtle'
             color='gray'
-            className={tools.drawerLink}
+            className={drawerAction}
             leftSection={<IconSearch size={18} aria-hidden />}
             onClick={() => openDialog('search')}
             fullWidth
@@ -449,7 +426,7 @@ export function NavBarMantine() {
               fullWidth
               justify='flex-start'
               size='md'
-              className={tools.drawerLink}
+              className={`${drawerAction} aria-[current=page]:bg-st-subtle aria-[current=page]:text-st-brand aria-[current=page]:shadow-[inset_3px_0_var(--color-st-gold)]`}
               leftSection={<link.icon size={18} aria-hidden />}
               onClick={closeDrawer}
             >
@@ -461,7 +438,7 @@ export function NavBarMantine() {
 
           {/* Actions */}
           <Stack gap='xs'>
-            <Text size='sm' fw={600} c='var(--st-ink)'>
+            <Text size='sm' fw={600} className='text-st-ink'>
               Theme
             </Text>
             <Group gap='xs' role='group' aria-label='Theme'>
@@ -470,8 +447,9 @@ export function NavBarMantine() {
                 return (
                   <ActionIcon
                     key={value}
-                    variant={selected ? 'filled' : 'light'}
-                    color={selected ? 'blue' : 'gray'}
+                    className={
+                      selected ? 'bg-st-brand text-st-on-brand' : drawerAction
+                    }
                     onClick={() => setColorScheme(value)}
                     size='lg'
                     title={`${label} theme`}
@@ -494,10 +472,7 @@ export function NavBarMantine() {
               size='md'
               onClick={() => openDialog('sign-in')}
               leftSection={<IconUser size={18} />}
-              style={{
-                backgroundColor: GT_COLORS.techGold,
-                color: GT_COLORS.navy,
-              }}
+              className={signIn}
             >
               Sign In
             </Button>
@@ -508,10 +483,7 @@ export function NavBarMantine() {
               <Group
                 gap='sm'
                 p='xs'
-                style={{
-                  backgroundColor: 'var(--mantine-color-default)',
-                  borderRadius: 8,
-                }}
+                className='rounded-lg bg-(--mantine-color-default)'
               >
                 <Avatar
                   src={photoURL}
@@ -520,7 +492,7 @@ export function NavBarMantine() {
                   size='md'
                   imageProps={{ referrerPolicy: 'no-referrer' }}
                 />
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <div className='min-w-0 flex-1'>
                   <Text size='sm' fw={600} truncate>
                     {displayName}
                   </Text>

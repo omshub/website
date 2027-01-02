@@ -14,10 +14,7 @@ import {
 } from '@/lib/siteMetadata';
 import { inter } from './fonts';
 
-import '@mantine/core/styles.css';
-import '@mantine/notifications/styles.css';
-import '@mantine/spotlight/styles.css';
-import './globals.css';
+import './tailwind.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -26,7 +23,7 @@ export const metadata: Metadata = {
     template: TITLE_TEMPLATE,
   },
   description:
-    'Community-driven course reviews for Georgia Tech Online Master\'s programs. Read honest student reviews, ratings, and workload estimates for OMSCS, OMSA, and OMSCyber courses.',
+    "Community-driven course reviews for Georgia Tech Online Master's programs. Read honest student reviews, ratings, and workload estimates for OMSCS, OMSA, and OMSCyber courses.",
   keywords: [
     'Georgia Tech',
     'OMSCS',
@@ -72,20 +69,43 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable} {...mantineHtmlProps}>
+    <html
+      lang='en'
+      className={`${inter.variable} scheme-light dark:scheme-dark print:scheme-light! noscript:scheme-light!`}
+      {...mantineHtmlProps}
+    >
       <head>
-        <link rel="shortcut icon" href="/favicon.ico" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-        <link rel="manifest" href="/site.webmanifest" />
-        <ColorSchemeScript defaultColorScheme="auto" />
+        <link rel='shortcut icon' href='/favicon.ico' />
+        <link
+          rel='apple-touch-icon'
+          sizes='180x180'
+          href='/apple-touch-icon.png'
+        />
+        <link
+          rel='icon'
+          type='image/png'
+          sizes='32x32'
+          href='/favicon-32x32.png'
+        />
+        <link
+          rel='icon'
+          type='image/png'
+          sizes='16x16'
+          href='/favicon-16x16.png'
+        />
+        <link rel='manifest' href='/site.webmanifest' />
+        <ColorSchemeScript defaultColorScheme='auto' />
 
         {/* Schema.org Structured Data for SEO */}
         <OrganizationSchema />
         <WebsiteSchema />
       </head>
-      <body>
+      <body
+        className='resource:noscript:scheme-light resource:noscript:bg-white resource:noscript:text-black
+          resource:noscript:[--mantine-color-body:white] resource:noscript:[--mantine-color-text:black]
+          resource:noscript:[--mantine-color-default-border:#ced4da]
+          resource:print:bg-white resource:print:text-black resource:print:[&>:is(header,header+div,footer)]:hidden'
+      >
         <DocumentBoundary vercel={Boolean(process.env.VERCEL)}>
           <PrivatePlanProvider enabled={privatePlansEnabled()}>
             <Providers>{children}</Providers>
