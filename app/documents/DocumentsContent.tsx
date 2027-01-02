@@ -1,21 +1,15 @@
 'use client';
 
-import {
-  IconCalendar,
-  IconChevronDown,
-  IconCurrencyDollar,
-} from '@tabler/icons-react';
+import { Anchor, Button, Paper, Text, Title } from '@mantine/core';
+import { IconChevronDown } from '@tabler/icons-react';
 import { studentTools as tools } from '@/components/studentTools';
 import type { StudentGuides } from '@/lib/studentResources';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import GuideSearch from './GuideSearch';
 import { programNames, searchGuides, searchLimit } from './guideMatches';
 
-const libraryFrame = `${tools.workspace} wrap-anywhere [&_svg]:shrink-0 [&_a]:underline-offset-[0.2em] [&_a:hover]:decoration-2`;
-const links =
-  'flex flex-wrap items-center gap-y-2 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:gap-2 [&_a]:text-st-link [&_a]:font-[550] [&_a]:text-[0.9375rem]';
 const numbered =
-  'before:min-w-[2ch] before:flex-none before:font-st-serif before:font-normal before:text-st-muted before:leading-none before:content-[attr(data-number)]';
+  'before:min-w-[2ch] before:flex-none before:text-sm before:font-medium before:text-st-muted before:content-[attr(data-number)]';
 const printBody =
   'print:mt-[5pt] print:text-[10pt] print:leading-[1.4] print:[orphans:3] print:[widows:3]';
 
@@ -38,34 +32,36 @@ function GuideArticle({ guide }: { guide: Guide }) {
   );
   return (
     <article
-      className='mx-auto max-w-[69ch] scroll-mt-32 max-[52em]:scroll-mt-42 print:m-0 print:max-w-none print:not-first:break-before-page'
+      className='mx-auto max-w-[69ch] scroll-mt-32 wrap-anywhere max-[52em]:scroll-mt-42 print:m-0 print:max-w-none print:not-first:break-before-page'
       id={`guide-${guide.slug}`}
       aria-labelledby={`title-${guide.slug}`}
       tabIndex={-1}
     >
       <header className='print:break-after-avoid'>
-        <div className='flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm text-st-muted max-[52em]:gap-x-4 max-[52em]:gap-y-1 max-[52em]:text-[0.8125rem]'>
+        <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-st-muted'>
           <span className={tools.kicker}>{guide.topic}</span>
           <span>
             {guide.programs.map((program) => programNames[program]).join(', ')}
             {guide.term && ` · ${getTermLabel(guide.term)}`}
           </span>
         </div>
-        <h2
+        <Title
+          order={2}
+          size='h3'
+          fw={600}
           id={`title-${guide.slug}`}
-          className='mx-0 my-3.5 font-st-serif text-[clamp(1.875rem,3.2vw,2.625rem)] leading-[1.12] font-normal tracking-[-0.02em] print:my-[6pt] print:text-[20pt]'
+          className='my-3 text-balance print:my-[6pt] print:text-[20pt]'
         >
           {guide.title}
-        </h2>
-        <p
+        </Title>
+        <Text
           id={`preview-${guide.slug}`}
-          className='m-0 font-st-serif text-[clamp(1.1875rem,1.6vw,1.375rem)] leading-[1.45] text-pretty print:text-[12pt]'
+          size='md'
+          className='text-pretty print:text-[12pt]'
         >
           {guide.summary}
-        </p>
-        <p
-          className={`m-0 mt-4 text-sm text-st-muted max-[52em]:text-[0.8125rem] ${printBody}`}
-        >
+        </Text>
+        <p className={`m-0 mt-3 text-sm text-st-muted ${printBody}`}>
           By OMSHub{' '}
           <span className='mx-1' aria-hidden>
             {' '}
@@ -84,23 +80,27 @@ function GuideArticle({ guide }: { guide: Guide }) {
           tabIndex={-1}
           className='group/chapters mt-6 border-y border-st-line py-4 max-[52em]:mt-4 max-[52em]:py-0 print:hidden'
         >
-          <a
-            className='hidden min-h-14 items-center gap-2 font-semibold text-st-link max-[52em]:group-not-target/chapters:flex'
+          <Anchor
+            className='hidden min-h-12 items-center gap-2 max-[52em]:group-not-target/chapters:flex'
+            size='sm'
+            fw={600}
             href={`#chapters-${guide.slug}`}
           >
-            In this guide{' '}
-            <IconChevronDown className='ms-auto' aria-hidden size={18} />
-          </a>
+            In this guide
+            <IconChevronDown className='ms-auto' aria-hidden size={16} />
+          </Anchor>
           <div className='grid grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))] gap-x-4 gap-y-2 max-[52em]:grid-cols-1 max-[52em]:py-2 max-[52em]:group-not-target/chapters:hidden'>
             {guide.sections.map(({ heading }, index) => (
-              <a
+              <Anchor
                 key={index}
+                size='sm'
+                fw={600}
                 data-number={String(index + 1).padStart(2, '0')}
-                className={`${numbered} flex min-h-11 items-baseline gap-2 text-sm leading-[1.4] font-[550] text-st-link before:text-lg max-[52em]:items-center max-[52em]:text-[0.9375rem]`}
+                className={`${numbered} flex min-h-11 items-baseline gap-2 max-[52em]:items-center`}
                 href={`#section-${index}-${guide.slug}`}
               >
                 {heading}
-              </a>
+              </Anchor>
             ))}
           </div>
         </nav>
@@ -110,17 +110,20 @@ function GuideArticle({ guide }: { guide: Guide }) {
           key={index}
           className='mt-8 max-[52em]:mt-6 print:mt-[10pt] print:last-of-type:break-inside-avoid print:last-of-type:[&>p:last-of-type]:break-after-avoid'
         >
-          <h3
+          <Title
+            order={3}
+            size='lg'
+            fw={600}
             id={`section-${index}-${guide.slug}`}
             tabIndex={-1}
             data-number={String(index + 1).padStart(2, '0')}
-            className={`${numbered} m-0 flex items-baseline gap-3 text-xl leading-[1.35] font-[650] text-balance before:text-2xl print:break-after-avoid print:text-[12pt] print:before:hidden`}
+            className={`${numbered} flex items-baseline gap-3 text-balance print:break-after-avoid print:text-[12pt] print:before:hidden`}
           >
             {heading}
-          </h3>
+          </Title>
           {paragraphs.map((paragraph, line) => (
             <p
-              className={`m-0 mt-3.5 leading-[1.7] text-pretty ${printBody}`}
+              className={`m-0 mt-3 leading-relaxed text-pretty ${printBody}`}
               key={line}
             >
               {paragraph}
@@ -141,18 +144,18 @@ function GuideArticle({ guide }: { guide: Guide }) {
           )}
         </section>
       ))}
-      <div className={`${links} mt-4 gap-x-4 print:hidden`}>
-        <a href='#documents-index'>Back to index</a>
-        <a href={`#guide-${guide.slug}`}>Top of guide</a>
+      <div className='mt-4 flex flex-wrap gap-x-4 print:hidden [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:text-sm [&_a]:font-semibold'>
+        <Anchor href='#documents-index'>Back to index</Anchor>
+        <Anchor href={`#guide-${guide.slug}`}>Top of guide</Anchor>
         {guide.related.includes('/costs') && (
-          <a href='/costs' rel='noreferrer'>
+          <Anchor href='/costs' rel='noreferrer'>
             Check rates and payment deadlines
-          </a>
+          </Anchor>
         )}
         {related.map(({ href, label }) => (
-          <a key={href} href={href} rel='noreferrer'>
+          <Anchor key={href} href={href} rel='noreferrer'>
             {label}
-          </a>
+          </Anchor>
         ))}
       </div>
     </article>
@@ -166,16 +169,12 @@ export default function DocumentsContent({
 }: Filters & { library: StudentGuides | null }) {
   if (!library) {
     return (
-      <div className={libraryFrame}>
-        <h1 className={tools.title}>Student handbook</h1>
-        <p role='alert'>Student guides are temporarily unavailable.</p>
-        <a
-          className='inline-flex min-h-11 items-center font-[550] text-st-link'
-          href='/documents'
-        >
+      <Paper p='xl' radius='lg' withBorder>
+        <Text role='alert'>Student guides are temporarily unavailable.</Text>
+        <Button component='a' href='/documents' variant='default' mt='md'>
           Try again
-        </a>
-      </div>
+        </Button>
+      </Paper>
     );
   }
 
@@ -188,22 +187,7 @@ export default function DocumentsContent({
   const { guides } = searchGuides(library.guides, query, selected);
 
   return (
-    <div className={libraryFrame}>
-      <div className='mx-auto flex max-w-[58rem] flex-wrap items-center justify-between gap-x-6 gap-y-2 max-[52em]:gap-x-4 max-[52em]:gap-y-1 max-[52em]:pb-2 print:hidden'>
-        <h1 className={tools.title}>Student handbook</h1>
-        <div
-          className={`${links} gap-x-6 max-[52em]:gap-x-4 max-[52em]:[&_a]:gap-1 max-[52em]:[&_a]:text-sm`}
-        >
-          <a href='/planner' rel='noreferrer'>
-            <IconCalendar aria-hidden size={18} />
-            Degree planner
-          </a>
-          <a href='/costs' rel='noreferrer'>
-            <IconCurrencyDollar aria-hidden size={18} />
-            Tuition and costs
-          </a>
-        </div>
-      </div>
+    <>
       <GuideSearch
         key={JSON.stringify([query, selected])}
         library={library.guides}
@@ -213,22 +197,23 @@ export default function DocumentsContent({
         selected={selected}
       />
       {guides.length > 0 ? (
-        <div
-          className='mx-auto min-w-0 max-w-[58rem] rounded-b-[0.625rem] border-t-4 border-st-gold bg-st-surface px-[clamp(1.5rem,4vw,3.5rem)] py-[clamp(1.5rem,3vw,2.5rem)]
-          max-[52em]:-mx-4 max-[52em]:px-4 max-[52em]:pt-5 max-[52em]:pb-8
+        <Paper
+          radius='lg'
+          withBorder
+          className='p-4 sm:p-8
           [&:has(:target)>article:not(:target):not(:has(:target))]:hidden
           [&:not(:has(:target))>article+article]:hidden print:[&:not(:has(:target))>article+article]:block
-          print:m-0 print:max-w-none print:border-0 print:bg-white print:p-0 print:text-[10pt] print:text-black'
+          print:border-0 print:bg-white print:p-0 print:text-[10pt] print:text-black'
         >
           {guides.map((guide) => (
             <GuideArticle key={guide.slug} guide={guide} />
           ))}
-        </div>
+        </Paper>
       ) : (
-        <p role='status'>
+        <Text role='status'>
           No guides match. Try fewer words or choose another topic.
-        </p>
+        </Text>
       )}
-    </div>
+    </>
   );
 }

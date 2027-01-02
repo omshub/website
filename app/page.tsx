@@ -1,5 +1,10 @@
 import type { Metadata } from 'next';
-import { getCoursesDataStatic, getCourseStats, getGlobalStats } from '@/lib/staticData';
+import { Container } from '@mantine/core';
+import {
+  getCoursesDataStatic,
+  getCourseStats,
+  getGlobalStats,
+} from '@/lib/staticData';
 import {
   DEFAULT_OG_IMAGE,
   DEFAULT_SITE_TITLE,
@@ -7,7 +12,10 @@ import {
   SITE_URL,
 } from '@/lib/siteMetadata';
 import { mapDynamicCoursesDataToCourses } from '@/lib/utilities';
-import { getCourseTableRows, getHeroStats } from './_components/courseTableRows';
+import {
+  getCourseTableRows,
+  getHeroStats,
+} from './_components/courseTableRows';
 import BrowserCourseList from './_components/BrowserCourseList';
 import HeroSection from './_components/HeroSection';
 import CoursesTable from './_components/CoursesTable';
@@ -58,26 +66,36 @@ export default async function HomePage({
     />
   );
   if (process.env.browserCourseData === 'true') {
-    return <>{notification}<BrowserCourseList home /></>;
+    return (
+      <>
+        {notification}
+        <BrowserCourseList home />
+      </>
+    );
   }
 
-  const [coursesDataDynamic, coursesDataStatic, globalStats] = await Promise.all([
-    getCourseStats(),
-    getCoursesDataStatic(),
-    getGlobalStats(),
-  ]);
+  const [coursesDataDynamic, coursesDataStatic, globalStats] =
+    await Promise.all([
+      getCourseStats(),
+      getCoursesDataStatic(),
+      getGlobalStats(),
+    ]);
   const coursesData = mapDynamicCoursesDataToCourses(
     coursesDataDynamic,
-    coursesDataStatic
+    coursesDataStatic,
   );
 
   const coursesArray = getCourseTableRows(coursesData);
   return (
     <>
       {notification}
-      <HeroSection stats={getHeroStats(coursesArray, globalStats?.hoursSuffered)} />
+      <HeroSection
+        stats={getHeroStats(coursesArray, globalStats?.hoursSuffered)}
+      />
 
-      <CoursesTable rows={coursesArray} />
+      <Container size='xl' py='xl'>
+        <CoursesTable rows={coursesArray} />
+      </Container>
     </>
   );
 }

@@ -1,19 +1,24 @@
 'use client';
 
 import { Alert } from '@mantine/core';
-import { studentTools as tools } from '@/components/studentTools';
+import PageLayout from '../_components/PageLayout';
 import { PlanButton } from './PlannerControls';
 
 export default function PlannerError({ reset }: { reset: () => void }) {
   return (
-    <div className={`${tools.workspace} wrap-anywhere`}>
-      <h1 className={tools.title}>Degree planner</h1>
+    <PageLayout
+      badge='Academic Planning'
+      title='Degree Planner'
+      titleId='planner-title'
+      description='Plan courses by semester, check degree requirements, and estimate your weekly workload and tuition.'
+      size='xl'
+    >
       <Alert color='red'>
         The planner couldn’t open. Try loading it again.
       </Alert>
       <PlanButton primary className='px-5!' onClick={reset}>
         Try again
       </PlanButton>
-    </div>
+    </PageLayout>
   );
 }

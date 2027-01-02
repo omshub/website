@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getCoursesDataStatic } from '@/lib/staticData';
 import { buildPageMetadata } from '@/lib/siteMetadata';
+import PageLayout from '../_components/PageLayout';
 import RecentsContent from './_components/RecentsContent';
 import BrowserRecents from './_components/BrowserRecents';
 import { mapSupabaseReviewsToArray } from '@/lib/supabase/mappers';
@@ -30,16 +31,21 @@ export default async function RecentsPage() {
     process.env.browserCourseData === 'true' ? null : getCoursesDataStatic(),
   ]);
 
-  const initialReviews = mapSupabaseReviewsToArray(reviewPage.reviews);
-  if (!coursesDataStatic) {
-    return <BrowserRecents initialReviews={initialReviews} initialHasMore={reviewPage.hasMore} />;
-  }
-
+  const reviews = {
+    initialReviews: mapSupabaseReviewsToArray(reviewPage.reviews),
+    initialHasMore: reviewPage.hasMore,
+  };
   return (
-    <RecentsContent
-      initialReviews={initialReviews}
-      coursesDataStatic={coursesDataStatic}
-      initialHasMore={reviewPage.hasMore}
-    />
+    <PageLayout
+      badge='Community Reviews'
+      title='Recent Reviews'
+      description='The latest course reviews from the Georgia Tech OMS community'
+    >
+      {coursesDataStatic ? (
+        <RecentsContent {...reviews} coursesDataStatic={coursesDataStatic} />
+      ) : (
+        <BrowserRecents {...reviews} />
+      )}
+    </PageLayout>
   );
 }

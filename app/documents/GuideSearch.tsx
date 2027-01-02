@@ -1,7 +1,10 @@
 import {
+  Anchor,
   Button,
   Combobox,
   type ComboboxOptionProps,
+  Kbd,
+  Paper,
   polymorphic,
   TextInput,
   useCombobox,
@@ -9,8 +12,10 @@ import {
 import { useMounted } from '@mantine/hooks';
 import {
   IconBook,
+  IconCalendar,
   IconChevronDown,
   IconChevronRight,
+  IconCurrencyDollar,
   IconFileText,
   IconSearch,
 } from '@tabler/icons-react';
@@ -20,11 +25,12 @@ import { searchGuides, searchLimit, type Suggestion } from './guideMatches';
 
 const GuideOption = polymorphic<'div', ComboboxOptionProps>(Combobox.Option);
 const browseControl = {
-  className:
-    'h-[3.375rem] rounded-lg bg-st-brand px-[1.125rem] text-base text-st-on-brand max-[42em]:h-11 max-[42em]:bg-transparent max-[42em]:p-0 max-[42em]:text-st-link [&::-webkit-details-marker]:hidden',
-  rightSection: <IconChevronDown aria-hidden size={18} />,
-};
-const hint = 'px-3.5 py-2 text-[0.8125rem] text-st-muted';
+  size: 'md',
+  variant: 'default',
+  className: 'max-[42em]:w-full [&::-webkit-details-marker]:hidden',
+  rightSection: <IconChevronDown aria-hidden size={16} />,
+} as const;
+const hint = 'px-3 py-2 text-sm text-st-muted';
 
 type Guides = StudentGuides['guides'];
 type Props = {
@@ -128,14 +134,19 @@ export default function GuideSearch({
   }
 
   return (
-    <nav
-      className='mx-auto mt-6 mb-4 max-w-[58rem] max-[42em]:my-3.5 print:hidden [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-st-line [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:[font-family:inherit] [&_kbd]:text-[0.8125rem]'
+    <Paper
+      component='nav'
+      p='md'
+      radius='lg'
+      withBorder
+      mb='xl'
+      className='wrap-anywhere print:hidden [&_svg]:shrink-0'
       id='documents-index'
       aria-label='Guide index'
       tabIndex={-1}
     >
       <form
-        className='flex items-start gap-3 max-[42em]:flex-col max-[42em]:gap-0'
+        className='flex items-end gap-3 max-[42em]:flex-col max-[42em]:items-stretch'
         action='/documents'
         method='get'
         role='search'
@@ -160,21 +171,18 @@ export default function GuideSearch({
         >
           <Combobox.DropdownTarget>
             <TextInput
-              className='min-w-0 flex-1 max-[42em]:w-full'
-              classNames={{
-                input:
-                  'h-[3.375rem] rounded-lg border-st-edge bg-st-surface text-lg text-st-ink placeholder:text-st-muted max-[42em]:h-12 max-[42em]:pr-4 max-[42em]:text-base',
-              }}
-              leftSection={
-                <IconSearch aria-hidden size={22} className='text-st-muted' />
-              }
-              leftSectionWidth={50}
+              id='guide-search'
+              label='Search guides'
+              size='md'
+              className='min-w-0 flex-1 self-start max-[42em]:w-full'
+              classNames={{ input: 'max-[42em]:pr-4' }}
+              leftSection={<IconSearch aria-hidden size={16} />}
               leftSectionPointerEvents='none'
               rightSection={
                 mounted && !open && !value ? (
-                  <kbd aria-hidden className='text-st-muted max-[42em]:hidden'>
+                  <Kbd aria-hidden className='max-[42em]:hidden'>
                     Alt + G
-                  </kbd>
+                  </Kbd>
                 ) : null
               }
               rightSectionWidth={88}
@@ -183,7 +191,6 @@ export default function GuideSearch({
               name='q'
               type='search'
               role={mounted ? 'combobox' : undefined}
-              aria-label='Search guides'
               aria-keyshortcuts={mounted ? 'Alt+G' : undefined}
               aria-autocomplete={mounted ? 'list' : undefined}
               aria-expanded={mounted ? open : undefined}
@@ -232,7 +239,7 @@ export default function GuideSearch({
           {selected && <Combobox.HiddenInput name='topic' value={selected} />}
           {results && (
             <Combobox.Dropdown
-              className='overflow-hidden rounded-[0.625rem] border-st-edge bg-st-surface text-st-ink'
+              className='overflow-hidden'
               onMouseDown={(event) => event.preventDefault()}
             >
               <Combobox.Options
@@ -254,9 +261,9 @@ export default function GuideSearch({
                       id={`result-${id}`}
                       selected={i === cursor}
                       aria-selected={i === cursor}
-                      className='flex scroll-m-0! items-center gap-3.5 rounded-md px-3.5 py-3 leading-[1.4] text-st-ink no-underline hover:bg-st-subtle aria-selected:bg-st-subtle
-                        max-[42em]:gap-2.5 max-[42em]:p-2.5 max-[42em]:text-[0.9375rem] [&_svg]:text-st-link
-                        [&_mark]:bg-transparent [&_mark]:font-bold [&_mark]:text-[light-dark(#795100,#ffe0a1)]'
+                      className='flex scroll-m-0! items-center gap-3 rounded-md p-3 leading-snug text-st-ink no-underline hover:bg-st-subtle aria-selected:bg-st-subtle
+                        max-[42em]:gap-2 max-[42em]:p-2 max-[42em]:text-sm [&_svg]:text-st-link
+                        [&_mark]:bg-transparent [&_mark]:font-bold [&_mark]:text-st-link'
                       href={`${guides.includes(guide) ? '' : '/documents'}#${id}`}
                     >
                       {i < results.sectionStart ? (
@@ -287,13 +294,13 @@ export default function GuideSearch({
                   aria-hidden
                 >
                   <span>
-                    <kbd>↑</kbd> <kbd>↓</kbd> Move
+                    <Kbd>↑</Kbd> <Kbd>↓</Kbd> Move
                   </span>
                   <span>
-                    <kbd>Enter</kbd> Open
+                    <Kbd>Enter</Kbd> Open
                   </span>
                   <span>
-                    <kbd>Esc</kbd> Close
+                    <Kbd>Esc</Kbd> Close
                   </span>
                 </Combobox.Footer>
               ) : (
@@ -321,13 +328,15 @@ export default function GuideSearch({
               <ul className='list-none p-0'>
                 {guides.map((guide) => (
                   <li key={guide.slug}>
-                    <a
-                      className='block py-2.5 text-st-link'
+                    <Anchor
+                      size='sm'
+                      fw={600}
+                      className='flex min-h-11 items-center'
                       href={`#guide-${guide.slug}`}
                       aria-describedby={`preview-${guide.slug}`}
                     >
                       {guide.title}
-                    </a>
+                    </Anchor>
                   </li>
                 ))}
               </ul>
@@ -335,31 +344,43 @@ export default function GuideSearch({
           )
         )}
       </form>
-      <div
-        className='mt-1 flex flex-wrap items-center gap-x-6 max-[42em]:mt-0 max-[42em]:grid max-[42em]:grid-cols-[auto_auto] max-[42em]:justify-start max-[42em]:gap-x-5
-        [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:text-sm [&_a]:font-[550] [&_a]:text-st-muted [&_a]:no-underline [&_a:hover]:text-st-link [&_a:hover]:underline'
-      >
-        {topics.map((name) => (
-          <a
-            key={name}
-            href={`/documents?topic=${encodeURIComponent(name)}`}
-            onClick={(event) => {
-              if (
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              event.preventDefault();
-              browseTopic(name);
-            }}
-          >
-            {name}
-          </a>
-        ))}
-        {(query || selected) && <a href='/documents'>Clear filters</a>}
+      <div className='mt-2 flex flex-wrap justify-between gap-x-6 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:gap-1.5 [&_a]:text-sm [&_a]:font-semibold'>
+        <div className='flex flex-wrap gap-x-4'>
+          {topics.map((name) => (
+            <Anchor
+              key={name}
+              href={`/documents?topic=${encodeURIComponent(name)}`}
+              underline={topic === name ? 'always' : 'hover'}
+              onClick={(event) => {
+                if (
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                event.preventDefault();
+                browseTopic(name);
+              }}
+            >
+              {name}
+            </Anchor>
+          ))}
+          {(query || selected) && (
+            <Anchor href='/documents'>Clear filters</Anchor>
+          )}
+        </div>
+        <div className='flex flex-wrap gap-x-4'>
+          <Anchor href='/planner' rel='noreferrer'>
+            <IconCalendar aria-hidden size={16} />
+            Degree planner
+          </Anchor>
+          <Anchor href='/costs' rel='noreferrer'>
+            <IconCurrencyDollar aria-hidden size={16} />
+            Tuition and costs
+          </Anchor>
+        </div>
       </div>
-    </nav>
+    </Paper>
   );
 }

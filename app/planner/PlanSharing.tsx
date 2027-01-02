@@ -169,6 +169,7 @@ export function SharePlan({ plan, workloads }: SnapshotProps) {
   return (
     <>
       <PlanButton
+        primary
         className='px-3!'
         aria-haspopup='dialog'
         onClick={() => setOpen(true)}

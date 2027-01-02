@@ -4,8 +4,6 @@ import { IconChevronRight } from '@tabler/icons-react';
 import type { HistoryRow } from './CostHistory';
 import { money } from './format';
 
-const stepButton =
-  'touch-manipulation border-st-edge bg-st-surface text-st-ink enabled:hover:bg-st-subtle disabled:cursor-default disabled:opacity-45';
 const termButton = {
   root: 'group h-full min-h-0 min-w-0 flex-1 touch-manipulation overflow-visible border-0 text-inherit hover:z-2 hover:bg-st-link/14 focus-visible:z-2 focus-visible:bg-st-link/14 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-st-focus',
   icon: 'flex-col justify-end',
@@ -119,16 +117,14 @@ function Comparison({
   const delta = current - previous;
   const index = options.indexOf(other);
   return (
-    <div className='col-start-2 row-start-1 items-center gap-6 rounded-lg border border-t-3 border-solid border-st-line border-t-st-gold bg-st-surface p-3 min-[44.01rem]:grid min-[44.01rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] min-[44.01rem]:p-4 min-[60.01rem]:block min-[60.01rem]:p-5'>
-      <div className='flex items-end gap-2 group-disabled/estimator:hidden print:hidden'>
+    <div className='col-start-2 row-start-1 items-center gap-6 rounded-md bg-st-subtle p-3 min-[44.01rem]:grid min-[44.01rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] min-[44.01rem]:p-4 min-[60.01rem]:block'>
+      <div className='flex flex-wrap items-end justify-end gap-2 group-disabled/estimator:hidden print:hidden'>
         <NativeSelect
           label='Compare with'
           size='md'
           classNames={{
-            root: 'min-w-0 flex-1',
-            label: 'mb-1 text-sm font-semibold text-st-ink',
-            input:
-              'min-h-11 cursor-pointer touch-manipulation rounded-md border-st-edge bg-st-surface pl-2 text-st-ink hover:bg-st-subtle focus:border-st-focus',
+            root: 'min-w-0 flex-1 max-[23rem]:basis-full',
+            input: 'min-h-11 cursor-pointer touch-manipulation',
           }}
           value={other.term}
           onChange={(event) => onChange(event.currentTarget.value)}
@@ -143,7 +139,7 @@ function Comparison({
           type='button'
           variant='default'
           size='xl'
-          className={stepButton}
+          className='touch-manipulation'
           aria-label='Earlier comparison term'
           disabled={index === 0}
           onClick={() => onChange(options[index - 1].term)}
@@ -158,7 +154,7 @@ function Comparison({
           type='button'
           variant='default'
           size='xl'
-          className={stepButton}
+          className='touch-manipulation'
           aria-label='Later comparison term'
           disabled={index === options.length - 1}
           onClick={() => onChange(options[index + 1].term)}
@@ -172,7 +168,7 @@ function Comparison({
           aria-label='Change from comparison term'
           role='group'
         >
-          <strong className='text-3xl leading-tight font-semibold tracking-[-.03em]'>
+          <strong className='text-3xl leading-tight font-semibold tracking-tight'>
             {signedMoney(delta)}
           </strong>
           {previous > 0 && (
@@ -310,7 +306,7 @@ export default function CostTimeline({
         .join(' ');
 
   return (
-    <div className='flex flex-col gap-4 border-0 border-b border-solid border-st-line pb-5 min-[60.01rem]:grid min-[60.01rem]:grid-cols-[minmax(0,1fr)_20rem] min-[60.01rem]:items-start min-[60.01rem]:gap-6 min-[60.01rem]:border-t min-[60.01rem]:pt-5 print:break-inside-avoid'>
+    <div className='flex flex-col gap-4 min-[60.01rem]:grid min-[60.01rem]:grid-cols-[minmax(0,1fr)_20rem] min-[60.01rem]:items-start min-[60.01rem]:gap-6 print:break-inside-avoid'>
       {anchor && other && (
         <Comparison
           anchor={anchor}
@@ -321,7 +317,7 @@ export default function CostTimeline({
         />
       )}
       <figure className='col-start-1 row-start-1 m-0 min-w-0 only:col-span-full print:break-inside-avoid print:[print-color-adjust:exact]'>
-        <figcaption className='flex flex-wrap items-center gap-4 text-[.8125rem] font-semibold text-st-muted'>
+        <figcaption className='flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold text-st-muted'>
           {stacked ? (
             <>
               <span className='flex items-center gap-2'>
@@ -480,7 +476,7 @@ export default function CostTimeline({
           </div>
         </div>
         <YearAxis rows={rows} />
-        <p className='m-0 min-h-12 text-sm min-[44.01rem]:min-h-0 min-[44.01rem]:text-[.9375rem]'>
+        <p className='m-0 min-h-12 text-sm min-[44.01rem]:min-h-0'>
           <strong>{preview.label}:</strong> {description(preview)}
           {perCredit &&
             preview.rate != null &&

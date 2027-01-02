@@ -86,7 +86,7 @@ function Courses({ semester, workloads, target, detailed }: CourseProps) {
       })}
       {detailed ? (
         <span
-          className={`${detail} text-pretty tabular-nums data-[over=true]:font-semibold data-[over=true]:text-[light-dark(#994713,#ffc487)]`}
+          className={`${detail} text-pretty tabular-nums data-[over=true]:font-semibold data-[over=true]:text-(--stat-color-red)`}
           data-over={over}
         >
           {known > 0 && hours !== null && (

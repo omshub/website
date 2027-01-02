@@ -26,7 +26,7 @@ test.each([true, false])(
     const html = renderToStaticMarkup(
       <MantineProvider>{page}</MantineProvider>,
     );
-    expect(html).toMatch(/<h1[^>]*>Degree planner<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*>Degree planner<\/h1>/i);
     expect(html).toContain('6 specializations');
     expect(html.match(/3 tracks/g)).toHaveLength(2);
     expect(html.replace(/<noscript>.*?<\/noscript>/gs, '')).toContain(

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { relative, sep } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 import postcss from 'postcss';
 import ts from 'typescript';
 
@@ -49,6 +49,69 @@ function checkStylesheet(file) {
     );
     return false;
   });
+}
+
+// The landing page and course detail have their own heroes. Compare redirects.
+// Schedule renders PageIntro with live registration stats in ScheduleContent.
+const customPages = new Set([
+  'app/page.tsx',
+  'app/course/[courseid]/page.tsx',
+  'app/compare/page.tsx',
+  'app/schedule/page.tsx',
+]);
+
+function checkPageLayout(source, checker) {
+  const file = source.fileName;
+  if (!/^app\/(?:.*\/)?page\.[jt]sx?$/.test(file) || customPages.has(file))
+    return;
+
+  const imported = source.statements.find(
+    (statement) =>
+      ts.isImportDeclaration(statement) &&
+      resolve(dirname(file), statement.moduleSpecifier.text) ===
+        resolve('app/_components/PageLayout'),
+  )?.importClause?.name;
+  const layout = imported && checker.getSymbolAtLocation(imported);
+  const exported = source.statements.find(
+    (statement) =>
+      ts.isExportAssignment(statement) ||
+      (ts.isFunctionDeclaration(statement) &&
+        statement.modifiers?.some(
+          (m) => m.kind === ts.SyntaxKind.DefaultKeyword,
+        )),
+  );
+  const page =
+    exported && ts.isExportAssignment(exported)
+      ? ts.skipOuterExpressions(exported.expression)
+      : exported;
+
+  const roots = [];
+  function collect(node) {
+    if (ts.isFunctionLike(node)) return;
+    if (ts.isReturnStatement(node)) roots.push(node.expression);
+    else ts.forEachChild(node, collect);
+  }
+  if (page?.body) {
+    if (ts.isBlock(page.body)) {
+      const last = page.body.statements.at(-1);
+      if (last && ts.isReturnStatement(last)) collect(page.body);
+    } else roots.push(page.body);
+  }
+
+  function usesLayout(expression) {
+    if (!expression) return false;
+    const root = ts.skipOuterExpressions(expression);
+    return (
+      ts.isJsxElement(root) &&
+      checker.getSymbolAtLocation(root.openingElement.tagName) === layout
+    );
+  }
+  if (!layout || !roots.length || !roots.every(usesLayout))
+    reject(
+      file,
+      1,
+      'End the default page function with a return of <PageLayout> from app/_components/PageLayout. Use it for every return, with badge, title, description and page content.',
+    );
 }
 
 function checkComponents(files) {
@@ -148,7 +211,10 @@ function checkComponents(files) {
     ts.forEachChild(node, visit);
   }
 
-  for (const source of program.getSourceFiles()) visit(source);
+  for (const source of program.getSourceFiles()) {
+    checkPageLayout(source, checker);
+    visit(source);
+  }
 }
 
 const args = process.argv.slice(2);
@@ -172,7 +238,7 @@ const components = [];
 for (const file of files) {
   if (/\.(?:css|s[ac]ss|less|styl|pcss|postcss)$/i.test(file))
     checkStylesheet(file);
-  if (/\.(?:tsx|jsx|[cm]?js)$/i.test(file)) components.push(file);
+  if (/\.(?:tsx|jsx|[cm]?js)$|\/page\.ts$/i.test(file)) components.push(file);
 }
 if (components.length) checkComponents(components);
 if (process.exitCode)

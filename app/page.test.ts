@@ -1,8 +1,12 @@
-import { isValidElement } from 'react';
+import { createElement, isValidElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MantineProvider } from '@mantine/core';
 import HomePage, { metadata } from './page';
 import CoursesPage from './course/page';
 import CoursesTable from './_components/CoursesTable';
 import HeroSection from './_components/HeroSection';
+
+jest.mock('./_components/CoursesTable', () => jest.fn(() => null));
 
 jest.mock('@/lib/staticData', () => ({
   getCoursesDataStatic: async () => ({
@@ -36,16 +40,10 @@ describe('course listings', () => {
   ] as const)(
     'sends only table fields to server-rendered courses on %s',
     async (_, load) => {
-      const page = await load();
-      const children = Array.isArray(page.props.children)
-        ? page.props.children
-        : [page.props.children];
-      const table = children.find(
-        (child: unknown) =>
-          isValidElement(child) && child.type === CoursesTable,
-      );
-
-      expect(table?.props).toStrictEqual({
+      const table = jest.mocked(CoursesTable).mockClear();
+      renderToStaticMarkup(createElement(MantineProvider, null, await load()));
+      expect(table).toHaveBeenCalledTimes(1);
+      expect(table.mock.calls[0][0]).toStrictEqual({
         rows: [
           {
             courseId: 'CS-6250',

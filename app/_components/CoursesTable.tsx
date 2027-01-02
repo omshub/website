@@ -4,7 +4,6 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import {
   Button,
-  Container,
   Table,
   Badge,
   Anchor,
@@ -96,7 +95,7 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
   };
 
   return (
-    <Container size='xl' py='xl'>
+    <>
       <Group justify='space-between' align='flex-end' gap='md' mb='lg'>
         <Box>
           <Title order={2} size='h3' fw={600}>
@@ -232,6 +231,6 @@ export default function CoursesTable({ rows }: CoursesTableProps) {
           </Table>
         </Table.ScrollContainer>
       </TableFrame>
-    </Container>
+    </>
   );
 }
