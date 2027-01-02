@@ -31,6 +31,11 @@ import {
   Workload,
 } from './CourseTableCells';
 import type { CoursesTableProps } from './courseTableRows';
+import SpecializationSelect from './SpecializationSelect';
+import {
+  getSpecializationCourses,
+  resolveSpecialization,
+} from './specializations';
 
 type SortField =
   'name' | 'courseId' | 'difficulty' | 'workload' | 'overall' | 'reviews';
@@ -54,8 +59,23 @@ const DEFAULT_TABLE_SETTINGS: {
 export default function CoursesTable({
   rows,
   coursePrograms,
+  specializations,
 }: CoursesTableProps) {
   const [program, setProgram] = useState<ProgramFilter>('all');
+  const [specializationId, setSpecializationId] = useState<string | null>(null);
+  const specialization = resolveSpecialization(
+    specializations,
+    program,
+    specializationId,
+  );
+  const specializationCourses = useMemo(
+    () => specialization && getSpecializationCourses(specialization),
+    [specialization],
+  );
+  const changeProgram = (value: ProgramFilter | null) => {
+    setProgram(value ?? 'all');
+    setSpecializationId(null);
+  };
   const [tableSettings, setTableSettings, clearSavedTableSettings] =
     useLocalStorage({
       key: COURSES_TABLE_SETTINGS_STORAGE_KEY,
@@ -65,10 +85,15 @@ export default function CoursesTable({
 
   const sortedCourses = useMemo(() => {
     const courses =
-      program === 'all'
+      program === 'all' && !specializationCourses
         ? [...rows]
-        : rows.filter(({ courseId }) =>
-            coursePrograms[courseId]?.includes(program),
+        : rows.filter(
+            ({ courseId }) =>
+              (program === 'all' ||
+                coursePrograms[courseId]?.includes(program)) &&
+              (!specializationCourses ||
+                specializationCourses.coreCourseIds.has(courseId) ||
+                specializationCourses.electiveCourseIds.has(courseId)),
           );
     return courses.sort((a, b) => {
       switch (sortBy) {
@@ -106,7 +131,14 @@ export default function CoursesTable({
             : a.name.localeCompare(b.name);
       }
     });
-  }, [rows, coursePrograms, program, sortBy, reverseSortDirection]);
+  }, [
+    rows,
+    coursePrograms,
+    program,
+    specializationCourses,
+    sortBy,
+    reverseSortDirection,
+  ]);
 
   const setSorting = (field: SortField) => {
     const reversed = field === sortBy ? !reverseSortDirection : false;
@@ -116,26 +148,35 @@ export default function CoursesTable({
   return (
     <>
       <Group justify='space-between' align='flex-end' gap='md' mb='lg'>
-        <Group align='flex-start' gap='sm'>
-          <Box className='w-36 sm:w-64'>
+        <Group align='flex-start' gap='sm' className='w-full min-w-0 lg:w-auto'>
+          <Box className='min-w-0 flex-1 sm:w-64 sm:flex-none'>
             <Title order={2} size='h3' fw={600}>
-              All Courses
+              {specialization ? 'Core & Electives' : 'All Courses'}
             </Title>
             <Text size='sm' c='dimmed' role='status'>
               {sortedCourses.length}{' '}
               {sortedCourses.length === 1 ? 'course' : 'courses'}{' '}
-              {program === 'all'
-                ? 'across all OMS programs'
-                : `in ${programNames[program]}`}
+              {specialization
+                ? `in ${specialization.name}`
+                : program === 'all'
+                  ? 'across all OMS programs'
+                  : `in ${programNames[program]}`}
             </Text>
           </Box>
           <Select<ProgramFilter>
             label='Program'
             data={programOptions}
             value={program}
-            onChange={(value) => setProgram(value ?? 'all')}
+            onChange={changeProgram}
             allowDeselect={false}
             className='w-36 sm:w-40'
+          />
+          <SpecializationSelect
+            program={program}
+            specializations={specializations}
+            value={specializationId}
+            onChange={setSpecializationId}
+            className='w-full min-w-0 lg:w-96'
           />
         </Group>
         <Button
@@ -143,7 +184,7 @@ export default function CoursesTable({
           size='sm'
           leftSection={<IconTrash size={14} aria-hidden />}
           onClick={() => {
-            setProgram('all');
+            changeProgram('all');
             clearSavedTableSettings();
           }}
         >

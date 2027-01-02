@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, fireEvent, fn, within } from 'storybook/test';
+import { courseSpecializations } from '../../../app/_components/coursePrograms';
 import ScheduleContent from '../../../app/schedule/_components/ScheduleContent';
 import { courseStats, initialData, serveSchedule } from './fixtures';
 
@@ -9,8 +10,9 @@ const meta = {
   title: 'Schedule/ScheduleContent',
   component: ScheduleContent,
   parameters: { layout: 'fullscreen', docs: { story: { inline: false } } },
-  args: { initialData, courseStats },
+  args: { initialData, courseStats, specializations: courseSpecializations },
   argTypes: {
+    specializations: { control: false },
     initialData: { control: false },
     courseStats: { control: false },
   },
@@ -99,6 +101,36 @@ export const SwitchProgram: Story = {
       await canvas.findByText(/OMSCY sections are not published/),
     ).toBeVisible();
     await expect(scheduleRequest).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const AnalyticsAndCybersecurityTracks: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const choose = async (label: string, name: string) => {
+      await userEvent.click(canvas.getByRole('combobox', { name: label }));
+      await userEvent.click(
+        await within(document.body).findByRole('option', { name }),
+      );
+    };
+    await choose('Program', 'OMSA');
+    await choose('Specialization', 'Business Analytics');
+    const [core, electives] = canvas.getAllByRole('table');
+    await expect(within(core).getByText('CSE-6040')).toBeVisible();
+    await expect(within(electives).getByText('MGT-6033')).toBeVisible();
+
+    await choose('Program', 'OMSCY');
+    await expect(canvas.getAllByRole('table')).toHaveLength(1);
+    await expect(canvas.getByText('27516')).toBeVisible();
+    await choose('Specialization', 'Cyber-Physical Systems');
+    await expect(canvas.getByText('27515')).toBeVisible();
+    await expect(canvas.queryByText('27516')).toBeNull();
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Clear specialization' }),
+    );
+    await expect(canvas.getByText('27516')).toBeVisible();
+    await expect(canvas.getByText('27515')).toBeVisible();
+    await expect(canvas.getAllByRole('table')).toHaveLength(1);
+    await expect(scheduleRequest).not.toHaveBeenCalled();
   },
 };
 

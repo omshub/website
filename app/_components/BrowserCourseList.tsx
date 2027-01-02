@@ -12,18 +12,13 @@ import CoursesTable from './CoursesTable';
 
 export default function BrowserCourseList({
   home = false,
-  coursePrograms,
-}: {
-  home?: boolean;
-  coursePrograms: CoursesTableProps['coursePrograms'];
-}) {
+  ...filters
+}: Omit<CoursesTableProps, 'rows'> & { home?: boolean }) {
   return (
     <BrowserCourseData load={loadCourses}>
       {(courses) => {
         const rows = getCourseTableRows(courses);
-        const table = (
-          <CoursesTable rows={rows} coursePrograms={coursePrograms} />
-        );
+        const table = <CoursesTable rows={rows} {...filters} />;
         if (!home) return table;
         return (
           <>

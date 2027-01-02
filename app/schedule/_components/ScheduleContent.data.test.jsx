@@ -18,6 +18,7 @@ import {
 } from '@testing-library/react';
 import MantineThemeProvider from '@/components/providers/MantineProvider';
 import ScheduleContent from './ScheduleContent';
+import { courseSpecializations } from '../../_components/coursePrograms';
 import {
   PUBLISHED_INDEX_STORAGE_KEY,
   formatPublishedTimestamp,
@@ -508,7 +509,9 @@ describe('ScheduleContent published changes', () => {
     expect(screen.getByText('22660')).toBeVisible();
     expect(counts.get(paths.term(futureTerm))).toBe(1);
 
-    const specialization = screen.getByPlaceholderText('All Courses');
+    const specialization = screen.getByRole('combobox', {
+      name: 'Specialization',
+    });
     fireEvent.mouseDown(specialization);
     fireEvent.click(specialization);
     fireEvent.click(
@@ -747,6 +750,122 @@ describe('ScheduleContent published changes', () => {
 });
 
 describe('ScheduleContent public data loading', () => {
+  const choose = async (input, name) => {
+    await waitFor(() => expect(input).toBeEnabled());
+    fireEvent.click(input);
+    fireEvent.click(await screen.findByRole('option', { name }));
+  };
+  const metric = (name) => screen.getByText(name).previousElementSibling;
+
+  it.each([
+    {
+      program: 'OMSA',
+      sectionNumber: 'OAN',
+      courses: [
+        ['CSE-6040', 'Computing for Data Analysis'],
+        ['CS-7280', 'Network Science'],
+        ['MGT-6059', 'Emerging Technologies'],
+        ['CSE-8803-ANLP', 'Applied Natural Language Processing'],
+        ['CSE-8803-OTHER', 'Another special topic'],
+      ],
+      tracks: [
+        ['a:at', 'Analytical Tools', ['25000', '25001']],
+        ['a:ba', 'Business Analytics', ['25000', '25002']],
+        ['a:cda', 'Computational Data Analytics', ['25000', '25001', '25003']],
+      ],
+    },
+    {
+      program: 'OMSCY',
+      sectionNumber: 'OCY',
+      courses: [
+        ['CS-6035', 'Introduction to Information Security'],
+        ['CS-6250', 'Computer Networks'],
+        ['ECE-6323', 'Power System Protection'],
+        ['PUBP-8803-IR', 'Security Incident Response'],
+        ['PUBP-8803-OTHER', 'Another special topic'],
+      ],
+      tracks: [
+        ['cy:is', 'Information Security', ['25000', '25001']],
+        ['cy:cps', 'Cyber-Physical Systems', ['25000', '25002']],
+        ['cy:pol', 'Policy', ['25000', '25001', '25002', '25003']],
+      ],
+    },
+  ])(
+    'uses the $program curriculum when published tracks have only names',
+    async ({ program, sectionNumber, courses, tracks }) => {
+      const published = Object.fromEntries(
+        tracks.map(([specializationId, name]) => [
+          specializationId,
+          { specializationId, name, programId: specializationId.split(':')[0] },
+        ]),
+      );
+      const { fetchMock, urls } = createFetch({
+        [paths.specializations]: () => response(200, published),
+      });
+      const offerings = Object.fromEntries(
+        courses.map(([courseId, name], i) => [
+          courseId,
+          {
+            courseId,
+            name,
+            sections: [
+              { ...section(`2500${i}`, 'Lee', 20, 30), sectionNumber },
+              section(`2400${i}`, 'Kim', 10, 30),
+            ],
+          },
+        ]),
+      );
+      mountSchedule(
+        fetchMock,
+        <ScheduleContent
+          specializations={courseSpecializations}
+          initialData={{
+            catalog: metadata,
+            calendar: registrationCalendar,
+            publishedTerms: publishedTermsIndex,
+            snapshot: { ...futureData, courses: offerings },
+          }}
+        />,
+      );
+      fireEvent.click(screen.getByLabelText('Foundational courses only'));
+      await choose(screen.getByRole('combobox', { name: 'Program' }), program);
+      const picker = screen.getByRole('combobox', { name: 'Specialization' });
+      const crns = () =>
+        screen.getAllByText(/^\d{5}$/).map((el) => el.textContent);
+      const unfiltered = crns();
+      expect([...unfiltered].sort()).toEqual([
+        '25000',
+        '25001',
+        '25002',
+        '25003',
+        '25004',
+      ]);
+      for (const [, name, expected] of tracks) {
+        await choose(picker, name);
+        expect(crns().sort()).toEqual(expected);
+        expect(metric('Courses Offered')).toHaveTextContent(
+          String(expected.length),
+        );
+        expect(metric('Total Enrolled')).toHaveTextContent(
+          String(20 * expected.length),
+        );
+        expect(screen.queryByLabelText('Foundational courses only')).toBeNull();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Clear specialization' }),
+        );
+        expect(crns()).toEqual(unfiltered);
+        expect(screen.getAllByRole('table')).toHaveLength(1);
+        expect(
+          screen.queryByRole('heading', { name: 'Core Courses' }),
+        ).toBeNull();
+        expect(
+          screen.queryByRole('heading', { name: 'Elective Courses' }),
+        ).toBeNull();
+      }
+      expect(urls()).toEqual([paths.specializations]);
+    },
+  );
+
   it('limits counts, CRNs, filters and course links to the program without refetching', async () => {
     const snapshot = {
       ...futureData,
@@ -796,7 +915,6 @@ describe('ScheduleContent public data loading', () => {
             specializationId: 'a:ba',
             programId: 'a',
             name: 'Business Analytics',
-            electiveCourseIds: ['MGT-6033'],
           },
         }),
     });
@@ -804,6 +922,7 @@ describe('ScheduleContent public data loading', () => {
       fetchMock,
       <ScheduleContent
         courseStats={{ ...courseStats, 'MGT-6033': courseStats['CS-6035'] }}
+        specializations={courseSpecializations}
         initialData={{
           catalog: {
             ...metadata,
@@ -822,12 +941,6 @@ describe('ScheduleContent public data loading', () => {
     );
     const program = screen.getByRole('combobox', { name: 'Program' });
     const search = screen.getByLabelText('Search');
-    const choose = async (input, name) => {
-      await waitFor(() => expect(input).toBeEnabled());
-      fireEvent.click(input);
-      fireEvent.click(await screen.findByRole('option', { name }));
-    };
-    const metric = (name) => screen.getByText(name).previousElementSibling;
     expect(program).toHaveValue('OMSCS');
     expect(screen.getByText('24401')).toBeVisible();
     expect(screen.getByText('24402')).toBeVisible();
@@ -840,7 +953,14 @@ describe('ScheduleContent public data loading', () => {
       screen.getByRole('combobox', { name: 'Specialization' }),
       'Test Track',
     );
+    expect(screen.getByText('1 Core Course')).toBeVisible();
+    expect(screen.getByText('0 Electives')).toBeVisible();
+    expect(screen.getByText('2 sections')).toBeVisible();
+    expect(metric('Course Offered')).toHaveTextContent('1');
+    expect(metric('Total Enrolled')).toHaveTextContent('27');
     fireEvent.change(search, { target: { value: '26153' } });
+    expect(screen.getByText('0 Core Courses')).toBeVisible();
+    expect(metric('Total Enrolled')).toHaveTextContent('0');
     expect(screen.queryByText('26153')).toBeNull();
 
     await choose(program, 'OMSA');
@@ -863,6 +983,10 @@ describe('ScheduleContent public data loading', () => {
     ).toBeVisible();
     expect(screen.queryByRole('option', { name: 'Test Track' })).toBeNull();
     fireEvent.click(screen.getByRole('option', { name: 'Business Analytics' }));
+    expect(screen.getByText('0 Core Courses')).toBeVisible();
+    expect(screen.getByText('1 Elective')).toBeVisible();
+    expect(screen.getByText('25241')).toBeVisible();
+    expect(metric('On Waitlists')).toHaveTextContent('6');
 
     await choose(program, 'OMSCY');
     expect(screen.queryByText('Foundational')).toBeNull();
@@ -910,7 +1034,7 @@ describe('ScheduleContent public data loading', () => {
       });
       mountSchedule(
         (url) => fetchMock(new URL(url).pathname),
-        <ScheduleContent />,
+        <ScheduleContent specializations={courseSpecializations} />,
       );
       await screen.findByText('25470');
       expect(screen.getByText('4.5')).toBeVisible();

@@ -9,6 +9,7 @@ import {
 import { MantineProvider } from '@mantine/core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ScheduleContent from './ScheduleContent';
+import { courseSpecializations } from '../../_components/coursePrograms';
 import {
   resetCourseDataForTests,
   type InitialScheduleData,
@@ -326,18 +327,18 @@ describe('ScheduleContent discoverability', () => {
     expect(takeScheduleReturnState()).toEqual(saved);
   });
 
-  it('restores the program and its CRN after visiting a course', async () => {
+  it('restores the program, specialization and CRN after visiting a course', async () => {
     const data = {
       ...initialData,
       snapshot: {
         ...snapshot,
         courses: {
-          'CS-6200': {
-            ...snapshot.courses['CS-6200'],
+          'CS-6250': {
+            ...snapshot.courses['CS-6250'],
             sections: [
-              ...snapshot.courses['CS-6200'].sections,
+              ...snapshot.courses['CS-6250'].sections,
               {
-                ...snapshot.courses['CS-6200'].sections[0],
+                ...snapshot.courses['CS-6250'].sections[0],
                 sectionNumber: 'OCY',
                 crn: '26153',
               },
@@ -348,17 +349,27 @@ describe('ScheduleContent discoverability', () => {
     };
     global.fetch = jest.fn(async () => Response.json({}));
     const page = (
-      <MantineProvider>
-        <ScheduleContent initialData={data} />
+      <MantineProvider env='test'>
+        <ScheduleContent
+          initialData={data}
+          specializations={courseSpecializations}
+        />
       </MantineProvider>
     );
     const { unmount } = render(page);
     fireEvent.click(screen.getByRole('combobox', { name: 'Program' }));
     fireEvent.click(await screen.findByRole('option', { name: 'OMSCY' }));
+    expect(await screen.findByText('26153')).toBeVisible();
+    const picker = screen.getByRole('combobox', { name: 'Specialization' });
+    expect(picker).toBeEnabled();
+    fireEvent.click(picker);
+    fireEvent.click(
+      await screen.findByRole('option', { name: 'Information Security' }),
+    );
     fireEvent.change(screen.getByLabelText('Search'), {
       target: { value: '26153' },
     });
-    fireEvent.click(screen.getByRole('link', { name: 'CS-6200' }));
+    fireEvent.click(screen.getByRole('link', { name: 'CS-6250' }));
     unmount();
 
     render(page);
@@ -366,8 +377,14 @@ describe('ScheduleContent discoverability', () => {
     expect(screen.getByRole('combobox', { name: 'Program' })).toHaveValue(
       'OMSCY',
     );
+    expect(
+      screen.getByRole('combobox', { name: 'Specialization' }),
+    ).toHaveValue('Information Security');
     expect(screen.getByLabelText('Search')).toHaveValue('26153');
-    expect(screen.queryByText('25469')).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'Elective Courses' }),
+    ).toBeVisible();
+    expect(screen.queryByText('25470')).toBeNull();
   });
 
   it('restores the saved term and filters when returning to the schedule', async () => {

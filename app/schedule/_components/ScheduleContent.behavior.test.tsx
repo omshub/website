@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import MantineThemeProvider from '@/components/providers/MantineProvider';
+import { courseSpecializations } from '../../_components/coursePrograms';
 import ScheduleContent, {
   compareScheduleSections,
   filterAndSortScheduleSections,
@@ -382,7 +383,10 @@ const setupFetch = () => {
 const renderSchedule = async (stats = courseStats) => {
   render(
     <MantineThemeProvider>
-      <ScheduleContent courseStats={stats} />
+      <ScheduleContent
+        courseStats={stats}
+        specializations={courseSpecializations}
+      />
     </MantineThemeProvider>,
   );
   await screen.findByText('CS-6035');
@@ -549,7 +553,7 @@ describe('schedule sorting and foundational filtering', () => {
       expect(visibleCourseIds()).toEqual(['CS-6035', 'CS-6200']),
     );
 
-    const select = screen.getByPlaceholderText('All Courses');
+    const select = screen.getByRole('combobox', { name: 'Specialization' });
     fireEvent.mouseDown(select);
     fireEvent.click(select);
     const option = await screen.findByRole('option', {

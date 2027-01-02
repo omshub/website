@@ -33,7 +33,6 @@ import {
   IconListCheck,
   IconSchool,
   IconAlertCircle,
-  IconBriefcase,
   IconStar,
   IconBookmark,
   IconCopy,
@@ -61,6 +60,14 @@ import type { Program } from '../../costs/pricing';
 import HeroStat from '../../_components/HeroStat';
 import PageIntro from '../../_components/PageIntro';
 import PageState from '../../_components/PageState';
+import SpecializationSelect from '../../_components/SpecializationSelect';
+import {
+  getSpecializationCourses,
+  mergeSpecializations,
+  resolveSpecialization,
+  type Specialization,
+  type SpecializationMap,
+} from '../../_components/specializations';
 import {
   formatPublishedTimestamp,
   getCourseCatalog,
@@ -149,25 +156,6 @@ interface CourseMetadataMap {
   [courseId: string]: CourseMetadata;
 }
 
-// Specialization types
-interface CoreCourseGroup {
-  name: string;
-  pickCount: number;
-  courseIds: string[];
-}
-
-interface Specialization {
-  specializationId: string;
-  name: string;
-  programId: string;
-  coreCourses?: CoreCourseGroup[];
-  electiveCourseIds?: string[];
-}
-
-interface SpecializationMap {
-  [specId: string]: Specialization;
-}
-
 // Processed section for display
 interface CourseSection {
   crn: string;
@@ -199,6 +187,7 @@ interface GroupedScheduleSections {
 interface ScheduleContentProps {
   courseStats?: TCourseStats;
   initialData?: InitialScheduleData;
+  specializations?: SpecializationMap;
 }
 
 interface LoadedSchedule {
@@ -440,11 +429,20 @@ export function filterAndSortScheduleSections(
     .map((item) => item.section);
 }
 
+function countCourses(sections: CourseSection[]) {
+  if (!sections.length) return 0;
+  const ids = new Set<string>();
+  for (const section of sections) ids.add(section.courseId);
+  return ids.size;
+}
+
 const emptyStats: TCourseStats = {};
+const emptySpecializations: SpecializationMap = {};
 
 export default function ScheduleContent({
   courseStats = emptyStats,
   initialData,
+  specializations: curriculum = emptySpecializations,
 }: ScheduleContentProps) {
   const pastSemesters = useMemo(() => getPastSemesters(), []);
   const initialActiveSemester = getInitialActiveSemester(pastSemesters);
@@ -519,7 +517,12 @@ export default function ScheduleContent({
         : [],
     [displayedSchedule, program],
   );
-  const [specializations, setSpecializations] = useState<SpecializationMap>({});
+  const [publishedSpecs, setPublishedSpecs] =
+    useState<SpecializationMap>(emptySpecializations);
+  const specializations = useMemo(
+    () => mergeSpecializations(curriculum, publishedSpecs),
+    [curriculum, publishedSpecs],
+  );
   const [selectedSpecialization, setSelectedSpecialization] = useState<
     string | null
   >(null);
@@ -572,7 +575,7 @@ export default function ScheduleContent({
 
     void getSpecializations<SpecializationMap>()
       .then((data) => {
-        if (!cancelled) setSpecializations(data);
+        if (!cancelled) setPublishedSpecs(data);
       })
       .catch(() => {});
 
@@ -794,41 +797,15 @@ export default function ScheduleContent({
     courseStats,
   ]);
 
-  const specializationOptions = useMemo(
-    () =>
-      Object.values(specializations)
-        .filter(
-          (spec) =>
-            spec.programId === program &&
-            (spec.coreCourses?.length || spec.electiveCourseIds?.length),
-        )
-        .map((spec) => ({
-          value: spec.specializationId,
-          label: decodeHtmlEntities(spec.name),
-        }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-    [specializations, program],
+  const selectedSpec = resolveSpecialization(
+    specializations,
+    program,
+    selectedSpecialization,
   );
-  const selectedSpec =
-    selectedSpecialization &&
-    specializationOptions.some(({ value }) => value === selectedSpecialization)
-      ? specializations[selectedSpecialization]
-      : null;
-
-  // Get all core course IDs for selected specialization
-  const coreCourseIds = useMemo(() => {
-    if (!selectedSpec?.coreCourses) return new Set<string>();
-    const ids = new Set<string>();
-    selectedSpec.coreCourses.forEach((group) => {
-      (group.courseIds || []).forEach((id) => ids.add(id));
-    });
-    return ids;
-  }, [selectedSpec]);
-
-  // Get elective course IDs for selected specialization
-  const electiveCourseIds = useMemo(() => {
-    return new Set(selectedSpec?.electiveCourseIds || []);
-  }, [selectedSpec]);
+  const { coreCourseIds, electiveCourseIds } = useMemo(
+    () => getSpecializationCourses(selectedSpec),
+    [selectedSpec],
+  );
 
   // Filter and sort with alias priority
   const filteredAndSortedSections = useMemo(
@@ -868,7 +845,6 @@ export default function ScheduleContent({
     });
   };
 
-  // Group sections by core/elective/free when specialization is selected
   const groupedSections = useMemo(() => {
     return getGroupedScheduleSections(
       filteredAndSortedSections,
@@ -905,7 +881,11 @@ export default function ScheduleContent({
     (sum, s) => sum + s.waitlist,
     0,
   );
-  const uniqueCourses = new Set(displayedSections.map((s) => s.courseId)).size;
+  const coreCount = countCourses(groupedSections.core);
+  const electiveCount = countCourses(groupedSections.electives);
+  const uniqueCourses = selectedSpec
+    ? coreCount + electiveCount
+    : countCourses(displayedSections);
   const hasScheduleData = dataState === 'ready' && sections.length > 0;
 
   // Get registration status based on enrollment data
@@ -961,10 +941,7 @@ export default function ScheduleContent({
     : 'grid-cols-[100px_minmax(250px,2fr)_minmax(120px,1fr)_90px_85px_75px_120px_75px]';
 
   // Reusable table row renderer
-  const renderSectionRow = (
-    section: CourseSection,
-    showCoreElectiveBadge = false,
-  ) => {
+  const renderSectionRow = (section: CourseSection) => {
     const regStatus = getRegistrationStatus(section);
     const ratio = section.enrolled / section.capacity;
     const enrollmentPercentage =
@@ -1056,21 +1033,6 @@ export default function ScheduleContent({
                   </ActionIcon>
                 </Tooltip>
               )}
-              {showCoreElectiveBadge && coreCourseIds.has(section.courseId) && (
-                <Tooltip label='Core course for this specialization'>
-                  <Badge variant='filled' size='xs' color='violet'>
-                    Core
-                  </Badge>
-                </Tooltip>
-              )}
-              {showCoreElectiveBadge &&
-                electiveCourseIds.has(section.courseId) && (
-                  <Tooltip label='Elective for this specialization'>
-                    <Badge variant='filled' size='xs' color='teal'>
-                      Elective
-                    </Badge>
-                  </Tooltip>
-                )}
               {section.aliases.length > 0 && (
                 <Tooltip label='Common abbreviations for this course'>
                   <Badge
@@ -1174,10 +1136,7 @@ export default function ScheduleContent({
   };
 
   // Reusable table component
-  const renderTable = (
-    sectionsList: CourseSection[],
-    showCoreElectiveBadge = false,
-  ) => (
+  const renderTable = (sectionsList: CourseSection[]) => (
     <Box className='overflow-x-auto'>
       <Box
         role='table'
@@ -1238,11 +1197,7 @@ export default function ScheduleContent({
             Waitlist
           </TableHeader>
         </Box>
-        <Box role='rowgroup'>
-          {(sectionsList || []).map((section) =>
-            renderSectionRow(section, showCoreElectiveBadge),
-          )}
-        </Box>
+        <Box role='rowgroup'>{sectionsList.map(renderSectionRow)}</Box>
       </Box>
     </Box>
   );
@@ -1361,20 +1316,11 @@ export default function ScheduleContent({
               )}
             </Stack>
 
-            <Select
-              label='Specialization'
-              data={[
-                { value: '', label: 'All Courses' },
-                ...specializationOptions,
-              ]}
-              value={selectedSpec?.specializationId ?? ''}
-              disabled={specializationOptions.length === 0}
-              onChange={(value) => setSelectedSpecialization(value || null)}
-              leftSection={<IconBriefcase size={16} />}
-              searchable
-              clearable
-              placeholder='All Courses'
-              comboboxProps={{ withinPortal: true }}
+            <SpecializationSelect
+              program={program}
+              specializations={specializations}
+              value={selectedSpec?.specializationId ?? null}
+              onChange={setSelectedSpecialization}
             />
 
             <TextInput
@@ -1403,10 +1349,10 @@ export default function ScheduleContent({
           {selectedSpec && (
             <Group gap='xs' mt='md'>
               <Badge variant='light' color='blue' size='sm'>
-                {coreCourseIds.size} Core Courses
+                {coreCount} {coreCount === 1 ? 'Core Course' : 'Core Courses'}
               </Badge>
               <Badge variant='light' color='teal' size='sm'>
-                {electiveCourseIds.size} Electives
+                {electiveCount} {electiveCount === 1 ? 'Elective' : 'Electives'}
               </Badge>
               <Text size='xs' c='dimmed'>
                 in {decodeHtmlEntities(selectedSpec.name)}
@@ -1515,7 +1461,7 @@ export default function ScheduleContent({
           // Grouped view for specialization
           <Stack gap='xl'>
             {/* Core Courses Section */}
-            {groupedSections.core && groupedSections.core.length > 0 && (
+            {coreCount > 0 && (
               <div>
                 <Group gap='sm' mb='md'>
                   <ThemeIcon
@@ -1530,8 +1476,7 @@ export default function ScheduleContent({
                     Core Courses
                   </Title>
                   <Badge variant='light' color='violet' size='sm'>
-                    {new Set(groupedSections.core.map((s) => s.courseId)).size}{' '}
-                    courses
+                    {coreCount} {coreCount === 1 ? 'course' : 'courses'}
                   </Badge>
                 </Group>
                 <TableFrame>{renderTable(groupedSections.core)}</TableFrame>
@@ -1539,53 +1484,38 @@ export default function ScheduleContent({
             )}
 
             {/* Elective Courses Section */}
-            {groupedSections.electives &&
-              groupedSections.electives.length > 0 && (
-                <div>
-                  <Group gap='sm' mb='md'>
-                    <ThemeIcon
-                      size={28}
-                      radius='md'
-                      variant='light'
-                      color='teal'
-                    >
-                      <IconBookmark size={16} />
-                    </ThemeIcon>
-                    <Title order={3} size='h4'>
-                      Elective Courses
-                    </Title>
-                    <Badge variant='light' color='teal' size='sm'>
-                      {
-                        new Set(
-                          groupedSections.electives.map((s) => s.courseId),
-                        ).size
-                      }{' '}
-                      courses
-                    </Badge>
-                  </Group>
-                  <TableFrame>
-                    {renderTable(groupedSections.electives)}
-                  </TableFrame>
-                </div>
-              )}
+            {electiveCount > 0 && (
+              <div>
+                <Group gap='sm' mb='md'>
+                  <ThemeIcon size={28} radius='md' variant='light' color='teal'>
+                    <IconBookmark size={16} />
+                  </ThemeIcon>
+                  <Title order={3} size='h4'>
+                    Elective Courses
+                  </Title>
+                  <Badge variant='light' color='teal' size='sm'>
+                    {electiveCount} {electiveCount === 1 ? 'course' : 'courses'}
+                  </Badge>
+                </Group>
+                <TableFrame>
+                  {renderTable(groupedSections.electives)}
+                </TableFrame>
+              </div>
+            )}
 
             {/* No courses found for this specialization */}
-            {(!groupedSections.core || groupedSections.core.length === 0) &&
-              (!groupedSections.electives ||
-                groupedSections.electives.length === 0) &&
-              (!groupedSections.freeElectives ||
-                groupedSections.freeElectives.length === 0) && (
-                <PageState
-                  icon={<IconCalendar size={30} />}
-                  order={3}
-                  title='No courses available'
-                  description={
-                    searchQuery
-                      ? `No ${decodeHtmlEntities(selectedSpec.name)} courses match "${searchQuery}" in ${getTermLabel(activeSemester)}.`
-                      : `No courses for ${decodeHtmlEntities(selectedSpec.name)} are offered in ${getTermLabel(activeSemester)}.`
-                  }
-                />
-              )}
+            {displayedSections.length === 0 && (
+              <PageState
+                icon={<IconCalendar size={30} />}
+                order={3}
+                title='No courses available'
+                description={
+                  searchQuery
+                    ? `No ${decodeHtmlEntities(selectedSpec.name)} courses match "${searchQuery}" in ${getTermLabel(activeSemester)}.`
+                    : `No courses for ${decodeHtmlEntities(selectedSpec.name)} are offered in ${getTermLabel(activeSemester)}.`
+                }
+              />
+            )}
           </Stack>
         ) : (
           // Default ungrouped view

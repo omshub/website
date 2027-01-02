@@ -1,29 +1,78 @@
-import { formerIds } from '../planner/_lib/courses';
+import { type CourseId, formerIds } from '../planner/_lib/courses';
 import { programs, type ProgramId } from '../planner/_lib/curriculum';
+import type { Specialization, SpecializationMap } from './specializations';
 
-// Build this on the server so both catalog loaders receive only IDs, not the planner.
-function indexCoursePrograms() {
-  // Spring 2027 OSCAR lists these exact catalog topics under OAN and OCY.
-  // A shared number does not make sibling topics eligible for the same program.
-  const index: Record<string, ProgramId[]> = {
-    'CSE-8803': ['a'],
-    'ECE-8803': ['cy'],
-  };
-  for (const { id, tracks } of Object.values(programs)) {
-    for (const track of tracks) {
-      for (const { options } of track.requirements) {
-        // OMSCS free electives include its complete current course list.
-        for (const courseId of options) {
-          const ids = (index[courseId] ??= []);
-          if (!ids.includes(id)) ids.push(id);
+// Saved Schedule selections use catalog IDs, which differ from planner slugs.
+const analyticsElectives = ['statistics', 'operations', 'track', 'either'];
+const tracks: Record<string, { id: string; electives: string[] }> = {
+  ai: { id: 'cs:ai', electives: ['electives'] },
+  systems: { id: 'cs:cs', electives: ['electives'] },
+  robotics: { id: 'cs:cpr', electives: ['robotics', 'perception'] },
+  graphics: { id: 'cs:cg', electives: ['electives'] },
+  hci: { id: 'cs:hci', electives: ['design', 'interactive', 'electives'] },
+  ml: { id: 'cs:ml', electives: ['electives'] },
+  tools: { id: 'a:at', electives: analyticsElectives },
+  business: { id: 'a:ba', electives: analyticsElectives },
+  computational: { id: 'a:cda', electives: analyticsElectives },
+  security: { id: 'cy:is', electives: ['electives'] },
+  physical: { id: 'cy:cps', electives: ['electives'] },
+  policy: { id: 'cy:pol', electives: ['electives'] },
+};
+
+// A shared special-topics number does not make sibling topics eligible.
+const catalogIds: Record<string, CourseId> = {
+  ...formerIds,
+  'CSE-8803': 'CSE-8803-ANLP',
+  'PUBP-8803-OCY': 'PUBP-8803-IR',
+  'PUBP-8813-OCY': 'PUBP-8813',
+};
+
+// Only these projections cross the server/client boundary, not the planner.
+function indexCurriculum() {
+  const aliases: Record<string, string[]> = {};
+  for (const [catalogId, id] of Object.entries(catalogIds)) {
+    (aliases[id] ??= []).push(catalogId);
+  }
+  // OSCAR offers Cybersecurity of Drones under OCY, outside the named tracks.
+  const coursePrograms: Record<string, ProgramId[]> = { 'ECE-8803': ['cy'] };
+  const courseSpecializations: SpecializationMap = {};
+  for (const program of Object.values(programs)) {
+    for (const track of program.tracks) {
+      const { id, electives } = tracks[track.id];
+      const coreCourses: NonNullable<Specialization['coreCourses']> = [];
+      const electiveIds = new Set<string>();
+      for (const requirement of track.requirements) {
+        for (const courseId of requirement.options) {
+          const ids = (coursePrograms[courseId] ??= []);
+          if (!ids.includes(program.id)) ids.push(program.id);
+        }
+        if (requirement.id === 'free') continue;
+        const courseIds = requirement.options.flatMap((courseId) =>
+          aliases[courseId] ? [courseId, ...aliases[courseId]] : courseId,
+        );
+        if (electives.includes(requirement.id)) {
+          for (const courseId of courseIds) electiveIds.add(courseId);
+        } else {
+          coreCourses.push({
+            name: requirement.label,
+            pickCount: requirement.required,
+            courseIds,
+          });
         }
       }
+      courseSpecializations[id] = {
+        specializationId: id,
+        programId: program.id,
+        name: track.name,
+        coreCourses,
+        electiveCourseIds: [...electiveIds],
+      };
     }
   }
-  for (const [former, current] of Object.entries(formerIds)) {
-    if (index[current]) index[former] = index[current];
+  for (const [catalogId, id] of Object.entries(catalogIds)) {
+    if (coursePrograms[id]) coursePrograms[catalogId] = coursePrograms[id];
   }
-  return index;
+  return { coursePrograms, courseSpecializations };
 }
 
-export const coursePrograms = indexCoursePrograms();
+export const { coursePrograms, courseSpecializations } = indexCurriculum();

@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { courseSpecializations } from '../_components/coursePrograms';
 import ScheduleContent from './_components/ScheduleContent';
 import { getInitialScheduleData } from './_lib/serverSchedule';
 import { buildPageMetadata } from '@/lib/siteMetadata';
@@ -12,13 +13,19 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function SchedulePage() {
-  if (process.env.browserCourseData === 'true') return <ScheduleContent />;
+  if (process.env.browserCourseData === 'true') {
+    return <ScheduleContent specializations={courseSpecializations} />;
+  }
   const [courseStats, initialData] = await Promise.all([
     getCourseStats(),
     getInitialScheduleData().catch(() => undefined),
   ]);
 
   return (
-    <ScheduleContent courseStats={courseStats} initialData={initialData} />
+    <ScheduleContent
+      courseStats={courseStats}
+      initialData={initialData}
+      specializations={courseSpecializations}
+    />
   );
 }

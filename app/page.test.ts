@@ -48,6 +48,11 @@ describe('course listings', () => {
           'CS-6250': expect.arrayContaining(['cs', 'cy']),
           'CS-6200': ['cs'],
         }),
+        specializations: expect.objectContaining({
+          'cs:ml': expect.objectContaining({ name: 'Machine Learning' }),
+          'a:ba': expect.objectContaining({ name: 'Business Analytics' }),
+          'cy:is': expect.objectContaining({ name: 'Information Security' }),
+        }),
         rows: [
           {
             courseId: 'CS-6250',

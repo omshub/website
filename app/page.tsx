@@ -16,7 +16,10 @@ import {
   getCourseTableRows,
   getHeroStats,
 } from './_components/courseTableRows';
-import { coursePrograms } from './_components/coursePrograms';
+import {
+  coursePrograms,
+  courseSpecializations,
+} from './_components/coursePrograms';
 import BrowserCourseList from './_components/BrowserCourseList';
 import HeroSection from './_components/HeroSection';
 import CoursesTable from './_components/CoursesTable';
@@ -70,7 +73,11 @@ export default async function HomePage({
     return (
       <>
         {notification}
-        <BrowserCourseList home coursePrograms={coursePrograms} />
+        <BrowserCourseList
+          home
+          coursePrograms={coursePrograms}
+          specializations={courseSpecializations}
+        />
       </>
     );
   }
@@ -95,7 +102,11 @@ export default async function HomePage({
       />
 
       <Container size='xl' py='xl'>
-        <CoursesTable rows={coursesArray} coursePrograms={coursePrograms} />
+        <CoursesTable
+          rows={coursesArray}
+          coursePrograms={coursePrograms}
+          specializations={courseSpecializations}
+        />
       </Container>
     </>
   );

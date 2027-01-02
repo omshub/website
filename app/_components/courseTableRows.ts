@@ -2,6 +2,7 @@ import { courseFields } from '@/lib/constants';
 import type { Course, TPayloadCourses } from '@/lib/types';
 import { mapPayloadToArray } from '@/utilities';
 import type { Program } from '../costs/pricing';
+import type { SpecializationMap } from './specializations';
 
 type CourseTableRow = Pick<
   Course,
@@ -53,4 +54,5 @@ export function getHeroStats(
 export interface CoursesTableProps {
   rows: readonly CourseTableRow[];
   coursePrograms: Readonly<Record<string, readonly Program[]>>;
+  specializations: SpecializationMap;
 }

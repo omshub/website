@@ -89,7 +89,15 @@ describe('schedule page server data', () => {
       '/api/course-data/static/course-stats.json',
     );
     expect(page.type).toBe(ScheduleContent);
-    expect(page.props).toEqual({ courseStats, initialData });
+    expect(page.props).toMatchObject({
+      courseStats,
+      initialData,
+      specializations: {
+        'cs:ml': { name: 'Machine Learning' },
+        'a:ba': { name: 'Business Analytics' },
+        'cy:is': { name: 'Information Security' },
+      },
+    });
   });
 
   it('keeps the schedule mounted with the client loader when initial data is unavailable', async () => {
@@ -101,17 +109,21 @@ describe('schedule page server data', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(page.type).toBe(ScheduleContent);
-    expect(page.props).toEqual({ courseStats: {}, initialData: undefined });
+    expect(page.props.courseStats).toEqual({});
+    expect(page.props.initialData).toBeUndefined();
   });
 
   it('keeps the schedule mounted with empty stats when the initial data read fails', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000);
     fetchMock.mockRejectedValueOnce(new Error('offline'));
-    jest.mocked(getInitialScheduleData).mockRejectedValueOnce(new Error('offline'));
+    jest
+      .mocked(getInitialScheduleData)
+      .mockRejectedValueOnce(new Error('offline'));
 
     const page = await SchedulePage();
 
     expect(page.type).toBe(ScheduleContent);
-    expect(page.props).toEqual({ courseStats: {}, initialData: undefined });
+    expect(page.props.courseStats).toEqual({});
+    expect(page.props.initialData).toBeUndefined();
   });
 });

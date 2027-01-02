@@ -9,8 +9,9 @@ import {
 import MantineThemeProvider from '@/components/providers/MantineProvider';
 import { loadUtilities } from '@/lib/testUtilities';
 import { GT_COLORS } from '@/lib/theme';
+import CoursesPage from '../course/page';
 import HomePage from '../page';
-import { coursePrograms } from './coursePrograms';
+import { coursePrograms, courseSpecializations } from './coursePrograms';
 import CoursesTable from './CoursesTable';
 import type { CoursesTableProps } from './courseTableRows';
 
@@ -60,12 +61,20 @@ const rows: CoursesTableProps['rows'] = [
   },
 ];
 
-const table = () =>
+const table = (courses = rows) =>
   render(
     createElement(MantineThemeProvider, {
-      children: createElement(CoursesTable, { rows, coursePrograms }),
+      children: createElement(CoursesTable, {
+        rows: courses,
+        coursePrograms,
+        specializations: courseSpecializations,
+      }),
     }),
   );
+const codes = () =>
+  within(screen.getByRole('table'))
+    .getAllByText(/^[A-Z]+-\d{4}[a-z]?$/)
+    .map((el) => el.textContent);
 const names = () => screen.getAllByRole('link').map((link) => link.textContent);
 const header = (name: string) => screen.getByRole('columnheader', { name });
 const sort = (name: string) =>
@@ -73,6 +82,11 @@ const sort = (name: string) =>
 
 async function selectProgram(name: string) {
   fireEvent.click(screen.getByRole('combobox', { name: 'Program' }));
+  fireEvent.click(await screen.findByRole('option', { name }));
+}
+
+async function selectSpecialization(name: RegExp) {
+  fireEvent.click(screen.getByRole('combobox', { name: 'Specialization' }));
   fireEvent.click(await screen.findByRole('option', { name }));
 }
 
@@ -120,19 +134,91 @@ it('filters the browser catalog by curriculum, including shared courses and free
   expect(screen.getByRole('status')).toHaveTextContent(
     '9 courses across all OMS programs',
   );
-  const codes = () =>
-    within(screen.getByRole('table'))
-      .getAllByText(/^[A-Z]+-\d{4}[a-z]?$/)
-      .map((el) => el.textContent);
   await selectProgram('OMSCS');
   expect(codes()).toEqual(['CS-6150', 'ISYE-6501', 'CS-6035']);
+  await selectSpecialization(/Computing Systems/);
+  expect(codes()).toEqual(['CS-6035']);
+  expect(screen.getByRole('status')).toHaveTextContent(
+    '1 course in Computing Systems',
+  );
   await selectProgram('OMSA');
   expect(codes()).toEqual(['CSE-8803', 'MGT-6203', 'ISYE-6501']);
+  expect(
+    screen.queryByRole('button', { name: 'Clear specialization' }),
+  ).toBeNull();
   await selectProgram('OMSCY');
   expect(codes()).toEqual(['ECE-8803', 'CS-6035', 'ECE-6320']);
   expect(screen.getByRole('status')).toHaveTextContent('3 courses in OMSCY');
   await selectProgram('All programs');
   expect(codes()).toEqual(expect.arrayContaining(['CS-6465', 'ECE-8803g']));
+});
+
+it('switches tracks across all programs and restores the full browser catalog on /course', async () => {
+  jest.replaceProperty(process, 'env', {
+    ...process.env,
+    browserCourseData: 'true',
+  });
+  render(
+    createElement(MantineThemeProvider, { children: await CoursesPage() }),
+  );
+  await screen.findByRole('table');
+  const initialCourses = codes();
+
+  await selectSpecialization(/Business Analytics/);
+  expect(codes()).toEqual(['MGT-6203', 'ISYE-6501']);
+  await selectSpecialization(/Cyber-Physical Systems/);
+  expect(codes()).toEqual(['CS-6035', 'ECE-6320']);
+  expect(screen.getByRole('combobox', { name: 'Program' })).toHaveValue(
+    'All programs',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear specialization' }));
+  expect(codes()).toEqual(initialCourses);
+  expect(screen.getByRole('status')).toHaveTextContent(
+    '9 courses across all OMS programs',
+  );
+});
+
+it('keeps the sort and matches only exact former topics, core and elective IDs', async () => {
+  table([
+    rows[1],
+    { ...rows[2], courseId: 'CS-8803-O04', name: 'Embedded Software' },
+    {
+      ...rows[0],
+      courseId: 'CS-7642',
+      name: 'Reinforcement Learning and Decision Making',
+    },
+    {
+      ...rows[0],
+      courseId: 'CS-8803-O08',
+      name: 'Compilers: Theory and Practice',
+    },
+    { ...rows[0], courseId: 'CS-8803-O16', name: 'Digital Health Equity' },
+    {
+      ...rows[0],
+      courseId: 'CS-6515',
+      name: 'Introduction to Graduate Algorithms',
+    },
+    { ...rows[0], courseId: 'CS-6150', name: 'Computing for Good' },
+  ]);
+  await selectProgram('OMSCS');
+  sort('Course');
+  const initialCourses = names();
+  await selectSpecialization(/Machine Learning/);
+  expect(names()).toEqual([
+    'Reinforcement Learning and Decision Making',
+    'Introduction to Graduate Algorithms',
+  ]);
+  await selectSpecialization(/Computing Systems/);
+  expect(names()).toEqual([
+    'Introduction to Graduate Algorithms',
+    'Embedded Software',
+    'Computer Networks',
+    'Compilers: Theory and Practice',
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Clear specialization' }));
+  expect(names()).toEqual(initialCourses);
+  expect(header('Course')).toHaveAttribute('aria-sort', 'descending');
 });
 
 it('keeps the sort across program changes and clears both with saved settings', async () => {
@@ -147,6 +233,10 @@ it('keeps the sort across program changes and clears both with saved settings', 
   expect(screen.queryByRole('link')).toBeNull();
   await selectProgram('OMSCY');
   expect(names()).toEqual(['Computer Networks', 'Advanced Operating Systems']);
+  await selectSpecialization(/Cyber-Physical Systems/);
+  expect(screen.getByRole('status')).toHaveTextContent(
+    '0 courses in Cyber-Physical Systems',
+  );
 
   fireEvent.click(
     screen.getByRole('button', { name: 'Clear saved table settings' }),
@@ -155,6 +245,9 @@ it('keeps the sort across program changes and clears both with saved settings', 
     'All programs',
   );
   expect(header('Course')).toHaveAttribute('aria-sort', 'ascending');
+  expect(screen.getByRole('status')).toHaveTextContent(
+    '3 courses across all OMS programs',
+  );
   expect(names()).toEqual(rows.map(({ name }) => name));
 });
 

@@ -1,13 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, within } from 'storybook/test';
-import { coursePrograms } from '../../../app/_components/coursePrograms';
+import {
+  coursePrograms,
+  courseSpecializations,
+} from '../../../app/_components/coursePrograms';
 import CoursesTable from '../../../app/_components/CoursesTable';
 import { courses } from '../../../.storybook/courses';
 
 const meta = {
   title: 'Course/CoursesTable',
   component: CoursesTable,
-  args: { coursePrograms },
+  args: { coursePrograms, specializations: courseSpecializations },
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof CoursesTable>;
 
@@ -27,6 +30,29 @@ export const ByProgram: Story = {
     );
     await expect(canvas.getByText('CS-6035')).toBeVisible();
     await expect(canvas.queryByText('CS-6515')).not.toBeInTheDocument();
+
+    await userEvent.click(
+      canvas.getByRole('combobox', { name: 'Specialization' }),
+    );
+    await userEvent.click(
+      await within(document.body).findByRole('option', {
+        name: 'Information Security',
+      }),
+    );
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      '2 courses in Information Security',
+    );
+    await expect(canvas.getByText('CS-6035')).toBeVisible();
+    await expect(canvas.getByText('CS-6250')).toBeVisible();
+    await expect(canvas.queryByText('CS-6750')).not.toBeInTheDocument();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Clear specialization' }),
+    );
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      '3 courses in OMSCY',
+    );
+    await expect(canvas.getByText('CS-6750')).toBeVisible();
   },
 };
 export const Empty: Story = { args: { rows: [] } };

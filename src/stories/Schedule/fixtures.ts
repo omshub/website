@@ -122,11 +122,25 @@ export const initialData = {
         [networks.courseId]: networks,
         [algorithms.courseId]: algorithms,
         [ethics.courseId]: ethics,
+        'CSE-6040': {
+          courseId: 'CSE-6040',
+          name: 'Computing for Data Analysis',
+          sections: [
+            { ...networks.sections[1], crn: '27517', sectionNumber: 'OAN' },
+          ],
+        },
         'MGT-6033': {
           courseId: 'MGT-6033',
           name: 'Analytics for Business',
           sections: [
             { ...networks.sections[0], crn: '27514', sectionNumber: 'OAN' },
+          ],
+        },
+        'CS-6239': {
+          courseId: 'CS-6239',
+          name: 'Enterprise Cybersecurity Management',
+          sections: [
+            { ...networks.sections[1], crn: '27516', sectionNumber: 'OCY' },
           ],
         },
         'ECE-6770': {
@@ -154,6 +168,16 @@ const responses: Record<string, unknown> = {
   [courseDataUrl('static/course-stats.json')]: courseStats,
   [courseDataUrl('static/registration-windows.json')]: initialData.calendar,
   [courseDataUrl('static/specializations.json')]: {
+    'a:ba': {
+      specializationId: 'a:ba',
+      programId: 'a',
+      name: 'Business Analytics',
+    },
+    'cy:cps': {
+      specializationId: 'cy:cps',
+      programId: 'cy',
+      name: 'Cyber-Physical Systems',
+    },
     'cs:ml': {
       specializationId: 'cs:ml',
       programId: 'cs',
