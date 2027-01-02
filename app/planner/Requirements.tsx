@@ -1,8 +1,9 @@
+import { Alert } from '@mantine/core';
 import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 import { studentTools as tools } from '@/components/studentTools';
 import { programs, type Plan, type Progress } from './_lib';
 import { catalog } from './storage';
-import { notice, PlanButton } from './PlannerControls';
+import { PlanButton } from './PlannerControls';
 
 const creditColors = {
   completed: 'bg-st-brand text-st-on-brand',
@@ -124,9 +125,9 @@ export function Requirements({
           : 'Credit totals alone do not confirm degree eligibility.'}
       </p>
       {progress.warnings.map((text) => (
-        <p key={text} className={`${notice} mx-0 mt-2 text-sm/normal`}>
+        <Alert key={text} role='note' color='orange' mt='xs' mb='md'>
           {text}
-        </p>
+        </Alert>
       ))}
       {progress.decisions.map(
         ({ id, label, required, options, matched, completed, note }) => (

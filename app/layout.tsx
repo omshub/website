@@ -1,6 +1,6 @@
 import React from 'react';
 import { Metadata, Viewport } from 'next';
-import DocumentBoundary from '@/components/analytics/DocumentBoundary';
+import DocumentBoundary from './_components/analytics/DocumentBoundary';
 import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
 import { OrganizationSchema, WebsiteSchema } from '@/components/StructuredData';
 import Providers from '@/components/providers/Providers';

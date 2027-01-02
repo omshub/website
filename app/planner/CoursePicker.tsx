@@ -1,3 +1,4 @@
+import { ActionIcon, Button, TextInput } from '@mantine/core';
 import {
   IconBookmark,
   IconBookmarkFilled,
@@ -12,7 +13,6 @@ import { courses } from './_lib';
 import { formerIds } from './_lib/courses';
 import { courseHours } from './_lib/workload';
 import type { Editor } from './Timeline';
-import { UnstyledButton } from '@mantine/core';
 import {
   actions,
   DragHandle,
@@ -134,44 +134,30 @@ export default function CoursePicker({
         </div>
       )}
       <div className='mb-4 grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] *:min-w-0 gap-4'>
-        <div>
-          <PlanLabel htmlFor='search-courses'>Search courses</PlanLabel>
-          <span className='mt-1 flex items-center rounded-lg border border-solid border-st-edge bg-st-surface pr-1 pl-3.5 text-st-muted max-[38rem]:pr-0 max-[38rem]:pl-2'>
-            <IconSearch aria-hidden size={20} />
-            <input
-              className='min-h-[48px] min-w-0 max-w-full flex-1 scroll-mt-32! rounded-md border-0 bg-transparent px-2.5 py-2 [font-family:inherit] text-base text-st-ink placeholder:text-st-muted placeholder:opacity-100 focus-visible:-outline-offset-3! max-[38rem]:px-1.5 [&::-webkit-search-cancel-button]:hidden'
-              id='search-courses'
-              type='search'
-              placeholder='Try CS 6515 or a title…'
-              name='course'
-              autoComplete='off'
-              spellCheck={false}
-              ref={search}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.currentTarget.value);
-                setExpanded(false);
-              }}
-              onKeyDown={(event) => {
-                if (
-                  event.nativeEvent.isComposing ||
-                  !['ArrowDown', 'Enter'].includes(event.key)
-                )
-                  return;
-                event.preventDefault();
-                const exact = matches.filter(({ keys }) => keys.includes(key));
-                const match =
-                  matches.length === 1
-                    ? matches[0]
-                    : exact.length === 1
-                      ? exact[0]
-                      : undefined;
-                if (event.key === 'Enter' && match) select(match.id);
-                else results.current?.querySelector('button')?.focus();
-              }}
-            />
-            {query && (
-              <PlanButton
+        <TextInput
+          id='search-courses'
+          label='Search courses'
+          size='md'
+          radius='md'
+          classNames={{
+            input:
+              'min-h-12 scroll-mt-32! [&::-webkit-search-cancel-button]:hidden',
+          }}
+          type='search'
+          placeholder='Try CS 6515 or a title…'
+          name='course'
+          autoComplete='off'
+          spellCheck={false}
+          ref={search}
+          value={query}
+          leftSection={<IconSearch aria-hidden size={20} />}
+          rightSectionWidth={48}
+          rightSectionPointerEvents='all'
+          rightSection={
+            query && (
+              <ActionIcon
+                variant='subtle'
+                size={44}
                 aria-label='Clear search'
                 onClick={() => {
                   setQuery('');
@@ -179,10 +165,31 @@ export default function CoursePicker({
                 }}
               >
                 <IconX aria-hidden size={20} />
-              </PlanButton>
-            )}
-          </span>
-        </div>
+              </ActionIcon>
+            )
+          }
+          onChange={(event) => {
+            setQuery(event.currentTarget.value);
+            setExpanded(false);
+          }}
+          onKeyDown={(event) => {
+            if (
+              event.nativeEvent.isComposing ||
+              !['ArrowDown', 'Enter'].includes(event.key)
+            )
+              return;
+            event.preventDefault();
+            const exact = matches.filter(({ keys }) => keys.includes(key));
+            const match =
+              matches.length === 1
+                ? matches[0]
+                : exact.length === 1
+                  ? exact[0]
+                  : undefined;
+            if (event.key === 'Enter' && match) select(match.id);
+            else results.current?.querySelector('button')?.focus();
+          }}
+        />
         <PlanLabel>
           Missing requirement
           <PlanSelect
@@ -227,10 +234,22 @@ export default function CoursePicker({
                 className='flex items-center gap-2 border-0 border-b border-solid border-st-line py-2'
                 key={id}
               >
-                <UnstyledButton
-                  unstyled
-                  type='button'
-                  className='grid min-h-[48px] min-w-0 max-w-full flex-1 cursor-pointer touch-manipulation items-center justify-stretch gap-2 rounded-md border border-solid border-transparent bg-transparent px-3 py-2 text-left [font-family:inherit] text-base font-medium text-st-ink hover:bg-st-subtle active:inset-ring-2 active:inset-ring-st-edge aria-pressed:border-st-brand aria-pressed:bg-st-subtle aria-pressed:text-st-brand max-[38rem]:px-1 md:grid-cols-[minmax(0,1fr)_14rem_8rem]'
+                <Button
+                  variant={selected ? 'light' : 'subtle'}
+                  size='md'
+                  flex={1}
+                  miw={0}
+                  h='auto'
+                  mih={48}
+                  radius='md'
+                  py={8}
+                  ta='left'
+                  fw={500}
+                  className='touch-manipulation px-3 max-[38rem]:px-1'
+                  classNames={{
+                    label:
+                      'grid! w-full items-center gap-2 whitespace-normal! leading-normal text-st-ink md:grid-cols-[minmax(0,1fr)_14rem_8rem]',
+                  }}
                   aria-pressed={selected}
                   onClick={() => select(id)}
                   onKeyDown={(event) => {
@@ -267,7 +286,7 @@ export default function CoursePicker({
                       'Compare'
                     )}
                   </span>
-                </UnstyledButton>
+                </Button>
                 {selection && selected && (
                   <DragHandle
                     aria-label={`Move ${selection.size} selected from ${code}`}
@@ -275,7 +294,9 @@ export default function CoursePicker({
                   />
                 )}
                 {!selection && !term && (
-                  <PlanButton
+                  <ActionIcon
+                    variant={inList ? 'light' : 'subtle'}
+                    size={48}
                     aria-label={`Shortlist ${code}`}
                     aria-pressed={inList}
                     onClick={() => {
@@ -294,7 +315,7 @@ export default function CoursePicker({
                     ) : (
                       <IconBookmark aria-hidden size={21} />
                     )}
-                  </PlanButton>
+                  </ActionIcon>
                 )}
               </li>
             );

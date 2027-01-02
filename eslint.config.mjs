@@ -1,8 +1,10 @@
 import nextPlugin from '@next/eslint-plugin-next';
-import lintConfig from '@omshub/eslint-config';
+import lintConfig, { mantineConfig } from '@omshub/eslint-config';
 import { defineConfig } from 'eslint/config';
 import hooksPlugin from 'eslint-plugin-react-hooks';
 import globals from 'globals';
+
+const stories = ['**/*.stories.*', '.storybook/**'];
 
 export default defineConfig(
   {
@@ -14,15 +16,13 @@ export default defineConfig(
       'out/**',
       'storybook-static/**',
       'public/**',
-      '**/*.stories.tsx',
-      '**/*.stories.ts',
-      '**/*.stories.js',
-      '.storybook/**',
     ],
   },
-  lintConfig,
+  { ignores: stories, extends: lintConfig },
+  mantineConfig,
   {
     files: ['**/*.{js,jsx,ts,tsx}'],
+    ignores: stories,
     plugins: {
       '@next/next': nextPlugin,
       'react-hooks': hooksPlugin,

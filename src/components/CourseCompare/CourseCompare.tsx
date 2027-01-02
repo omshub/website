@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NativeSelect, TextInput } from '@mantine/core';
 import { IconCopy, IconListCheck, IconX } from '@tabler/icons-react';
 import { studentTools as tools } from '@/components/studentTools';
 import {
@@ -32,10 +33,12 @@ import {
   ComparePanel,
 } from './CompareControls';
 
-const fieldLabel =
-  'grid min-w-0 gap-1 text-[0.875rem] font-semibold text-st-ink';
-const fieldControl =
-  'min-h-11 w-full min-w-0 max-w-full rounded-md border border-solid border-st-edge bg-st-surface px-3 py-2 text-[1rem] leading-[inherit] font-medium text-st-ink [font-family:inherit]';
+const controlClasses = {
+  root: 'min-w-0',
+  label: 'mb-1 text-sm font-semibold text-st-ink',
+  input:
+    'min-h-11 min-w-0 rounded-md border-st-edge bg-st-surface pl-3 font-medium text-st-ink focus:border-st-focus [&[readonly]]:bg-st-canvas [&:is(select)]:touch-manipulation',
+};
 
 function CompareLoading() {
   return (
@@ -706,41 +709,39 @@ export default function CourseCompare({
                 headingRef={chooseHeadingRef}
               >
                 <div className='mt-4 grid gap-3 min-[38rem]:grid-cols-[repeat(2,minmax(0,1fr))_auto] min-[38rem]:items-end'>
-                  <label className={fieldLabel}>
-                    <span>Find a course</span>
-                    <input
-                      className={fieldControl}
-                      type='search'
-                      ref={filterInputRef}
-                      aria-label='Find a course by name or code'
-                      placeholder='Course code or name…'
-                      value={pickerFilter}
-                      onChange={(event) =>
-                        setPickerFilter(event.currentTarget.value)
-                      }
-                      autoComplete='off'
-                      spellCheck={false}
-                    />
-                  </label>
-                  <label className={fieldLabel}>
-                    <span>Matching course</span>
-                    <select
-                      className={`${fieldControl} cursor-pointer touch-manipulation`}
-                      aria-label='Add a course'
-                      ref={coursePickerRef}
-                      value={effectivePickerValue}
-                      disabled={!pickerMatches}
-                      onChange={(event) =>
-                        setPickerValue(event.currentTarget.value)
-                      }
-                    >
-                      {pickerOptions.map((course) => (
-                        <option key={course.courseId} value={course.courseId}>
-                          {course.courseId} · {course.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <TextInput
+                    size='md'
+                    classNames={controlClasses}
+                    label='Find a course'
+                    type='search'
+                    ref={filterInputRef}
+                    aria-label='Find a course by name or code'
+                    placeholder='Course code or name…'
+                    value={pickerFilter}
+                    onChange={(event) =>
+                      setPickerFilter(event.currentTarget.value)
+                    }
+                    autoComplete='off'
+                    spellCheck={false}
+                  />
+                  <NativeSelect
+                    size='md'
+                    classNames={controlClasses}
+                    label='Matching course'
+                    aria-label='Add a course'
+                    ref={coursePickerRef}
+                    value={effectivePickerValue}
+                    disabled={!pickerMatches}
+                    onChange={(event) =>
+                      setPickerValue(event.currentTarget.value)
+                    }
+                  >
+                    {pickerOptions.map((course) => (
+                      <option key={course.courseId} value={course.courseId}>
+                        {course.courseId} · {course.name}
+                      </option>
+                    ))}
+                  </NativeSelect>
                   <CompareAction
                     ref={addButtonRef}
                     disabled={!effectivePickerValue}
@@ -839,17 +840,16 @@ export default function CourseCompare({
                   information.
                 </CompareNote>
                 <div className='mt-3 grid gap-2 min-[38rem]:grid-cols-[minmax(0,1fr)_auto] min-[38rem]:items-end'>
-                  <label className={fieldLabel}>
-                    <span>Share link</span>
-                    <input
-                      className={`${fieldControl} read-only:bg-st-canvas`}
-                      readOnly
-                      aria-label='Share link'
-                      value={shareUrl}
-                      onFocus={(event) => event.currentTarget.select()}
-                      data-compare-share-link
-                    />
-                  </label>
+                  <TextInput
+                    size='md'
+                    classNames={controlClasses}
+                    label='Share link'
+                    readOnly
+                    aria-label='Share link'
+                    value={shareUrl}
+                    onFocus={(event) => event.currentTarget.select()}
+                    data-compare-share-link
+                  />
                   <CompareAction onClick={() => void handleCopy()}>
                     <IconCopy size={16} aria-hidden />
                     Copy link

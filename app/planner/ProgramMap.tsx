@@ -1,4 +1,4 @@
-import { UnstyledButton } from '@mantine/core';
+import { Alert, Button, Switch } from '@mantine/core';
 import {
   IconArrowBackUp,
   IconChevronDown,
@@ -26,12 +26,7 @@ import {
 import { studyLoad, type Workloads } from './_lib/workload';
 import CoursePattern from './CoursePattern';
 import type { Estimate } from './PlanCost';
-import {
-  actions as buttonRow,
-  notice,
-  PlanButton,
-  printOnly,
-} from './PlannerControls';
+import { actions as buttonRow, PlanButton, printOnly } from './PlannerControls';
 import ScheduleDialog, { type CalendarSelection } from './ScheduleDialog';
 import SemesterCell, { seasonHeaders, type CellAction } from './SemesterCell';
 import type { Placement } from './usePlacement';
@@ -45,7 +40,7 @@ const actionButton = 'disabled:bg-transparent! disabled:opacity-65';
 const yearRow =
   'grid grid-cols-[clamp(4.25rem,9vw,6.5rem)_repeat(3,minmax(0,1fr))] max-[38rem]:grid-cols-3';
 const yearButton =
-  'inline-flex min-w-0 max-w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-none border-0 px-2 py-2.5 text-center [font-family:inherit] leading-[1.35] hover:bg-st-subtle hover:inset-ring-2 hover:inset-ring-st-link focus-visible:-outline-offset-3! active:inset-ring-2 active:inset-ring-st-edge max-md:text-[0.8125rem]';
+  'h-auto min-w-0 touch-manipulation border-0 px-2 py-2.5 leading-[1.35] hover:bg-st-subtle hover:inset-ring-2 hover:inset-ring-st-link focus-visible:-outline-offset-3! max-md:text-[0.8125rem]';
 
 export default function ProgramMap({
   plan,
@@ -323,12 +318,14 @@ export default function ProgramMap({
           </div>
           {change && (
             <>
-              <PlanButton
-                role='switch'
-                className='group text-st-ink!'
-                aria-checked={!!study.skipSummers}
-                onClick={() => {
-                  const skip = !study.skipSummers;
+              <Switch
+                label='Skip summers'
+                checked={!!study.skipSummers}
+                classNames={{
+                  label: 'font-semibold text-st-ink max-[38rem]:text-xs',
+                }}
+                onChange={(event) => {
+                  const skip = event.currentTarget.checked;
                   const next = scheduleEdit(plan, study, current, {
                     kind: 'summers',
                     skip,
@@ -340,13 +337,7 @@ export default function ProgramMap({
                     skip ? 'Skipping summers.' : 'Summer study available.',
                   );
                 }}
-              >
-                <span
-                  aria-hidden
-                  className='box-border flex h-5 w-9 flex-none rounded-full bg-st-edge p-[3px] after:w-3.5 after:rounded-full after:bg-st-on-brand group-aria-checked:justify-end group-aria-checked:bg-st-link'
-                />
-                Skip summers
-              </PlanButton>
+              />
               <div
                 className={`${buttonRow} max-[38rem]:w-full max-[38rem]:justify-between`}
               >
@@ -390,10 +381,10 @@ export default function ProgramMap({
           </div>
         </div>
         {failedPlan === plan && (
-          <p className={`${notice} mt-0`} role='alert'>
+          <Alert color='orange' mb='md'>
             Cannot reschedule summers without moving past or completed courses
             or going beyond Fall 2099.
-          </p>
+          </Alert>
         )}
         {change && mode === 'breaks' && (
           <div className={bar}>
@@ -463,9 +454,22 @@ export default function ProgramMap({
                 key={value}
                 data-current={year === value}
               >
-                <UnstyledButton
-                  unstyled
-                  type='button'
+                <Button
+                  variant='subtle'
+                  radius={0}
+                  rightSection={
+                    change && (
+                      <IconChevronDown
+                        className='text-st-muted'
+                        size={14}
+                        aria-hidden
+                      />
+                    )
+                  }
+                  classNames={{
+                    inner: 'max-[38rem]:justify-start',
+                    section: 'ms-2 max-md:ms-1',
+                  }}
                   id={`year-${value}`}
                   aria-label={`${change ? 'Edit' : 'View'} ${value}`}
                   aria-haspopup={change ? 'dialog' : undefined}
@@ -473,29 +477,23 @@ export default function ProgramMap({
                   onClick={(event) => yearAction(event.currentTarget)}
                 >
                   {value}
-                  {change && (
-                    <IconChevronDown
-                      className='text-st-muted'
-                      size={14}
-                      aria-hidden
-                    />
-                  )}
-                </UnstyledButton>
+                </Button>
                 {off && change && mode === 'view' ? (
-                  <UnstyledButton
-                    unstyled
-                    type='button'
+                  <Button
+                    variant='subtle'
+                    radius={0}
+                    leftSection={<IconMoon size={18} aria-hidden />}
+                    classNames={{ label: 'flex-wrap gap-2 whitespace-normal' }}
                     className={`${yearButton} col-span-3 min-h-15 flex-wrap border-l border-solid border-st-line bg-[color-mix(in_srgb,var(--color-st-subtle)_32%,var(--color-st-surface))] bg-[repeating-linear-gradient(135deg,transparent_0_12px,color-mix(in_srgb,var(--color-st-line)_18%,transparent)_12px_13px)] text-[0.875rem] font-semibold text-st-muted hover:bg-none max-[38rem]:min-h-12 max-[38rem]:border-l-0`}
                     aria-label={`Full year off, ${value}`}
                     aria-haspopup='dialog'
                     onClick={(event) => yearAction(event.currentTarget)}
                   >
-                    <IconMoon size={18} aria-hidden />
                     Full year off
                     <span className='text-[0.8125rem] font-normal max-[38rem]:hidden'>
                       Spring, summer and fall
                     </span>
-                  </UnstyledButton>
+                  </Button>
                 ) : (
                   seasons.map((code, index) => {
                     const term = value + code;

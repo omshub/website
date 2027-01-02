@@ -1,13 +1,13 @@
 import {
   Badge,
   Box,
+  Button,
   Group,
   Paper,
   Progress,
   Table,
   Text,
   Tooltip,
-  UnstyledButton,
 } from '@mantine/core';
 import {
   IconChevronDown,
@@ -66,13 +66,17 @@ export function TableHeader({
     ta === 'center' ? 'justify-center text-center' : 'justify-start text-left';
   const cell = `h-[72px] rounded-none bg-(--mantine-color-navy-5) p-(--mantine-spacing-sm) text-white ${alignment}`;
   const content = onSort ? (
-    <UnstyledButton
+    <Button
+      variant='transparent'
+      fullWidth
+      justify={ta === 'center' ? 'center' : 'flex-start'}
       onClick={onSort}
-      className={`flex min-h-[44px] w-full items-center gap-1 text-white ${alignment}`}
+      className='min-h-[44px] overflow-visible border-0 px-0 text-white'
+      classNames={{ label: 'gap-1 overflow-visible' }}
     >
       {label}
       <Icon size={14} stroke={1.5} aria-hidden className='shrink-0' />
-    </UnstyledButton>
+    </Button>
   ) : (
     label
   );

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '@mantine/core';
 import CostTimeline from './CostTimeline';
 import { studentTools as tools } from '@/components/studentTools';
 import type { TuitionHistory, TuitionSchedule } from '@/lib/studentResources';
@@ -128,16 +129,18 @@ export default function CostHistory(props: HistoryProps) {
           aria-label='Chart view'
         >
           {views.map(({ id, label }) => (
-            <button
+            <Button
               key={id}
-              className='min-h-11 cursor-pointer touch-manipulation border-0 border-b-3 border-solid border-transparent bg-transparent px-3.5 py-0 [font-family:inherit] text-sm font-semibold text-st-muted hover:bg-st-subtle aria-pressed:border-st-brand aria-pressed:text-st-brand max-[44.01rem]:flex-[1_0_auto] max-[44.01rem]:px-1 print:aria-[pressed=false]:hidden'
+              variant='transparent'
+              radius={0}
+              className='min-h-11 touch-manipulation border-0 border-b-3 px-3.5 text-st-muted hover:bg-st-subtle aria-pressed:border-st-brand aria-pressed:text-st-brand max-[44.01rem]:flex-[1_0_auto] max-[44.01rem]:px-1 print:aria-[pressed=false]:hidden'
               type='button'
               aria-pressed={view === id}
               aria-label={id === 'rate' ? 'Tuition per credit' : undefined}
               onClick={() => setView(id)}
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>

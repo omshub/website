@@ -1,3 +1,4 @@
+import { TextInput } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import ProgramMap from './ProgramMap';
 import {
@@ -24,7 +25,6 @@ import PlanCost, { pricePlan } from './PlanCost';
 import {
   actions as buttonRow,
   feedback,
-  field,
   PlanButton,
   PlanLabel,
   PlanSelect,
@@ -33,7 +33,7 @@ import {
 
 const stepper =
   'flex items-center gap-2 font-[650] text-st-ink [&_button]:border-st-line [&_button]:p-0 [&_button]:text-[1.375rem]';
-const setting = 'min-h-[44px]! w-full p-1.5! text-base font-[550]';
+const setting = 'min-h-[44px]! w-full ps-1.5! py-1.5! text-base font-[550]';
 const startOptions = terms.map((term) => (
   <option key={term} value={term}>
     {getTermLabel(term)}
@@ -232,11 +232,11 @@ function ProgramPlan({
       <div
         className={`mb-2 grid items-center gap-3 border-0 border-y border-solid border-st-line py-2.5 *:min-w-0 max-[38rem]:gap-2 print:block ${
           browserPlan
-            ? 'md:grid-cols-[minmax(0,1fr)_20rem] md:max-[65rem]:[&>section]:col-span-full min-[65rem]:grid-cols-[minmax(0,1fr)_20rem_minmax(21rem,0.85fr)]'
+            ? 'md:grid-cols-[minmax(0,1fr)_21rem] md:max-[65rem]:[&>section]:col-span-full min-[65rem]:grid-cols-[minmax(0,1fr)_21rem_minmax(21rem,0.85fr)]'
             : 'md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]'
         }`}
       >
-        <div className='grid grid-cols-[minmax(7rem,1fr)_minmax(0,2.5fr)] gap-3 max-[38rem]:grid-cols-[minmax(6.5rem,1fr)_minmax(0,1.65fr)] max-[38rem]:gap-2 print:hidden'>
+        <div className='grid grid-cols-1 gap-3 min-[23rem]:grid-cols-[minmax(6.5rem,1fr)_minmax(0,1.65fr)] min-[38rem]:grid-cols-[minmax(7rem,1fr)_minmax(0,2.5fr)] max-[38rem]:gap-2 print:hidden'>
           {switchProgram ? (
             <PlanLabel>
               Program
@@ -281,7 +281,7 @@ function ProgramPlan({
           </PlanLabel>
         </div>
         {browserPlan && (
-          <div className='grid grid-cols-2 gap-3 max-[38rem]:gap-2 print:hidden'>
+          <div className='grid grid-cols-2 gap-3 max-[38rem]:gap-2 max-[23rem]:grid-cols-1 print:hidden'>
             <PlanLabel>
               Starting semester
               <PlanSelect
@@ -373,16 +373,18 @@ function ProgramPlan({
               >
                 ‹
               </PlanButton>
-              <PlanSelect
-                className='w-28 px-3 text-[1.125rem] font-[550] max-[38rem]:flex-1 max-[38rem]:text-center'
-                aria-label='Plan year'
-                value={year}
-                onChange={(event) => changeYear(event.currentTarget.value)}
-              >
-                {years.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </PlanSelect>
+              <div className='w-28 max-[38rem]:flex-1'>
+                <PlanSelect
+                  className='ps-3 text-[1.125rem] font-[550] max-[38rem]:text-center'
+                  aria-label='Plan year'
+                  value={year}
+                  onChange={(event) => changeYear(event.currentTarget.value)}
+                >
+                  {years.map((value) => (
+                    <option key={value}>{value}</option>
+                  ))}
+                </PlanSelect>
+              </div>
               <PlanButton
                 aria-label='Next year'
                 disabled={year === years.at(-1)}
@@ -401,9 +403,15 @@ function ProgramPlan({
                 >
                   −
                 </PlanButton>
-                <input
-                  className={`${field} w-16 appearance-[textfield] px-1 text-center text-base font-[650] [&::-webkit-inner-spin-button]:appearance-none`}
+                <TextInput
                   key={target}
+                  w={64}
+                  size='md'
+                  radius='md'
+                  classNames={{
+                    input:
+                      'min-h-12 appearance-[textfield] px-1! text-center font-[650] [&::-webkit-inner-spin-button]:appearance-none',
+                  }}
                   id='hours'
                   type='number'
                   min='1'
@@ -438,7 +446,7 @@ function ProgramPlan({
               <label className='flex min-w-0 flex-wrap items-center gap-2 text-sm/normal font-[550] text-st-muted max-[38rem]:w-full max-[38rem]:justify-between'>
                 Residency for estimates
                 <PlanSelect
-                  className='w-auto px-3 text-base font-[550]'
+                  className='w-auto ps-3 text-base font-[550]'
                   name='residency'
                   autoComplete='off'
                   value={residency ?? ''}

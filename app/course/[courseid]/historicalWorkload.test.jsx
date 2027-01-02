@@ -320,7 +320,9 @@ it('reveals the selected semester after a resize', async () => {
     }
     disconnect() {}
   };
-  render(<WorkloadTimeline {...survey.timeline} review={null} />);
+  render(<WorkloadTimeline {...survey.timeline} review={null} />, {
+    wrapper: MantineProvider,
+  });
   const latest = screen.getByRole('button', { name: /Spring 2024/ });
   Object.defineProperty(latest, 'offsetLeft', { value: 640 });
   Object.defineProperty(latest, 'offsetWidth', { value: 64 });

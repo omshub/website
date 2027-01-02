@@ -160,6 +160,14 @@ const files = args.length
       .split('\0')
       .filter((file) => file && existsSync(file));
 
+if (existsSync('eslint-suppressions.json')) {
+  reject(
+    'eslint-suppressions.json',
+    1,
+    'Fix lint violations instead of adding a suppression baseline.',
+  );
+}
+
 const components = [];
 for (const file of files) {
   if (/\.(?:css|s[ac]ss|less|styl|pcss|postcss)$/i.test(file))
