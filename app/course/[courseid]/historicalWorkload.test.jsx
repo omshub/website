@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { MantineProvider } from '@mantine/core';
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { resetCourseDataForTests } from '@/lib/courseData';
 import { getPublicWorkloads } from '@/lib/supabase/publicReviews';
 import CoursePage, { generateMetadata } from './page';
@@ -67,6 +66,21 @@ beforeEach(() => {
     VERCEL_PROJECT_ID: input.project,
   });
   project(input.sections);
+  window.matchMedia = () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  });
+  global.ResizeObserver = class {
+    constructor(notify) {
+      this.notify = notify;
+    }
+    observe(target) {
+      this.notify([{ target, contentRect: { width: 800, height: 240 } }]);
+    }
+    unobserve() {}
+    disconnect() {}
+  };
 });
 
 afterEach(() => {
@@ -101,16 +115,6 @@ function courseFixture(avgWorkload, numReviews = 3) {
       avgOverall: 4,
     },
   };
-  window.matchMedia = () => ({
-    matches: false,
-    addEventListener() {},
-    removeEventListener() {},
-  });
-  global.ResizeObserver = class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
   global.fetch = async (url) => ({
     ok: true,
     json: async () => (url.endsWith('/courses.json') ? catalog : stats),
@@ -121,96 +125,6 @@ function courseFixture(avgWorkload, numReviews = 3) {
   return { route, show };
 }
 
-it.each([0, null])(
-  'distinguishes a review workload of %s from the historical survey',
-  async (hours) => {
-    const { show } = courseFixture(hours);
-    render(await show());
-    expect(
-      await screen.findByRole('region', { name: 'Historical CIOS workload' }),
-    ).toHaveTextContent('12.375 hours per week');
-    if (hours === null) {
-      expect(screen.queryByText('OMSHub reviews')).toBeNull();
-      expect(screen.queryByText('0.0')).toBeNull();
-    } else {
-      expect(screen.getByText('OMSHub reviews')).toBeVisible();
-      expect(screen.getByText('0.0')).toBeVisible();
-    }
-  },
-);
-
-it('shows only the requested section, separate from review statistics and metadata', async () => {
-  const { route, show } = courseFixture(18);
-  const view = render(await show());
-  const note = await screen.findByRole('region', {
-    name: 'Historical CIOS workload',
-  });
-  expect(note).toHaveTextContent('CIOS Spring 2024');
-  expect(note).toHaveTextContent('12.375 hours per week');
-  expect(note).toHaveTextContent('1 semester: Section O09, 67 responses');
-  const surveyName = 'Georgia Tech’s Course-Instructor Opinion Survey (CIOS)';
-  const caption = screen.getByText(surveyName, { exact: false });
-  expect(caption).toBeVisible();
-  expect(caption).toHaveTextContent('in class and on coursework');
-  expect(caption).toHaveTextContent('separate from OMSHub reviews');
-  const source = screen.getByText(
-    /Source: Georgia Tech CIOS via SGA Course Critique/,
-  );
-  expect(source).toBeVisible();
-  expect(source).toHaveTextContent(
-    'The source doesn’t say how it combines responses within a section.',
-  );
-  expect(screen.queryByText(/About CIOS/i)).toBeNull();
-  expect(
-    note.querySelector('details, summary, button, a, [tabindex]'),
-  ).toBeNull();
-  expect(note.textContent.replace(surveyName, '')).not.toMatch(
-    /mean|median|average|instructor|O07|Fall 2014/i,
-  );
-  expect(screen.getByText('OMSHub reviews')).toBeVisible();
-  expect(screen.getByText('18.0')).toBeVisible();
-  expect(screen.getByText('3 student reports')).toBeVisible();
-  expect(screen.getByLabelText('Search reviews')).toBeInTheDocument();
-  const metadata = await generateMetadata(route);
-  delete process.env.OMSHUB_CIOS_PREVIEW;
-  view.rerender(await show());
-  expect(caption).not.toBeInTheDocument();
-  expect(source).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole('region', { name: 'Historical CIOS workload' }),
-  ).toBeNull();
-  expect(
-    screen.getByLabelText('Workload: 18.0 hours per week'),
-  ).toBeInTheDocument();
-  expect(await generateMetadata(route)).toEqual(metadata);
-});
-
-it('preserves zero and singular counts and never serializes the input or another course', async () => {
-  const { content: survey } = await historicalWorkload(first[0]);
-  const html = renderToStaticMarkup(survey);
-  const text = render(survey).container.textContent;
-  expect(text).toContain('0 hours per week');
-  expect(text).toContain('Fall 2014');
-  expect(text).toContain('Section O07, 1 response');
-  expect(text).not.toContain('1 responses');
-  expect(html).not.toMatch(
-    /CS-6250|Spring 2024|12\.375|course-critique|prj_example/,
-  );
-  expect(await historicalWorkload('CS-6210')).toBeNull();
-  expect(getPublicWorkloads).not.toHaveBeenCalledWith('CS-6210');
-});
-
-it.each([
-  [1, '1 hour per week'],
-  [21, '21 hours per week'],
-  [21.75, '21.75 hours per week'],
-  [168, '168 hours per week'],
-])('preserves the reported weekly hours for %s', async (hours, label) => {
-  project([['CS-6200', 'Summer 2023', 'O01', hours, 15]]);
-  const { content } = await historicalWorkload('CS-6200');
-  expect(render(content).container).toHaveTextContent(label);
-});
-
 function project(sections) {
   mockRelease.sections = createHash('sha256')
     .update(JSON.stringify(sections))
@@ -218,338 +132,197 @@ function project(sections) {
   process.env.OMSHUB_CIOS_PREVIEW = JSON.stringify({ ...input, sections });
 }
 
-it.each([
-  [2, '6.19'],
-  [3, '4.46'],
-])(
-  'averages all %i semesters equally across gaps and keeps each selectable',
-  async (n, mean) => {
-    const early = [last[0], ...first.slice(1)];
-    const readings = n === 2 ? [early, last] : [early, timeline[1], last];
-    project([first, ...readings]);
-    const { show } = courseFixture(7.25, 1);
+function findChart() {
+  return screen.findByRole('img', { name: /^Weekly hours by semester/ });
+}
+
+function summaryValue(name) {
+  const summary = screen.getByLabelText('Weekly workload summary');
+  return within(summary).getByText(name, { selector: 'dt' }).nextElementSibling;
+}
+
+it.each([0, null])(
+  'keeps a review workload of %s separate from a lone verified semester',
+  async (hours) => {
+    const { show } = courseFixture(hours);
     render(await show());
-    const selected = await screen.findByRole('status', {
-      name: 'Selected semester',
-    });
-    const summary = screen.getByText('CIOS average').parentElement;
-    const reviews = screen.getByText('OMSHub reports').parentElement;
-    expect(summary).toHaveTextContent(`Across ${n} semesters`);
-    expect(selected).not.toContainElement(summary);
-    for (const [, term, section, hours] of readings.reverse()) {
-      expect(selected).toHaveTextContent(term);
-      expect(selected).toHaveTextContent(`${hours} h/wk`);
-      expect(selected).toHaveTextContent(`Section ${section}`);
-      expect(summary).toHaveTextContent(`${mean} h/wk`);
-      expect(reviews).toHaveTextContent('7.3 h/wk');
-      expect(reviews).toHaveTextContent('1 review');
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Previous verified semester' }),
-      );
+    const chart = await findChart();
+    expect(chart.querySelectorAll('circle')).toHaveLength(1);
+    expect(summaryValue('Median')).toHaveTextContent(/^12\.375 h\/week$/);
+    if (hours === null) {
+      expect(screen.queryByLabelText(/^Workload:/)).toBeNull();
+      expect(screen.queryByText('0.0')).toBeNull();
+    } else {
+      expect(
+        screen.getByLabelText('Workload: 0.0 hours per week'),
+      ).toBeVisible();
+      expect(screen.getByText('Weekly Workload')).toBeVisible();
     }
-    fireEvent.keyDown(screen.getByRole('button', { name: /Fall 2014/ }), {
-      key: 'End',
-    });
-    expect(selected).toHaveTextContent('Spring 2024');
   },
 );
 
-it.each([
-  [[0, 2.01], '1.01'],
-  [[1.004, 2.005], '1.50'],
-  [[10, 10.01], '10.01'],
-  [[10, 10.01, 10, 10.01], '10.01'],
-  [[10, 10.009999999999998], '10.00'],
-  [[10, 10.010000000000002], '10.01'],
-  [[10.03, 12.04], '11.04'],
-  [[1e-7, 0.0099999], '0.01'],
-])(
-  'rounds the semester mean of %j half up without community reports',
-  async (readings, mean) => {
-    project(
-      readings.map((hours, i) => {
-        const [id, term, section, , responses] = timeline[i];
-        return [id, term, section, hours, responses];
-      }),
-    );
-    const { show } = courseFixture(null, 0);
-    render(await show());
-    const summary = await screen.findByText('CIOS average');
-    expect(summary.parentElement).toHaveTextContent(`${mean} h/wk`);
-    expect(screen.getByText('None reported')).toBeVisible();
-  },
-);
-
-it('navigates a long series without counting missing semesters', async () => {
-  const history = Array.from({ length: 9 }, (_, year) =>
-    ['Spring', 'Summer', 'Fall'].map((season, i) => [
-      last[0],
-      `${season} ${2015 + year}`,
-      'O01',
-      year * 3 + i,
-      1,
-    ]),
-  ).flat();
-  project(history);
-  const { show } = courseFixture(20);
-  render(await show());
-  const latest = await screen.findByRole('button', {
-    name: /Fall 2023, 26 hours/,
-  });
-  const summary = screen.getByText('CIOS average').parentElement;
-  expect(summary).toHaveTextContent('13.00 h/wk');
-  expect(summary).toHaveTextContent('Across 27 semesters');
-  fireEvent.keyDown(latest, { key: 'Home' });
-  expect(
-    screen.getByRole('status', { name: 'Selected semester' }),
-  ).toHaveTextContent('Spring 2015');
-  expect(summary).toHaveTextContent('13.00 h/wk');
-});
-
-it('reveals the selected semester after a resize', async () => {
-  project(timeline);
-  const survey = await historicalWorkload(last[0]);
-  let frame;
-  let notify;
-  global.ResizeObserver = class {
-    constructor(callback) {
-      notify = callback;
-    }
-    observe(element) {
-      frame = element;
-    }
-    disconnect() {}
-  };
-  render(<WorkloadTimeline {...survey.timeline} review={null} />, {
-    wrapper: MantineProvider,
-  });
-  const latest = screen.getByRole('button', { name: /Spring 2024/ });
-  Object.defineProperty(latest, 'offsetLeft', { value: 640 });
-  Object.defineProperty(latest, 'offsetWidth', { value: 64 });
-  Object.defineProperty(frame, 'clientWidth', { value: 256 });
-  act(() => notify([{ contentRect: { width: frame.clientWidth } }]));
-  expect(frame.scrollLeft).toBeLessThanOrEqual(latest.offsetLeft);
-  expect(frame.scrollLeft + frame.clientWidth).toBeGreaterThanOrEqual(
-    latest.offsetLeft + latest.offsetWidth,
-  );
-});
-
-it.each([10, 41])('separates %i ties at the exact same hour', async (count) => {
-  project(timeline);
-  getPublicWorkloads.mockResolvedValue({
-    [2024 * 3]: [
-      [0, 1],
-      [90, count],
-      [168, 1],
-    ],
-  });
-  const { show } = courseFixture(18, count + 2);
-  render(await show());
-  const column = await screen.findByRole('button', { name: /Spring 2024/ });
-  const svg = column.querySelector('svg');
-  const ties = [...svg.querySelectorAll('circle')].slice(1, -1);
-  expect(ties).toHaveLength(count);
-  const radius = Number(ties[0].getAttribute('r'));
-  const xs = ties
-    .map((dot) => Number(dot.getAttribute('cx')))
-    .sort((a, b) => a - b);
-  expect(xs[0]).toBeGreaterThanOrEqual(radius);
-  expect(xs.at(-1) + radius).toBeLessThanOrEqual(
-    Number(svg.getAttribute('width')),
-  );
-  for (let i = 1; i < count; i++) {
-    expect(xs[i] - xs[i - 1]).toBeGreaterThan(2 * radius);
-  }
-  for (const dot of ties) expect(dot).toHaveAttribute('cy', '108');
-  expect(
-    screen.getByRole('status', { name: 'Selected semester' }),
-  ).toHaveTextContent(`90 × ${count}`);
-});
-
-it('keeps focus on the arrows while navigating verified or all available terms', async () => {
-  project(timeline);
-  getPublicWorkloads.mockResolvedValue({
-    [2014 * 3 + 2]: [[0, 1]],
-    [2022 * 3 + 1]: [[10, 1]],
-    [2026 * 3]: [[168, 1]],
-  });
-  const { show } = courseFixture(18);
-  render(await show());
-  const status = await screen.findByRole('status', {
-    name: 'Selected semester',
-  });
-  function press(name, key, term) {
-    const button = screen.getByRole('button', { name });
-    button.focus();
-    fireEvent.keyDown(button, { key });
-    expect(status).toHaveTextContent(term);
-    expect(button).toHaveFocus();
-  }
-  press('Previous verified semester', 'ArrowLeft', 'Fall 2022');
-  press('Previous verified semester', 'ArrowLeft', 'Spring 2022');
-  press('Next verified semester', 'ArrowRight', 'Fall 2022');
-  press('Previous semester with data', 'ArrowLeft', 'Summer 2022');
-  press('Next verified semester', 'ArrowRight', 'Fall 2022');
-  press('Next verified semester', 'Home', 'Fall 2021');
-  press('Previous verified semester', 'End', 'Spring 2024');
-  press('Previous semester with data', 'Home', 'Fall 2014');
-  press('Next semester with data', 'End', 'Spring 2026');
-});
-
-it('plots each report, including ties and dates outside CIOS, without assigning readings to gaps', async () => {
-  project(timeline);
-  getPublicWorkloads.mockResolvedValue({
-    [2014 * 3 + 2]: [[0, 1]],
-    [2022 * 3 + 1]: [[10, 1]],
-    [2024 * 3]: [
-      [10.5, 2],
-      [20, 8],
-      [100, 1],
-    ],
-    [2026 * 3]: [[168, 1]],
-  });
-  const { show } = courseFixture(18, 14);
-  render(await show());
-  const inspector = await screen.findByRole('status', {
-    name: 'Selected semester',
-  });
-  const chart = screen.getByRole('group', {
-    name: 'Weekly workload by semester',
-  });
+it('shows only the requested course without changing review stats or metadata', async () => {
+  const { route, show } = courseFixture(18);
+  const view = render(await show());
+  const chart = await findChart();
+  expect(chart).toHaveAccessibleDescription(/CIOS/);
+  expect(chart).toHaveAccessibleDescription(/OMSHub/);
+  expect(chart.querySelectorAll('circle')).toHaveLength(1);
   expect(getPublicWorkloads).toHaveBeenCalledWith(last[0]);
-  expect(chart.querySelectorAll('circle')).toHaveLength(14);
-  expect(chart.querySelectorAll('button[tabindex=\"0\"]')).toHaveLength(1);
-  expect(inspector).toHaveTextContent('11 OMSHub reports');
-  expect(inspector).toHaveTextContent('20 × 8');
-  expect(inspector).toHaveTextContent('10.5 × 2');
-  expect(inspector).toHaveTextContent('12.375 h/wk');
-  const latest = screen.getByRole('button', { name: /Spring 2024/ });
-  fireEvent.keyDown(latest, { key: 'End' });
-  expect(screen.getByRole('button', { name: 'Spring 2026' })).toHaveFocus();
-  expect(inspector).toHaveTextContent('168');
-  expect(inspector).toHaveTextContent('No verified CIOS reading');
-  expect(inspector).not.toHaveTextContent('Section');
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Previous verified semester' }),
-  );
-  expect(inspector).toHaveTextContent('Section O09');
-  fireEvent.click(screen.getByRole('button', { name: 'Summer 2022' }));
-  expect(inspector).toHaveTextContent('1 OMSHub report');
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Next verified semester' }),
-  );
-  expect(inspector).toHaveTextContent('Section O16');
-  expect(inspector).toHaveTextContent('No OMSHub workload reports');
-  fireEvent.keyDown(screen.getByRole('button', { name: /Fall 2022/ }), {
-    key: 'Home',
+  expect(screen.getByLabelText('Workload: 18.0 hours per week')).toBeVisible();
+  expect(screen.getByText(/3 student reports/)).toBeVisible();
+  expect(screen.getByLabelText('Search reviews')).toBeInTheDocument();
+  const metadata = await generateMetadata(route);
+  delete process.env.OMSHUB_CIOS_PREVIEW;
+  view.rerender(await show());
+  expect(chart).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Weekly workload summary')).toBeNull();
+  expect(screen.getByLabelText('Workload: 18.0 hours per week')).toBeVisible();
+  expect(await generateMetadata(route)).toEqual(metadata);
+});
+
+it('preserves zero and a single response without serializing the input or another course', async () => {
+  const survey = await historicalWorkload(first[0]);
+  expect(survey).toEqual({
+    terms: [
+      {
+        term: 'Fall 2014',
+        slot: 2014 * 3 + 2,
+        section: 'O07',
+        hours: 0,
+        responses: 1,
+      },
+    ],
+    reports: {},
   });
-  expect(inspector).toHaveTextContent('Fall 2014');
-  expect(screen.getByRole('listitem')).toHaveTextContent(/^0$/);
-  expect(chart).toHaveTextContent('18.0 h/wk');
-  expect(chart).toHaveTextContent('45.34 h/wk');
-});
-
-it('labels a lone verified reading by date, not as a multi-semester average', async () => {
-  getPublicWorkloads.mockResolvedValue({ [2025 * 3]: [[8, 1]] });
-  const { show } = courseFixture(8, 1);
-  render(await show());
-  expect(
-    (await screen.findByText('CIOS reading')).parentElement,
-  ).toHaveTextContent('Spring 2024');
-  expect(screen.getAllByText('12.375 h/wk')).toHaveLength(1);
-  expect(screen.queryByText('CIOS average')).toBeNull();
-  expect(screen.getByText('CIOS Section O09, 67 responses')).toBeVisible();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Next semester with data' }),
+  expect(JSON.stringify(survey)).not.toMatch(
+    /CS-6250|Spring 2024|12\.375|course-critique|prj_example/,
   );
-  expect(screen.getByText(/No verified CIOS/)).toBeVisible();
-  expect(screen.getByRole('listitem')).toHaveTextContent('8');
+  expect(await historicalWorkload('CS-6210')).toBeNull();
+  expect(getPublicWorkloads).not.toHaveBeenCalledWith('CS-6210');
+  render(<WorkloadTimeline {...survey} />, { wrapper: MantineProvider });
+  const chart = await findChart();
+  expect(chart.querySelectorAll('circle')).toHaveLength(1);
+  expect(summaryValue('Median')).toHaveTextContent(/^0 h\/week$/);
+  expect(summaryValue('Fall')).toHaveTextContent(/^0 h$/);
+  expect(summaryValue('Spring')).toHaveTextContent(/^—$/);
+  expect(summaryValue('Summer')).toHaveTextContent(/^—$/);
 });
 
-it('keeps verified navigation and the overall summary on public report failure', async () => {
+it.each([1, 21, 21.75, 168])(
+  'preserves the reported weekly hours for %s',
+  async (hours) => {
+    project([['CS-6200', 'Summer 2023', 'O01', hours, 15]]);
+    const survey = await historicalWorkload('CS-6200');
+    render(<WorkloadTimeline {...survey} />, { wrapper: MantineProvider });
+    const chart = await findChart();
+    chart.focus();
+    fireEvent.keyDown(chart, { key: 'ArrowRight' });
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      `Summer 2023 · ${hours} h/week`,
+    );
+  },
+);
+
+it('counts each report and each CIOS semester once in the median, middle 50% and seasons', async () => {
+  project([
+    [last[0], 'Fall 2021', 'O18', 4, 1],
+    [last[0], 'Spring 2024', 'O09', 20, 67],
+  ]);
+  getPublicWorkloads.mockResolvedValue({
+    [2021 * 3 + 2]: [[0, 1]],
+    [2022 * 3]: [[12, 1]],
+    [2022 * 3 + 1]: [
+      [8, 2],
+      [16, 1],
+    ],
+    [2024 * 3]: [[28, 1]],
+  });
+  const survey = await historicalWorkload(last[0]);
+  render(<WorkloadTimeline {...survey} />, { wrapper: MantineProvider });
+  const chart = await findChart();
+  expect(chart.querySelectorAll('circle')).toHaveLength(8);
+  expect(summaryValue('Median')).toHaveTextContent(/^10 h\/week$/);
+  expect(summaryValue('Middle 50%')).toHaveTextContent(/^7–17 h$/);
+  expect(summaryValue('Spring')).toHaveTextContent(/^20 h$/);
+  expect(summaryValue('Summer')).toHaveTextContent(/^8 h$/);
+  expect(summaryValue('Fall')).toHaveTextContent(/^2 h$/);
+});
+
+it.each([10, 41])(
+  'retains all %i tied reports even when the survey has the same value',
+  async (count) => {
+    project([[last[0], 'Spring 2024', 'O09', 90, 67]]);
+    getPublicWorkloads.mockResolvedValue({
+      [2024 * 3]: [
+        [0, 1],
+        [90, count],
+        [168, 1],
+      ],
+    });
+    const survey = await historicalWorkload(last[0]);
+    render(<WorkloadTimeline {...survey} />, { wrapper: MantineProvider });
+    const chart = await findChart();
+    expect(chart.querySelectorAll('circle')).toHaveLength(count + 3);
+    expect(summaryValue('Median')).toHaveTextContent(/^90 h\/week$/);
+  },
+);
+
+it('steps through ties and reports outside the survey range without inventing points for gaps', async () => {
+  getPublicWorkloads.mockResolvedValue({
+    [2014 * 3 + 2]: [[0, 1]],
+    [2022 * 3 + 1]: [[10.5, 2]],
+    [2026 * 3]: [[168, 1]],
+  });
+  const { show } = courseFixture(18, 4);
+  render(await show());
+  const chart = await findChart();
+  expect(chart.querySelectorAll('circle')).toHaveLength(5);
+  expect(screen.getByText('Fall 2014 to Spring 2026')).toBeVisible();
+  chart.focus();
+  for (const point of [
+    'Fall 2014 · 0 h/week',
+    'Summer 2022 · 10.5 h/week',
+    'Summer 2022 · 10.5 h/week',
+    'Spring 2024 · 12.375 h/week',
+    'Spring 2026 · 168 h/week',
+  ]) {
+    fireEvent.keyDown(chart, { key: 'ArrowRight' });
+    expect(screen.getByRole('tooltip')).toHaveTextContent(point);
+    expect(chart).toHaveFocus();
+  }
+  fireEvent.keyDown(chart, { key: 'ArrowLeft' });
+  expect(screen.getByRole('tooltip')).toHaveTextContent(
+    'Spring 2024 · 12.375 h/week',
+  );
+  fireEvent.keyDown(chart, { key: 'Escape' });
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  expect(screen.getByLabelText('Workload: 18.0 hours per week')).toBeVisible();
+});
+
+it('keeps verified semesters when public reports are unavailable', async () => {
   project(timeline);
   getPublicWorkloads.mockRejectedValue(new Error('unavailable'));
+  const survey = await historicalWorkload(last[0]);
+  expect(survey.reports).toBeNull();
   const { show } = courseFixture(8);
   render(await show());
-  expect(await screen.findByText('OMSHub reports unavailable.')).toBeVisible();
-  expect(screen.getByText('8.0 h/wk')).toBeVisible();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Previous verified semester' }),
-  );
-  expect(screen.getByText(/Section O16/)).toBeVisible();
-});
-
-it('skips missing semesters with the keyboard and both controls, without changing review stats', async () => {
-  project([first, ...timeline]);
-  const { show } = courseFixture(0);
-  render(await show());
-  const previous = await screen.findByRole('button', {
-    name: 'Previous verified semester',
-  });
-  const next = screen.getByRole('button', { name: 'Next verified semester' });
-  const selected = screen.getByRole('status', {
-    name: 'Selected semester',
-  });
-  const latest = screen.getByRole('button', {
-    name: /Spring 2024, 12.375 hours/,
-  });
-  expect(latest).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByText('45.34 h/wk')).toBeVisible();
-  expect(selected).toHaveTextContent('Spring 2024');
-  expect(selected).toHaveTextContent('Section O09, 67 responses');
-  expect(next).toHaveAttribute('aria-disabled', 'true');
-  expect(screen.getByText(/Striped semesters/)).toBeVisible();
-  expect(
-    screen.queryByRole('button', { name: /Summer 2022|Fall 2014/ }),
-  ).toBeNull();
-  fireEvent.click(previous);
-  expect(selected).toHaveTextContent('Fall 2022');
-  expect(selected).toHaveTextContent('168 h/wk');
-  expect(selected).toHaveTextContent('Section O16, 6 responses');
-  fireEvent.click(next);
-  latest.focus();
-  fireEvent.keyDown(latest, { key: 'Home' });
-  expect(
-    screen.getByRole('button', { name: /Fall 2021, 0 hours/ }),
-  ).toHaveFocus();
-  expect(selected).toHaveTextContent('Section O18, 1 response');
-  expect(previous).toHaveAttribute('aria-disabled', 'true');
-  fireEvent.keyDown(document.activeElement, { key: 'ArrowRight' });
-  const spring = screen.getByRole('button', {
-    name: /Spring 2022, 1 hour per week in CIOS/,
-  });
-  expect(spring).toHaveFocus();
-  fireEvent.keyDown(spring, { key: 'End' });
-  expect(latest).toHaveFocus();
-  fireEvent.click(spring);
-  expect(selected).toHaveTextContent('Section O15, 9 responses');
-  expect(screen.getByText('0.0 h/wk').parentElement).toHaveTextContent(
-    '3 reviews',
-  );
-  expect(
-    screen.getByText(
-      'Each verified semester counts equally in the CIOS average.',
-    ),
-  ).toBeVisible();
-  expect(screen.getByText(/Source: Georgia Tech CIOS/)).toBeVisible();
-  expect(screen.getByLabelText('Search reviews')).toBeVisible();
+  const chart = await findChart();
+  expect(chart.querySelectorAll('circle')).toHaveLength(4);
+  expect(summaryValue('Median')).toHaveTextContent(/^6\.6875 h\/week$/);
+  expect(summaryValue('Summer')).toHaveTextContent(/^—$/);
+  expect(screen.getByLabelText('Workload: 8.0 hours per week')).toBeVisible();
 });
 
 it('shows a flat survey history without inventing a review average', async () => {
   project(timeline.map(([id, term, section]) => [id, term, section, 0, 1]));
-  const { show } = courseFixture(null);
+  const { show } = courseFixture(null, 0);
   render(await show());
-  expect(await screen.findByText('CIOS · 4 of 4')).toBeVisible();
-  expect(screen.getByText('0.00 h/wk')).toBeVisible();
-  expect(
-    screen.getAllByRole('button', { name: /, 0 hours per week/ }),
-  ).toHaveLength(4);
-  expect(screen.getByText('None reported')).toBeVisible();
-  expect(
-    screen
-      .getByRole('group', { name: 'Weekly workload by semester' })
-      .querySelectorAll('circle'),
-  ).toHaveLength(0);
+  const chart = await findChart();
+  expect(chart.querySelectorAll('circle')).toHaveLength(4);
+  expect(summaryValue('Median')).toHaveTextContent(/^0 h\/week$/);
+  expect(summaryValue('Middle 50%')).toHaveTextContent(/^0–0 h$/);
+  expect(screen.queryByLabelText(/^Workload:/)).toBeNull();
 });
 
 it('keeps the timeline out of other courses, metadata and disabled previews', async () => {
@@ -557,22 +330,20 @@ it('keeps the timeline out of other courses, metadata and disabled previews', as
   const metadata = await generateMetadata(route);
   project([first, ...timeline]);
   const other = await historicalWorkload(first[0]);
-  expect(other.timeline).toBeNull();
-  expect(renderToStaticMarkup(other.content)).not.toMatch(
-    /2021|2022|2024|O18|O16|O15|O09/,
-  );
+  expect(other.terms).toHaveLength(1);
+  expect(JSON.stringify(other)).not.toMatch(/2021|2022|2024|O18|O16|O15|O09/);
   const model = await historicalWorkload(last[0]);
-  expect(JSON.stringify(model.timeline)).not.toMatch(
+  expect(JSON.stringify(model)).not.toMatch(
     /CS-|2014|O07|course-critique|prj_example/,
   );
   expect(await generateMetadata(route)).toEqual(metadata);
   const view = render(await show());
-  expect(await screen.findByText('18.0 h/wk')).toBeVisible();
+  const chart = await findChart();
+  expect(chart.querySelectorAll('circle')).toHaveLength(4);
   delete process.env.OMSHUB_CIOS_PREVIEW;
   view.rerender(await show());
-  expect(
-    screen.queryByRole('region', { name: 'Historical CIOS workload' }),
-  ).toBeNull();
+  expect(chart).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Weekly workload summary')).toBeNull();
   expect(screen.getByLabelText('Workload: 18.0 hours per week')).toBeVisible();
 });
 
@@ -592,7 +363,7 @@ it.each([
   { OMSHUB_CIOS_PREVIEW: '' },
   { OMSHUB_CIOS_PREVIEW: '{' },
 ])(
-  'omits the note without the approved deployment and input %j',
+  'omits the chart without the approved deployment and input %j',
   async (change) => {
     Object.assign(process.env, change);
     expect(await historicalWorkload(first[0])).toBeNull();
@@ -618,7 +389,7 @@ it('publishes only the exact approved bytes on the production project and main r
   };
   Object.assign(process.env, production);
   const survey = await historicalWorkload(first[0]);
-  expect(renderToStaticMarkup(survey.content)).toContain('Fall 2014');
+  expect(survey.terms).toMatchObject([{ term: 'Fall 2014' }]);
   for (const change of [
     { OMSHUB_CIOS_PREVIEW: JSON.stringify({ ...input, branch: 'main' }) },
     { OMSHUB_CIOS_COURSES: JSON.stringify([first]) },

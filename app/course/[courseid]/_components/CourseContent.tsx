@@ -56,7 +56,7 @@ import { useReviewSearch } from '../../../_components/useReviewSearch';
 import { GT_COLORS } from '@/lib/theme';
 import dynamic from 'next/dynamic';
 import CourseRegistration from './CourseRegistration';
-import WorkloadReading, { WorkloadPanel } from './WorkloadReading';
+import { COURSE_COMPARE_ENABLED } from '@/lib/compareSelection';
 import type { HistoricalWorkload } from './historicalWorkload';
 
 const WorkloadTimeline = dynamic(() => import('./WorkloadTimeline'));
@@ -155,7 +155,6 @@ function StatHeader({
   value,
   unit = '/ 5',
   info,
-  compact = false,
 }: {
   icon: ReactNode;
   color: string;
@@ -163,16 +162,10 @@ function StatHeader({
   value: number;
   unit?: string;
   info: StatInfo;
-  compact?: boolean;
 }) {
   return (
-    <Group
-      justify='space-between'
-      align='flex-start'
-      mb='md'
-      gap={compact ? 'xs' : 'md'}
-    >
-      <Stack gap={compact ? 14 : 4}>
+    <Group justify='space-between' align='flex-start' mb='md'>
+      <Stack gap={4}>
         <Group gap='xs'>
           <ThemeIcon size='sm' variant='light' color={color} radius='xl'>
             {icon}
@@ -199,11 +192,6 @@ function StatHeader({
 
 const statCell =
   'border-0 border-b border-solid border-(--mantine-color-gray-2) p-(--mantine-spacing-xl)';
-const comparisonGrid =
-  'grid min-w-0 grid-cols-1 *:border-0 *:border-solid *:border-(--mantine-color-default-border)';
-const comparisonCell =
-  'px-[clamp(1rem,4.8vw,1.75rem)] py-5.5 min-[62rem]:px-4 min-[70rem]:px-6';
-
 export default function CourseContent({
   courseData,
   historicalWorkload,
@@ -305,50 +293,21 @@ export default function CourseContent({
   const difficultyInfo = courseAvgDifficulty
     ? getDifficultyInfo(Number(courseAvgDifficulty))
     : null;
-  const workloadInfo = courseAvgWorkload
-    ? getWorkloadInfo(Number(courseAvgWorkload))
-    : null;
+  const workloadInfo =
+    courseAvgWorkload != null
+      ? getWorkloadInfo(Number(courseAvgWorkload))
+      : null;
   const ratingInfo = courseAvgOverall
     ? getRatingInfo(Number(courseAvgOverall))
     : null;
 
   const hasStats = Boolean(courseNumReviews && courseNumReviews > 0);
   const hasReviews = totalReviewCount > 0 || initialReviews.length > 0;
-  const timeline = historicalWorkload?.timeline;
-  const ratingCell = timeline
-    ? `${comparisonCell} md:flex md:flex-col md:justify-center`
-    : historicalWorkload
-      ? comparisonCell
-      : statCell;
-  const review =
-    historicalWorkload && hasStats && courseAvgWorkload != null
-      ? { hours: courseAvgWorkload.toFixed(1), count: courseNumReviews }
-      : null;
-  const workloadComparison = historicalWorkload && (
-    <WorkloadPanel title='Weekly workload'>
-      {!timeline && review && (
-        <WorkloadReading label='OMSHub reviews' hours={review.hours}>
-          {review.count}{' '}
-          {review.count === 1 ? 'student report' : 'student reports'}
-        </WorkloadReading>
-      )}
-      <section
-        className={
-          timeline
-            ? undefined
-            : '[[data-scale]+&]:mt-3 [--measure:var(--sea)] [--figure:var(--sea)]'
-        }
-        aria-label='Historical CIOS workload'
-        data-clarity-mask='true'
-        data-nosnippet=''
-      >
-        {timeline && (
-          <WorkloadTimeline key={courseId} {...timeline} review={review} />
-        )}
-        {historicalWorkload.content}
-      </section>
-    </WorkloadPanel>
-  );
+  const showStats =
+    hasStats &&
+    workloadInfo !== null &&
+    difficultyInfo !== null &&
+    ratingInfo !== null;
 
   // Current filter description
   const filterDescription = useMemo(() => {
@@ -453,195 +412,222 @@ export default function CourseContent({
               <CourseRegistration key={courseId} courseId={courseId} />
             </Stack>
 
-            <Group
-              gap='sm'
-              wrap='wrap'
-              w={{ base: '100%', md: 'auto' }}
-              className='shrink-0'
-            >
-              <Button
-                ref={compareTriggerRef}
-                variant='outline'
-                size='md'
-                leftSection={<IconTable size={18} aria-hidden />}
-                aria-expanded={compareOpen}
-                aria-controls='course-compare-panel'
-                onClick={compareOpen ? handleCloseCompare : openCompare}
-                data-compare-trigger
-                className='border-[#b3a369] bg-[#d8b975]/10 text-white aria-expanded:bg-[#d8b975]/24'
+            {(COURSE_COMPARE_ENABLED || user) && (
+              <Group
+                gap='sm'
+                wrap='wrap'
+                w={{ base: '100%', md: 'auto' }}
+                className='shrink-0'
               >
-                Compare courses
-              </Button>
-              {user && (
-                <Button
-                  leftSection={<IconMessagePlus size={18} />}
-                  size='md'
-                  onClick={openReviewModal}
-                  className='bg-[#b3a369] text-[#003057]'
-                >
-                  Add Review
-                </Button>
-              )}
-            </Group>
+                {COURSE_COMPARE_ENABLED && (
+                  <Button
+                    ref={compareTriggerRef}
+                    variant='outline'
+                    size='md'
+                    leftSection={<IconTable size={18} aria-hidden />}
+                    aria-expanded={compareOpen}
+                    aria-controls='course-compare-panel'
+                    onClick={compareOpen ? handleCloseCompare : openCompare}
+                    data-compare-trigger
+                    className='border-[#b3a369] bg-[#d8b975]/10 text-white aria-expanded:bg-[#d8b975]/24'
+                  >
+                    Compare courses
+                  </Button>
+                )}
+                {user && (
+                  <Button
+                    leftSection={<IconMessagePlus size={18} />}
+                    size='md'
+                    onClick={openReviewModal}
+                    className='bg-[#b3a369] text-[#003057]'
+                  >
+                    Add Review
+                  </Button>
+                )}
+              </Group>
+            )}
           </Flex>
         </Container>
       </Box>
 
       {/* Main Content */}
       <Container size='lg' py='xl'>
-        <div id='course-compare-panel' hidden={!compareOpen}>
-          {compareMounted && (
-            <CourseCompare
-              key={courseId}
-              anchorCourseId={courseId}
-              open={compareOpen}
-              locationVersion={compareLocationVersion}
-              catalog={compareCatalog}
-              catalogAvailable={compareCatalogAvailable}
-              catalogLoading={compareCatalogLoading}
-              catalogRevision={compareCatalogRevision}
-              selection={compareSelection}
-              issues={compareIssues}
-              onSelectionChange={handleCompareSelectionChange}
-              onRetryCatalog={handleRetryCompareCatalog}
-              onClose={handleCloseCompare}
-            />
-          )}
-        </div>
+        {COURSE_COMPARE_ENABLED && (
+          <div id='course-compare-panel' hidden={!compareOpen}>
+            {compareMounted && (
+              <CourseCompare
+                key={courseId}
+                anchorCourseId={courseId}
+                open={compareOpen}
+                locationVersion={compareLocationVersion}
+                catalog={compareCatalog}
+                catalogAvailable={compareCatalogAvailable}
+                catalogLoading={compareCatalogLoading}
+                catalogRevision={compareCatalogRevision}
+                selection={compareSelection}
+                issues={compareIssues}
+                onSelectionChange={handleCompareSelectionChange}
+                onRetryCatalog={handleRetryCompareCatalog}
+                onClose={handleCloseCompare}
+              />
+            )}
+          </div>
+        )}
 
-        {/* Course Stats - Single consolidated section */}
-        {(hasStats &&
-          (historicalWorkload ? courseAvgWorkload != null : workloadInfo) &&
-          difficultyInfo &&
-          ratingInfo && (
-            <Paper radius='lg' withBorder mb='xl' className='overflow-hidden'>
-              <div
-                className={
-                  timeline
-                    ? `${comparisonGrid} md:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)] *:nth-2:border-b max-md:*:first:border-b md:*:first:row-span-2 md:*:first:border-r`
-                    : historicalWorkload
-                      ? `${comparisonGrid} min-[62rem]:grid-cols-[46fr_27fr_27fr] max-[62rem]:*:not-last:border-b min-[62rem]:*:not-last:border-r`
-                      : 'grid grid-cols-1 min-[62rem]:grid-cols-3'
-                }
-              >
-                {workloadComparison ||
-                  (workloadInfo && (
-                    <Box className={`${statCell} border-r`}>
-                      <StatHeader
-                        icon={<IconClock size={14} />}
-                        color='cyan'
-                        title='Weekly Workload'
-                        value={Number(courseAvgWorkload)}
-                        unit='hrs/week'
-                        info={workloadInfo}
-                      />
-                      <Progress
-                        value={Math.min(
-                          (Number(courseAvgWorkload) / 30) * 100,
-                          100,
-                        )}
-                        size='sm'
-                        radius='xl'
-                        color={workloadInfo.tone.color}
-                        className='bg-(--mantine-color-gray-1)'
-                        aria-label={`Workload: ${Number(courseAvgWorkload).toFixed(1)} hours per week`}
-                      />
-                      <Text size='xs' c='grayMatter' mt='xs'>
-                        Based on {courseNumReviews} student reports
-                      </Text>
-                    </Box>
+        {(showStats || historicalWorkload) && (
+          <Paper radius='lg' withBorder mb='xl' className='overflow-hidden'>
+            {showStats && (
+              <>
+                <dl className='m-0 grid grid-cols-3 gap-0 bg-(--mantine-color-default-hover) py-3 text-center min-[62rem]:hidden'>
+                  {[
+                    [
+                      'Workload',
+                      Number(courseAvgWorkload).toFixed(1),
+                      'hrs/week',
+                      '',
+                    ],
+                    [
+                      'Difficulty',
+                      Number(courseAvgDifficulty).toFixed(1) + '/5',
+                      difficultyInfo.label,
+                      difficultyInfo.tone.value,
+                    ],
+                    [
+                      'Overall',
+                      Number(courseAvgOverall).toFixed(1) + '/5',
+                      ratingInfo.label,
+                      ratingInfo.tone.value,
+                    ],
+                  ].map(([name, value, detail, color]) => (
+                    <div key={name}>
+                      <dt className='text-[0.6875rem] font-medium text-(--mantine-color-dimmed) uppercase'>
+                        {name}
+                      </dt>
+                      <dd
+                        className={`m-0 mt-1 text-xl font-bold tabular-nums ${color}`}
+                      >
+                        {value}
+                        <span className='mt-1 block text-xs font-normal'>
+                          {detail}
+                        </span>
+                      </dd>
+                    </div>
                   ))}
-
-                {/* Difficulty */}
-                <Box
-                  className={
-                    historicalWorkload ? ratingCell : `${ratingCell} border-r`
-                  }
-                >
-                  <StatHeader
-                    icon={<IconFlame size={14} />}
-                    color='orange'
-                    title='Difficulty'
-                    value={Number(courseAvgDifficulty)}
-                    info={difficultyInfo}
-                    compact={!!historicalWorkload}
-                  />
-                  <Progress
-                    value={(Number(courseAvgDifficulty) / 5) * 100}
-                    size='sm'
-                    radius='xl'
-                    color={difficultyInfo.tone.color}
-                    className='bg-(--mantine-color-gray-1)'
-                    aria-label={`Difficulty: ${Number(courseAvgDifficulty).toFixed(1)} out of 5`}
-                  />
-                  <Group gap={4} mt='xs'>
-                    {[1, 2, 3, 4, 5].map((i) => (
-                      <Box
-                        key={i}
-                        w={6}
-                        h={6}
-                        className='rounded-full'
-                        bg={
-                          i <= Math.round(Number(courseAvgDifficulty))
-                            ? difficultyInfo.tone.color
-                            : 'var(--mantine-color-gray-3)'
-                        }
-                      />
-                    ))}
-                    <Text size='xs' c='grayMatter' ml={4}>
-                      {difficultyInfo.label === 'Hard'
-                        ? 'Challenging content'
-                        : difficultyInfo.label === 'Medium'
-                          ? 'Moderate challenge'
-                          : 'Beginner friendly'}
+                </dl>
+                <div className='hidden grid-cols-3 min-[62rem]:grid'>
+                  <Box className={`${statCell} border-r`}>
+                    <StatHeader
+                      icon={<IconClock size={14} />}
+                      color='cyan'
+                      title='Weekly Workload'
+                      value={Number(courseAvgWorkload)}
+                      unit='hrs/week'
+                      info={workloadInfo}
+                    />
+                    <Progress
+                      value={Math.min(
+                        (Number(courseAvgWorkload) / 30) * 100,
+                        100,
+                      )}
+                      size='sm'
+                      radius='xl'
+                      color={workloadInfo.tone.color}
+                      className='bg-(--mantine-color-gray-1)'
+                      aria-label={`Workload: ${Number(courseAvgWorkload).toFixed(1)} hours per week`}
+                    />
+                    <Text size='xs' c='grayMatter' mt='xs'>
+                      Based on {courseNumReviews} student reports
                     </Text>
-                  </Group>
-                </Box>
+                  </Box>
+                  <Box className={`${statCell} border-r`}>
+                    <StatHeader
+                      icon={<IconFlame size={14} />}
+                      color='orange'
+                      title='Difficulty'
+                      value={Number(courseAvgDifficulty)}
+                      info={difficultyInfo}
+                    />
+                    <Progress
+                      value={(Number(courseAvgDifficulty) / 5) * 100}
+                      size='sm'
+                      radius='xl'
+                      color={difficultyInfo.tone.color}
+                      className='bg-(--mantine-color-gray-1)'
+                      aria-label={`Difficulty: ${Number(courseAvgDifficulty).toFixed(1)} out of 5`}
+                    />
+                    <Group gap={4} mt='xs'>
+                      {[1, 2, 3, 4, 5].map((i) => (
+                        <Box
+                          key={i}
+                          w={6}
+                          h={6}
+                          className='rounded-full'
+                          bg={
+                            i <= Math.round(Number(courseAvgDifficulty))
+                              ? difficultyInfo.tone.color
+                              : 'var(--mantine-color-gray-3)'
+                          }
+                        />
+                      ))}
+                      <Text size='xs' c='grayMatter' ml={4}>
+                        {difficultyInfo.label === 'Hard'
+                          ? 'Challenging content'
+                          : difficultyInfo.label === 'Medium'
+                            ? 'Moderate challenge'
+                            : 'Beginner friendly'}
+                      </Text>
+                    </Group>
+                  </Box>
 
-                {/* Overall Rating */}
-                <Box className={ratingCell}>
-                  <StatHeader
-                    icon={<IconStar size={14} />}
-                    color='yellow'
-                    title='Overall Rating'
-                    value={Number(courseAvgOverall)}
-                    info={ratingInfo}
-                    compact={!!historicalWorkload}
-                  />
-                  <Group gap={4}>
-                    {[1, 2, 3, 4, 5].map((i) => (
-                      <IconStar
-                        key={i}
-                        size={18}
-                        fill={
-                          i <= Math.round(Number(courseAvgOverall))
-                            ? GT_COLORS.buzzGold
-                            : 'none'
-                        }
-                        color={
-                          i <= Math.round(Number(courseAvgOverall))
-                            ? GT_COLORS.buzzGold
-                            : 'var(--mantine-color-gray-4)'
-                        }
-                      />
-                    ))}
-                  </Group>
-                  <Text size='xs' c='grayMatter' mt='xs'>
-                    {Number(courseAvgOverall) >= 4
-                      ? 'Highly recommended by students'
-                      : Number(courseAvgOverall) >= 3
-                        ? 'Generally well received'
-                        : 'Mixed student feedback'}
-                  </Text>
-                </Box>
-              </div>
-            </Paper>
-          )) ||
-          (workloadComparison && (
-            <Box mb='xl' maw={timeline ? '48rem' : '32rem'}>
-              {workloadComparison}
-            </Box>
-          ))}
+                  {/* Overall Rating */}
+                  <Box className={statCell}>
+                    <StatHeader
+                      icon={<IconStar size={14} />}
+                      color='yellow'
+                      title='Overall Rating'
+                      value={Number(courseAvgOverall)}
+                      info={ratingInfo}
+                    />
+                    <Group gap={4}>
+                      {[1, 2, 3, 4, 5].map((i) => (
+                        <IconStar
+                          key={i}
+                          size={18}
+                          fill={
+                            i <= Math.round(Number(courseAvgOverall))
+                              ? GT_COLORS.buzzGold
+                              : 'none'
+                          }
+                          color={
+                            i <= Math.round(Number(courseAvgOverall))
+                              ? GT_COLORS.buzzGold
+                              : 'var(--mantine-color-gray-4)'
+                          }
+                        />
+                      ))}
+                    </Group>
+                    <Text size='xs' c='grayMatter' mt='xs'>
+                      {Number(courseAvgOverall) >= 4
+                        ? 'Highly recommended by students'
+                        : Number(courseAvgOverall) >= 3
+                          ? 'Generally well received'
+                          : 'Mixed student feedback'}
+                    </Text>
+                  </Box>
+                </div>
+              </>
+            )}
+            {historicalWorkload && (
+              <section
+                aria-label='Workload history'
+                data-clarity-mask='true'
+                data-nosnippet=''
+              >
+                <WorkloadTimeline key={courseId} {...historicalWorkload} />
+              </section>
+            )}
+          </Paper>
+        )}
 
         {hasReviews && (
           <ReviewSearch

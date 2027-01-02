@@ -1,6 +1,7 @@
 import type { CompareCourseOption } from './courseCompare';
 import { isRecord } from './typeGuards';
 
+export const COURSE_COMPARE_ENABLED = false;
 export const COMPARE_QUERY_PARAM = 'courses';
 export const COURSE_COMPARE_QUERY_PARAM = 'compare';
 export const COMPARE_MAX_COURSES = 3;

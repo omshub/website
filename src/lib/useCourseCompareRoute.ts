@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CompareCourseOption } from '@/lib/courseCompare';
 import {
+  COURSE_COMPARE_ENABLED,
   buildCompareCatalogOptions,
   parseCompareCatalog,
   parseCourseCompareSelection,
@@ -253,7 +254,7 @@ export function useCourseCompareRoute(
   );
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!COURSE_COMPARE_ENABLED) return;
     const onLocationChange = () => syncFromLocation('traversal');
     window.addEventListener('popstate', onLocationChange);
     window.addEventListener('hashchange', onLocationChange);

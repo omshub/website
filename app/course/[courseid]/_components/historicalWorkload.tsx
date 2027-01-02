@@ -1,14 +1,12 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { connection } from 'next/server';
-import type { ReactElement } from 'react';
 import {
   getPublicWorkloads,
   type WorkloadReports,
 } from '@/lib/supabase/publicReviews';
 import { isRecord } from '@/lib/typeGuards';
 import { productionProjectSha256, sectionsSha256 } from './ciosRelease';
-import WorkloadReading from './WorkloadReading';
 
 const seasons = ['Spring', 'Summer', 'Fall'];
 
@@ -22,14 +20,10 @@ export type SurveyTerm = {
 
 export type SurveyTimeline = {
   terms: SurveyTerm[];
-  averageHours: string;
   reports: WorkloadReports | null;
 };
 
-export type HistoricalWorkload = {
-  timeline: SurveyTimeline | null;
-  content: ReactElement;
-} | null;
+export type HistoricalWorkload = SurveyTimeline | null;
 
 function eligibleCourse(id: unknown): id is string {
   return (
@@ -149,26 +143,6 @@ function courseTerms(sections: unknown, courseId: string) {
   return terms;
 }
 
-function averageHours(terms: SurveyTerm[]) {
-  // Sum in hundredths, increasing precision only for finer readings.
-  let scale = BigInt(100);
-  let total = BigInt(0);
-  for (const { hours } of terms) {
-    const [decimal, exponent = '0'] = String(hours).split('e');
-    const [whole, fraction = ''] = decimal.split('.');
-    const units = BigInt(10) ** BigInt(fraction.length - Number(exponent));
-    if (units > scale) {
-      total *= units / scale;
-      scale = units;
-    }
-    total += BigInt(whole + fraction) * (scale / units);
-  }
-
-  const divisor = BigInt(terms.length) * (scale / BigInt(100));
-  const hundredths = (total + divisor / BigInt(2)) / divisor;
-  return (Number(hundredths) / 100).toFixed(2);
-}
-
 export async function historicalWorkload(
   courseId: string,
 ): Promise<HistoricalWorkload> {
@@ -176,62 +150,5 @@ export async function historicalWorkload(
   const terms = await deploymentTerms(courseId);
   if (!terms?.length) return null;
   const reports = await getPublicWorkloads(courseId).catch(() => null);
-  const [single] = terms;
-  const timeline =
-    terms.length > 1 || (reports && Object.keys(reports).length)
-      ? {
-          terms,
-          reports,
-          averageHours:
-            terms.length === 1 ? String(single.hours) : averageHours(terms),
-        }
-      : null;
-  return {
-    timeline,
-    content: (
-      <>
-        {!timeline && (
-          <>
-            <WorkloadReading
-              label={
-                <>
-                  CIOS{' '}
-                  <span className='ml-1 font-normal whitespace-nowrap'>
-                    {single.term}
-                  </span>
-                </>
-              }
-              hours={single.hours}
-            >
-              1 semester: Section {single.section}, {single.responses}{' '}
-              {single.responses === 1 ? 'response' : 'responses'}
-            </WorkloadReading>
-            <div
-              className='mt-1.25 grid grid-cols-[1fr_1fr_1fr_0] text-[0.75rem] [counter-reset:tick]'
-              aria-hidden='true'
-            >
-              <span>0</span>
-              {[1, 2, 3].map((tick) => (
-                <span
-                  key={tick}
-                  className='w-max -translate-x-1/2 [counter-increment:tick_calc(var(--hours)/3)] before:content-[counter(tick)] last:-translate-x-full'
-                />
-              ))}
-            </div>
-          </>
-        )}
-        {terms.length > 1 && (
-          <p>Each verified semester counts equally in the CIOS average.</p>
-        )}
-        <p>
-          Georgia Tech’s Course-Instructor Opinion Survey (CIOS) asks about time
-          in class and on coursework. It’s separate from OMSHub reviews.
-        </p>
-        <p>
-          Source: Georgia Tech CIOS via SGA Course Critique. The source doesn’t
-          say how it combines responses within a section.
-        </p>
-      </>
-    ),
-  };
+  return { terms, reports };
 }
