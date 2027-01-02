@@ -84,7 +84,12 @@ const programs = {
 };
 
 const courseStats = {
-  'CS-6035': { numReviews: 10, avgDifficulty: 4, avgWorkload: 20, avgOverall: 4.5 },
+  'CS-6035': {
+    numReviews: 10,
+    avgDifficulty: 4,
+    avgWorkload: 20,
+    avgOverall: 4.5,
+  },
   'CS-6200': { numReviews: 8, avgDifficulty: 2, avgWorkload: 0, avgOverall: 0 },
 };
 
@@ -149,9 +154,21 @@ const termDataByTerm = {
 const publishedTermsIndex = {
   schemaVersion: 1,
   terms: [
-    { term: futureTerm, termName: getTermLabel(futureTerm), lastUpdated: timestamps.future },
-    { term: activeTerm, termName: getTermLabel(activeTerm), lastUpdated: timestamps.active },
-    { term: pastTerm, termName: getTermLabel(pastTerm), lastUpdated: timestamps.past },
+    {
+      term: futureTerm,
+      termName: getTermLabel(futureTerm),
+      lastUpdated: timestamps.future,
+    },
+    {
+      term: activeTerm,
+      termName: getTermLabel(activeTerm),
+      lastUpdated: timestamps.active,
+    },
+    {
+      term: pastTerm,
+      termName: getTermLabel(pastTerm),
+      lastUpdated: timestamps.past,
+    },
   ],
 };
 
@@ -182,26 +199,24 @@ const paths = {
 
 function createFetch(overrides = {}) {
   const counts = new Map();
-  const fetchMock = jest.fn(
-    async (input) => {
-      const url = String(input);
-      const count = (counts.get(url) ?? 0) + 1;
-      counts.set(url, count);
+  const fetchMock = jest.fn(async (input) => {
+    const url = String(input);
+    const count = (counts.get(url) ?? 0) + 1;
+    counts.set(url, count);
 
-      if (overrides[url]) return overrides[url](count);
-      if (url === paths.catalog) return response(200, metadata);
-      if (url === paths.specializations) return response(200, specializations);
-      if (url === paths.programs) return response(200, programs);
-      if (url === paths.calendar) return response(200, registrationCalendar);
-      if (url === paths.index) return response(200, publishedTermsIndex);
+    if (overrides[url]) return overrides[url](count);
+    if (url === paths.catalog) return response(200, metadata);
+    if (url === paths.specializations) return response(200, specializations);
+    if (url === paths.programs) return response(200, programs);
+    if (url === paths.calendar) return response(200, registrationCalendar);
+    if (url === paths.index) return response(200, publishedTermsIndex);
 
-      const termMatch = url.match(/^\/api\/course-data\/data\/(\d{6})\.json$/);
-      if (termMatch && termDataByTerm[termMatch[1]]) {
-        return response(200, termDataByTerm[termMatch[1]]);
-      }
-      return response(404);
-    },
-  );
+    const termMatch = url.match(/^\/api\/course-data\/data\/(\d{6})\.json$/);
+    if (termMatch && termDataByTerm[termMatch[1]]) {
+      return response(200, termDataByTerm[termMatch[1]]);
+    }
+    return response(404);
+  });
   return {
     fetchMock,
     counts,
@@ -211,8 +226,7 @@ function createFetch(overrides = {}) {
 
 const renderSchedule = (
   content = <ScheduleContent courseStats={courseStats} />,
-) =>
-  render(<MantineThemeProvider>{content}</MantineThemeProvider>);
+) => render(<MantineThemeProvider>{content}</MantineThemeProvider>);
 
 const mountSchedule = (
   fetchMock,
@@ -270,7 +284,9 @@ describe('ScheduleContent published changes', () => {
     ...futureData.courses,
     'CS-6035': {
       courseId: 'CS-6035',
-      sections: [{ ...section('25470', 'Ada Lovelace', 100, 100), waitCount: 7 }],
+      sections: [
+        { ...section('25470', 'Ada Lovelace', 100, 100), waitCount: 7 },
+      ],
     },
   });
   const seeded = (
@@ -306,15 +322,23 @@ describe('ScheduleContent published changes', () => {
     };
     let published = { ...updated, courses };
     const { fetchMock, counts, urls } = createFetch({
-      [paths.index]: () => response(200, {
-        ...updatedIndex,
-        terms: [{ ...updatedIndex.terms[0], lastUpdated: published.lastUpdated }],
-      }),
+      [paths.index]: () =>
+        response(200, {
+          ...updatedIndex,
+          terms: [
+            { ...updatedIndex.terms[0], lastUpdated: published.lastUpdated },
+          ],
+        }),
       [paths.term(futureTerm)]: () => response(200, published),
-      [paths.catalog]: () => response(200, {
-        ...metadata,
-        'CS-6260': { ...metadata['CS-6200'], courseId: 'CS-6260', name: 'Applied Cryptography' },
-      }),
+      [paths.catalog]: () =>
+        response(200, {
+          ...metadata,
+          'CS-6260': {
+            ...metadata['CS-6200'],
+            courseId: 'CS-6260',
+            name: 'Applied Cryptography',
+          },
+        }),
     });
     mountSchedule(fetchMock, seeded);
     const search = screen.getByLabelText('Search');
@@ -324,18 +348,27 @@ describe('ScheduleContent published changes', () => {
     const start = urls().length;
     for (let i = 0; i < 3; i++) {
       await advance(5);
-      expect(screen.getByText('25470').closest('[role="row"]')).toBe(visibleRow);
+      expect(screen.getByText('25470').closest('[role="row"]')).toBe(
+        visibleRow,
+      );
       expect(search).toHaveFocus();
       expect(row().getByText('0 seats left')).toBeVisible();
       expect(row().getByText('7')).toBeVisible();
     }
-    expect(urls().slice(start)).toEqual([paths.index, paths.index, paths.index]);
+    expect(urls().slice(start)).toEqual([
+      paths.index,
+      paths.index,
+      paths.index,
+    ]);
     expect(counts.has(paths.catalog)).toBe(false);
 
     published = {
       ...published,
       lastUpdated: '2026-12-27T10:17:12.323Z',
-      courses: { ...courses, 'CS-6260': { courseId: 'CS-6260', sections: [offered] } },
+      courses: {
+        ...courses,
+        'CS-6260': { courseId: 'CS-6260', sections: [offered] },
+      },
     };
     await advance(5);
     expect(screen.getByText('22660')).toBeVisible();
@@ -350,16 +383,33 @@ describe('ScheduleContent published changes', () => {
     };
     const { fetchMock, counts } = createFetch({
       [paths.index]: () => response(200, updatedIndex),
-      [paths.term(futureTerm)]: () => response(200, {
-        ...updated, courses: { ...updated.courses, 'CS-6260': offered },
-      }),
-      [paths.catalog]: (count) => response(200, count <= 5 ? { ...metadata } : {
-        ...metadata,
-        'CS-6260': { ...metadata['CS-6200'], courseId: 'CS-6260', name: 'Applied Cryptography' },
-      }),
+      [paths.term(futureTerm)]: () =>
+        response(200, {
+          ...updated,
+          courses: { ...updated.courses, 'CS-6260': offered },
+        }),
+      [paths.catalog]: (count) =>
+        response(
+          200,
+          count <= 5
+            ? { ...metadata }
+            : {
+                ...metadata,
+                'CS-6260': {
+                  ...metadata['CS-6200'],
+                  courseId: 'CS-6260',
+                  name: 'Applied Cryptography',
+                },
+              },
+        ),
     });
     const commits = jest.fn();
-    mountSchedule(fetchMock, <Profiler id="schedule" onRender={commits}>{seeded}</Profiler>);
+    mountSchedule(
+      fetchMock,
+      <Profiler id='schedule' onRender={commits}>
+        {seeded}
+      </Profiler>,
+    );
     await advance(5);
     await advance(5);
     expect(counts.get(paths.catalog)).toBe(2);
@@ -375,12 +425,20 @@ describe('ScheduleContent published changes', () => {
     const program = screen.getByPlaceholderText('All Courses');
     fireEvent.mouseDown(program);
     fireEvent.click(program);
-    fireEvent.click(await screen.findByRole('option', { name: 'Computer Science - Test Track' }));
+    fireEvent.click(
+      await screen.findByRole('option', {
+        name: 'Computer Science - Test Track',
+      }),
+    );
     expect(screen.queryByText('22660')).toBeNull();
-    const term = screen.getAllByLabelText('Semester').find((el) => el.tagName === 'INPUT');
+    const term = screen
+      .getAllByLabelText('Semester')
+      .find((el) => el.tagName === 'INPUT');
     fireEvent.mouseDown(term);
     fireEvent.click(term);
-    fireEvent.click(await screen.findByRole('option', { name: getTermLabel(pastTerm) }));
+    fireEvent.click(
+      await screen.findByRole('option', { name: getTermLabel(pastTerm) }),
+    );
     await screen.findByText('20141');
     expect(program).toHaveValue('Computer Science - Test Track');
     await advance(15);
@@ -396,14 +454,21 @@ describe('ScheduleContent published changes', () => {
     };
     const catalog = {
       ...metadata,
-      'CS-6250': { ...metadata['CS-6200'], courseId: 'CS-6250', name: 'Networks' },
+      'CS-6250': {
+        ...metadata['CS-6200'],
+        courseId: 'CS-6250',
+        name: 'Networks',
+      },
     };
     const { fetchMock, counts } = createFetch({
-      [paths.catalog]: (count) => count === 1 ? response(503) : response(200, catalog),
+      [paths.catalog]: (count) =>
+        count === 1 ? response(503) : response(200, catalog),
       [paths.index]: () => response(200, updatedIndex),
-      [paths.term(futureTerm)]: () => response(200, {
-        ...updated, courses: { ...updated.courses, 'CS-6250': offering },
-      }),
+      [paths.term(futureTerm)]: () =>
+        response(200, {
+          ...updated,
+          courses: { ...updated.courses, 'CS-6250': offering },
+        }),
     });
     mountSchedule(fetchMock, seeded);
     expect(row().getByText('90 / 100')).toBeVisible();
@@ -424,7 +489,8 @@ describe('ScheduleContent published changes', () => {
 
   it('recovers a missing first snapshot in place without scanning history', async () => {
     const { fetchMock, counts } = createFetch({
-      [paths.term(futureTerm)]: (count) => count === 1 ? response(404) : response(200, futureData),
+      [paths.term(futureTerm)]: (count) =>
+        count === 1 ? response(404) : response(200, futureData),
     });
     mountSchedule(fetchMock);
     await screen.findByText('No data available');
@@ -443,7 +509,8 @@ describe('ScheduleContent published changes', () => {
       ),
     };
     const { fetchMock, counts } = createFetch({
-      [paths.index]: (count) => response(200, count === 1 ? siblingChange : updatedIndex),
+      [paths.index]: (count) =>
+        response(200, count === 1 ? siblingChange : updatedIndex),
       [paths.term(futureTerm)]: () => response(200, updated),
     });
     mountSchedule(fetchMock, seeded);
@@ -455,11 +522,20 @@ describe('ScheduleContent published changes', () => {
     expect(counts.get(paths.index)).toBe(1);
     expect(counts.has(paths.term(futureTerm))).toBe(false);
     expect(row().getByText('90 / 100')).toBeVisible();
+    expect(
+      screen.getByText(
+        `Availability last changed ${formatPublishedTimestamp(timestamps.future)}`,
+      ),
+    ).toBeVisible();
     await advance(5);
     expect(row().getByText('100 / 100')).toBeVisible();
     expect(row().getByText('0 seats left')).toBeVisible();
     expect(row().getByText('7')).toBeVisible();
-    expect(screen.getByText(`Last updated ${formatPublishedTimestamp(revision)}`)).toBeVisible();
+    expect(
+      screen.getByText(
+        `Availability last changed ${formatPublishedTimestamp(revision)}`,
+      ),
+    ).toBeVisible();
     expect(search).toHaveFocus();
     expect(search).toHaveValue('SAT');
     expect(screen.getByLabelText('Foundational courses only')).toBeChecked();
@@ -495,9 +571,10 @@ describe('ScheduleContent published changes', () => {
 
   it('backs off after a network failure and recovers on reconnect without losing the rows', async () => {
     const { fetchMock, counts } = createFetch({
-      [paths.index]: (count) => count < 3
-        ? Promise.reject(new TypeError('No connection'))
-        : response(200, updatedIndex),
+      [paths.index]: (count) =>
+        count < 3
+          ? Promise.reject(new TypeError('No connection'))
+          : response(200, updatedIndex),
       [paths.term(futureTerm)]: () => response(200, updated),
     });
     mountSchedule(fetchMock, seeded);
@@ -516,21 +593,30 @@ describe('ScheduleContent published changes', () => {
 
   it('retains the good revision through index, missing, older, mismatched and failed reads, then recovers', async () => {
     const { fetchMock } = createFetch({
-      [paths.index]: (count) => count === 1 ? response(503) : response(200, updatedIndex),
-      [paths.term(futureTerm)]: (count) => [
-        response(404),
-        response(200, { ...updated, lastUpdated: timestamps.past }),
-        response(200, { ...updated, lastUpdated: '2026-12-27T07:00:00.000Z' }),
-        response(502),
-        response(200, updated),
-      ][count - 1],
+      [paths.index]: (count) =>
+        count === 1 ? response(503) : response(200, updatedIndex),
+      [paths.term(futureTerm)]: (count) =>
+        [
+          response(404),
+          response(200, { ...updated, lastUpdated: timestamps.past }),
+          response(200, {
+            ...updated,
+            lastUpdated: '2026-12-27T07:00:00.000Z',
+          }),
+          response(502),
+          response(200, updated),
+        ][count - 1],
     });
     mountSchedule(fetchMock, seeded);
     for (const wait of [5, 10, 10, 10, 10]) {
       await advance(wait);
       expect(row().getByText('90 / 100')).toBeVisible();
       expect(screen.getByText(/Data may be out of date/)).toBeVisible();
-      expect(screen.getByText(`Last updated ${formatPublishedTimestamp(timestamps.future)}`)).toBeVisible();
+      expect(
+        screen.getByText(
+          `Availability last changed ${formatPublishedTimestamp(timestamps.future)}`,
+        ),
+      ).toBeVisible();
     }
     await advance(20);
     expect(row().getByText('7')).toBeVisible();
@@ -539,7 +625,9 @@ describe('ScheduleContent published changes', () => {
 
   it('does not overlap refreshes or let a late term overwrite a new selection', async () => {
     let finish;
-    const pending = new Promise((resolve) => { finish = resolve; });
+    const pending = new Promise((resolve) => {
+      finish = resolve;
+    });
     const { fetchMock, counts } = createFetch({
       [paths.index]: () => response(200, updatedIndex),
       [paths.term(futureTerm)]: () => pending,
@@ -550,26 +638,43 @@ describe('ScheduleContent published changes', () => {
     await advance(5);
     expect(counts.get(paths.index)).toBe(1);
     expect(counts.get(paths.term(futureTerm))).toBe(1);
-    const select = screen.getAllByLabelText('Semester').find((el) => el.tagName === 'INPUT');
+    const select = screen
+      .getAllByLabelText('Semester')
+      .find((el) => el.tagName === 'INPUT');
     fireEvent.mouseDown(select);
     fireEvent.click(select);
-    fireEvent.click(await screen.findByRole('option', { name: getTermLabel(pastTerm) }));
+    fireEvent.click(
+      await screen.findByRole('option', { name: getTermLabel(pastTerm) }),
+    );
     await screen.findByText('20141');
-    await act(async () => { finish(response(200, updated)); });
+    await act(async () => {
+      finish(response(200, updated));
+    });
     expect(screen.getByText('20141')).toBeVisible();
     expect(screen.queryByText('25470')).toBeNull();
-    expect(screen.getByText(`Last updated ${formatPublishedTimestamp(timestamps.past)}`)).toBeVisible();
+    expect(
+      screen.getByText(
+        `Availability last changed ${formatPublishedTimestamp(timestamps.past)}`,
+      ),
+    ).toBeVisible();
   });
 });
 
 describe('ScheduleContent public data loading', () => {
   it('loads review metrics and direct course links in preview without server data', async () => {
-    jest.replaceProperty(process, 'env', { ...process.env, browserCourseData: 'true' });
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      browserCourseData: 'true',
+    });
     try {
       const { fetchMock } = createFetch({
-        '/api/course-data/static/course-stats.json': () => response(200, courseStats),
+        '/api/course-data/static/course-stats.json': () =>
+          response(200, courseStats),
       });
-      mountSchedule((url) => fetchMock(new URL(url).pathname), <ScheduleContent />);
+      mountSchedule(
+        (url) => fetchMock(new URL(url).pathname),
+        <ScheduleContent />,
+      );
       await screen.findByText('25470');
       expect(screen.getByText('4.5')).toBeVisible();
       expect(document.querySelector('a[href="/course/CS-6035"]')).toBeVisible();
@@ -591,8 +696,14 @@ describe('ScheduleContent public data loading', () => {
     expect(counts.get(paths.catalog)).toBe(1);
     expect(counts.get(paths.index)).toBe(1);
     expect(counts.get(paths.calendar)).toBe(1);
-    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'HEAD')).toBe(false);
-    expect(screen.getByText(`Last updated ${formatPublishedTimestamp(timestamps.future)}`)).toBeTruthy();
+    expect(
+      fetchMock.mock.calls.some(([, init]) => init?.method === 'HEAD'),
+    ).toBe(false);
+    expect(
+      screen.getByText(
+        `Availability last changed ${formatPublishedTimestamp(timestamps.future)}`,
+      ),
+    ).toBeTruthy();
   });
 
   it('deduplicates initial catalog and term loads under StrictMode', async () => {
@@ -625,7 +736,9 @@ describe('ScheduleContent public data loading', () => {
 
     await screen.findByText('25469');
     expect(screen.getByText('Published term list is stale')).toBeTruthy();
-    const formattedFutureTimestamp = formatPublishedTimestamp(timestamps.future);
+    const formattedFutureTimestamp = formatPublishedTimestamp(
+      timestamps.future,
+    );
     if (!formattedFutureTimestamp) {
       throw new Error('Expected the published term timestamp to be formatted');
     }
@@ -641,7 +754,10 @@ describe('ScheduleContent public data loading', () => {
   });
 
   it('restores the last known published terms from tab storage after reload', async () => {
-    sessionStorage.setItem(PUBLISHED_INDEX_STORAGE_KEY, JSON.stringify(publishedTermsIndex));
+    sessionStorage.setItem(
+      PUBLISHED_INDEX_STORAGE_KEY,
+      JSON.stringify(publishedTermsIndex),
+    );
     const { fetchMock, counts } = createFetch({
       [paths.index]: () => response(503),
     });
@@ -656,7 +772,11 @@ describe('ScheduleContent public data loading', () => {
   it.each([
     [
       'mismatched label',
-      { term: '202702', termName: 'Summer 2023', lastUpdated: timestamps.future },
+      {
+        term: '202702',
+        termName: 'Summer 2023',
+        lastUpdated: timestamps.future,
+      },
     ],
     [
       'zero timestamp',
@@ -664,7 +784,11 @@ describe('ScheduleContent public data loading', () => {
     ],
     [
       'invalid calendar date',
-      { term: '202702', termName: 'Spring 2027', lastUpdated: '2026-02-30T00:00:00.000Z' },
+      {
+        term: '202702',
+        termName: 'Spring 2027',
+        lastUpdated: '2026-02-30T00:00:00.000Z',
+      },
     ],
   ])(
     'ignores corrupt saved metadata (%s) on 503 and keeps the visible term and request consistent',
@@ -685,7 +809,9 @@ describe('ScheduleContent public data loading', () => {
       if (!semesterSelect) throw new Error('Semester select input not found');
 
       const requestedTerms = urls()
-        .map((url) => url.match(/^\/api\/course-data\/data\/(20\d{2}(?:02|05|08))\.json$/))
+        .map((url) =>
+          url.match(/^\/api\/course-data\/data\/(20\d{2}(?:02|05|08))\.json$/),
+        )
         .filter(Boolean)
         .map((match) => match[1]);
       expect(requestedTerms).toEqual([futureTerm]);
@@ -696,7 +822,9 @@ describe('ScheduleContent public data loading', () => {
       expect(screen.getByText('Published term list unavailable')).toBeTruthy();
       expect(
         screen.getByText(
-          new RegExp(`Using the current registration term ${getTermLabel(futureTerm)}`),
+          new RegExp(
+            `Using the current registration term ${getTermLabel(futureTerm)}`,
+          ),
         ),
       ).toBeTruthy();
       expect(counts.get(paths.term(futureTerm))).toBe(1);
@@ -710,8 +838,16 @@ describe('ScheduleContent public data loading', () => {
       JSON.stringify({
         schemaVersion: 1,
         terms: [
-          { term: '210002', termName: 'Spring 2100', lastUpdated: timestamps.future },
-          { term: '209908', termName: 'Fall 2099', lastUpdated: timestamps.future },
+          {
+            term: '210002',
+            termName: 'Spring 2100',
+            lastUpdated: timestamps.future,
+          },
+          {
+            term: '209908',
+            termName: 'Fall 2099',
+            lastUpdated: timestamps.future,
+          },
         ],
       }),
     );
@@ -721,7 +857,9 @@ describe('ScheduleContent public data loading', () => {
     await screen.findByText('25469');
     screen.getByText('Published term list unavailable');
     screen.getByText(
-      new RegExp(`Using the current registration term ${getTermLabel(futureTerm)}`),
+      new RegExp(
+        `Using the current registration term ${getTermLabel(futureTerm)}`,
+      ),
     );
     expect(first.counts.get(paths.term('210002'))).toBe(undefined);
     expect(first.counts.get(paths.term('209908'))).toBe(undefined);
@@ -765,14 +903,20 @@ describe('ScheduleContent public data loading', () => {
       expect(screen.getByText('Published term list unavailable')).toBeTruthy();
       expect(
         screen.getByText(
-          new RegExp(`Using the current registration term ${getTermLabel(futureTerm)}`),
+          new RegExp(
+            `Using the current registration term ${getTermLabel(futureTerm)}`,
+          ),
         ),
       ).toBeTruthy();
       expect(
-        urls().filter((url) => /^\/api\/course-data\/data\/\d{6}\.json$/.test(url)),
+        urls().filter((url) =>
+          /^\/api\/course-data\/data\/\d{6}\.json$/.test(url),
+        ),
       ).toEqual([paths.term(futureTerm)]);
       expect(counts.get(paths.calendar)).toBe(1);
-      expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'HEAD')).toBe(false);
+      expect(
+        fetchMock.mock.calls.some(([, init]) => init?.method === 'HEAD'),
+      ).toBe(false);
     },
   );
 
@@ -787,7 +931,9 @@ describe('ScheduleContent public data loading', () => {
 
     expect(screen.getByText('Published term list unavailable')).toBeTruthy();
     expect(
-      urls().filter((url) => /^\/api\/course-data\/data\/\d{6}\.json$/.test(url)),
+      urls().filter((url) =>
+        /^\/api\/course-data\/data\/\d{6}\.json$/.test(url),
+      ),
     ).toEqual([paths.term(activeTerm)]);
     expect(counts.get(paths.term(activeTerm))).toBe(1);
     expect(counts.get(paths.term(futureTerm))).toBeUndefined();
@@ -808,7 +954,9 @@ describe('ScheduleContent public data loading', () => {
     expect(screen.queryByText('Error loading data')).toBeNull();
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
     expect(
-      urls().filter((url) => /^\/api\/course-data\/data\/\d{6}\.json$/.test(url)),
+      urls().filter((url) =>
+        /^\/api\/course-data\/data\/\d{6}\.json$/.test(url),
+      ),
     ).toEqual([paths.term(futureTerm)]);
     expect(counts.get(paths.term(activeTerm))).toBeUndefined();
     expect(counts.get(paths.term(pastTerm))).toBeUndefined();
@@ -823,7 +971,7 @@ describe('ScheduleContent public data loading', () => {
 
     await screen.findByText('25469');
     expect(screen.getByText('Update time unavailable')).toBeTruthy();
-    expect(screen.queryByText(/Last updated/)).toBeNull();
+    expect(screen.queryByText(/Availability last changed/)).toBeNull();
   });
 
   it('shows term errors with Retry and reuses the catalog on retry', async () => {
@@ -861,12 +1009,16 @@ describe('ScheduleContent public data loading', () => {
 
     await screen.findByText('20141');
     expect(
-      urls().filter((url) => /^\/api\/course-data\/data\/\d{6}\.json$/.test(url)),
+      urls().filter((url) =>
+        /^\/api\/course-data\/data\/\d{6}\.json$/.test(url),
+      ),
     ).toEqual([paths.term(futureTerm), paths.term(pastTerm)]);
     expect(counts.get(paths.catalog)).toBe(1);
     expect(counts.get(paths.term(activeTerm))).toBeUndefined();
     expect(
-      screen.getByText(`Last updated ${formatPublishedTimestamp(timestamps.past)}`),
+      screen.getByText(
+        `Availability last changed ${formatPublishedTimestamp(timestamps.past)}`,
+      ),
     ).toBeTruthy();
   });
 
