@@ -1405,7 +1405,7 @@ export default function ScheduleContent({
                 : 'Course Schedule'}
             </Title>
             <Group gap='xs' role='status' aria-atomic='true'>
-              <Text size='sm' c='dimmed'>
+              <Text size='sm' c='dimmed' className='text-balance'>
                 {dataState === 'ready'
                   ? lastUpdated
                     ? `Availability last changed ${formatPublishedTimestamp(lastUpdated) ?? lastUpdated}`
