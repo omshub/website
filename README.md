@@ -67,9 +67,18 @@ over the network.
   at runtime, such as a chart point's position.
 - Check keyboard focus, light and dark themes, and narrow screens in a browser.
   For printable pages, also check print preview.
+- Add a Storybook example for shared UI in `src/components` or `app/_components`.
+  Import the component into a `src/**/*.stories.tsx` file and use it as
+  `component` or render it in JSX. A story for a parent can cover its children.
+  Export default metadata and at least one named story object.
+- Show meaningful states with synthetic data. For interactive UI, use `play`
+  to check what a student can do. Add new student workflows to the
+  [coverage check](.eslint/check-stories.mjs) alongside their stories.
 
-Run `pnpm check:ui` to check styling and run ESLint. The pre-commit hook
-checks staged files. CI checks the full repository, even if you skip the hook.
+Run `pnpm check:stories` to find missing coverage without installing Storybook.
+`pnpm check:ui` also checks styling and runs ESLint. The pre-commit hook checks
+the staged version, including story deletions. CI checks the full repository
+and type-checks stories, even if you skip the hook.
 
 `omshub/prefer-mantine` flags native form controls, unstyled buttons and
 custom widgets such as `<div role="dialog">`. Use `NativeSelect` for native

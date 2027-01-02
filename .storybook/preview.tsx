@@ -42,6 +42,7 @@ const preview: Preview = {
   },
   initialGlobals: { theme: 'light' },
   parameters: {
+    throwPlayFunctionExceptions: true,
     nextjs: { appDirectory: true },
     controls: {
       matchers: { color: /(background|color)$/i, date: /Date$/ },
