@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Container } from '@mantine/core';
 import type { Meta, StoryObj } from '@storybook/react';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import CourseCompare from '@/components/CourseCompare/CourseCompare';
 import { buildComparePayload } from '@/lib/compareAggregation';
 import { courses, searchCourses } from '../../../.storybook/courses';
@@ -52,6 +52,10 @@ function Comparison({ selection, catalogState }: Scenario) {
 const meta = {
   title: 'Course/CourseCompare',
   component: Comparison,
+  // Chromatic hosts each build on a different origin. Assert the full URL in play.
+  parameters: {
+    chromatic: { ignoreSelectors: ['input[data-compare-share-link]'] },
+  },
   args: { selection: ['CS-6250', 'CS-7641'], catalogState: 'available' },
   render: (args) => (
     <Container size='xl'>
@@ -66,9 +70,22 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function checkShareLink(field: HTMLElement, ids: string) {
+  await expect(field).toBeVisible();
+  await waitFor(() =>
+    expect(field).toHaveValue(
+      `${location.origin}/course/CS-6250?compare=${ids}`,
+    ),
+  );
+}
+
 export const SideBySide: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText('32.0 h/wk')).toBeVisible();
+    await checkShareLink(
+      canvas.getByLabelText('Share link'),
+      'CS-6250,CS-7641',
+    );
   },
 };
 
@@ -76,6 +93,10 @@ export const MissingWorkloadAtLimit: Story = {
   args: { selection: ['CS-6250', 'CS-7641', 'CS-6603'] },
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/2 of 3 compared courses/)).toBeVisible();
+    await checkShareLink(
+      canvas.getByLabelText('Share link'),
+      'CS-6250,CS-7641,CS-6603',
+    );
     await expect(canvas.getByText('32.0 h/wk')).toBeVisible();
     await expect(
       canvas.queryByRole('button', { name: 'Add to compare' }),
@@ -89,6 +110,7 @@ export const RemoveCourse: Story = {
       canvas.getByRole('button', { name: 'Remove CS-7641 from comparison' }),
     );
     await expect(canvas.getByText(/1 of 1 compared course/)).toBeVisible();
+    await checkShareLink(canvas.getByLabelText('Share link'), 'CS-6250');
     await expect(
       canvas.getByRole('button', { name: 'Add to compare' }),
     ).toBeEnabled();
@@ -105,6 +127,10 @@ export const RetryCatalog: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Retry catalog' }),
+    );
+    await checkShareLink(
+      canvas.getByLabelText('Share link'),
+      'CS-6250,CS-7641',
     );
     await expect(canvas.getByText('32.0 h/wk')).toBeVisible();
   },
