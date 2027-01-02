@@ -16,7 +16,6 @@ import {
   useMantineTheme,
   Menu,
   Avatar,
-  UnstyledButton,
   Container,
   Kbd,
   Divider,
@@ -304,22 +303,28 @@ export function NavBarMantine() {
                     radius='md'
                   >
                     <Menu.Target>
-                      <UnstyledButton aria-label='Account menu'>
-                        <Group gap='xs'>
-                          <Avatar
-                            src={photoURL}
-                            alt={displayName}
-                            radius='xl'
-                            size={36}
-                            className='border-2 border-solid border-(--mantine-color-techGold-5)'
-                            imageProps={{ referrerPolicy: 'no-referrer' }}
-                          />
+                      <Button
+                        aria-label='Account menu'
+                        variant='transparent'
+                        className='h-11 border-0 px-0'
+                        rightSection={
                           <IconChevronDown
                             size={14}
                             color='rgba(255,255,255,0.7)'
+                            aria-hidden
                           />
-                        </Group>
-                      </UnstyledButton>
+                        }
+                      >
+                        <Avatar
+                          component='span'
+                          src={photoURL}
+                          alt={displayName}
+                          radius='xl'
+                          size={36}
+                          className='border-2 border-solid border-(--mantine-color-techGold-5)'
+                          imageProps={{ referrerPolicy: 'no-referrer' }}
+                        />
+                      </Button>
                     </Menu.Target>
                     <Menu.Dropdown>
                       <Menu.Label>

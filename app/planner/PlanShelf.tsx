@@ -1,3 +1,4 @@
+import { Alert, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { usePrivatePlanAccess } from '@/context/PrivatePlanAccess';
 import { hasSupabaseBrowserConfig } from '@/lib/supabase/client';
@@ -5,13 +6,7 @@ import { programs, type Plan } from './_lib';
 import { currentPlan } from './storage';
 import type { GuestNotebook } from './useGuestNotebook';
 import type { PrivatePlans } from './usePrivatePlans';
-import {
-  field,
-  notice,
-  PlanButton,
-  PlanLabel,
-  PlanSelect,
-} from './PlannerControls';
+import { PlanButton, PlanLabel, PlanSelect } from './PlannerControls';
 
 const row =
   'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 *:min-w-0 *:max-w-full *:wrap-anywhere [&_button]:text-left [&_button]:whitespace-normal';
@@ -81,7 +76,7 @@ function BrowserPlans({ guest }: { guest: GuestNotebook }) {
         )}
       </div>
       {status !== 'ready' && (
-        <div className={notice} role='alert'>
+        <Alert color='orange' mb='md'>
           {status === 'damaged' && (
             <>
               Some saved data couldn’t be read. Review the recovered courses in
@@ -138,7 +133,7 @@ function BrowserPlans({ guest }: { guest: GuestNotebook }) {
           <PlanButton onClick={() => window.print()}>
             Print this program
           </PlanButton>
-        </div>
+        </Alert>
       )}
     </>
   );
@@ -175,20 +170,20 @@ function NamePlan({
         </p>
       )}
       <div className={`${row} mt-2 items-end!`}>
-        <PlanLabel>
-          Plan name
-          <input
-            className={`${field} px-3 text-base font-[550]`}
-            type='text'
-            name='planName'
-            autoComplete='off'
-            maxLength={80}
-            required
-            pattern='.*\S.*'
-            title='Enter a name, not just spaces'
-            defaultValue={creating ? '' : profile.active?.name}
-          />
-        </PlanLabel>
+        <TextInput
+          label='Plan name'
+          size='md'
+          radius='md'
+          classNames={{ input: 'min-h-12' }}
+          name='planName'
+          autoComplete='off'
+          maxLength={80}
+          required
+          withAsterisk={false}
+          pattern='.*\S.*'
+          title='Enter a name, not just spaces'
+          defaultValue={creating ? '' : profile.active?.name}
+        />
         <PlanButton
           primary
           className='px-5!'
@@ -319,7 +314,7 @@ export default function PlanShelf({
         )}
       </div>
       {active && !busy && profile.unsaved && (
-        <div className={notice} role='alert'>
+        <Alert color='orange' mb='md'>
           {active.state === 'failed' ? (
             <>
               Changes are in memory only. Keep this tab open and retry when
@@ -337,12 +332,12 @@ export default function PlanShelf({
               </PlanButton>
             </>
           )}
-        </div>
+        </Alert>
       )}
       {error && (
-        <p className={`${notice} mx-0 mt-0`} role='alert'>
+        <Alert color='red' mb='md'>
           {error}
-        </p>
+        </Alert>
       )}
       {action && (
         <p className='m-0' aria-live='polite'>

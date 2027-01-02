@@ -4,7 +4,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { Paper, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Button, Paper } from '@mantine/core';
 import { IconAlertCircle, IconRefresh } from '@tabler/icons-react';
 
 const actionVariants = {
@@ -14,20 +14,40 @@ const actionVariants = {
     'flex-none border-st-edge bg-st-surface px-[0.9rem] text-st-ink enabled:hover:bg-st-subtle',
   save: 'mt-3 border-st-edge bg-st-surface px-[0.9rem] text-st-ink enabled:hover:bg-st-subtle aria-pressed:border-st-line aria-pressed:bg-st-subtle',
   remove: 'border-st-line bg-st-subtle px-[0.9rem] text-st-ink',
-  icon: 'size-11 border-transparent bg-transparent px-2 text-st-muted enabled:hover:bg-st-subtle enabled:hover:text-st-ink',
 };
 
 export const CompareAction = forwardRef<
   HTMLButtonElement,
-  ComponentPropsWithoutRef<'button'> & { variant?: keyof typeof actionVariants }
->(function CompareAction({ variant = 'primary', ...props }, ref) {
+  ComponentPropsWithoutRef<'button'> & {
+    variant?: keyof typeof actionVariants | 'icon';
+  }
+>(function CompareAction({ variant = 'primary', children, ...props }, ref) {
+  if (variant === 'icon') {
+    return (
+      <ActionIcon
+        {...props}
+        ref={ref}
+        type='button'
+        variant='subtle'
+        size='xl'
+        className='touch-manipulation rounded-md text-st-muted enabled:hover:bg-st-subtle enabled:hover:text-st-ink'
+      >
+        {children}
+      </ActionIcon>
+    );
+  }
+
   return (
-    <UnstyledButton
+    <Button
       {...props}
       ref={ref}
       type='button'
-      className={`inline-flex min-h-11 min-w-11 max-w-full cursor-pointer touch-manipulation items-center justify-center gap-[0.45rem] rounded-md border border-solid py-2 text-center text-[0.875rem] leading-[inherit] font-semibold enabled:active:shadow-[inset_0_0_0_2px_var(--color-st-edge)] disabled:cursor-not-allowed disabled:bg-st-subtle disabled:text-st-muted ${actionVariants[variant]}`}
-    />
+      variant={variant === 'primary' ? 'filled' : 'default'}
+      className={`h-auto min-h-11 min-w-11 max-w-full touch-manipulation rounded-md py-2 leading-[inherit] enabled:active:shadow-[inset_0_0_0_2px_var(--color-st-edge)] disabled:bg-st-subtle disabled:text-st-muted ${actionVariants[variant]}`}
+      classNames={{ label: 'gap-[0.45rem] whitespace-normal' }}
+    >
+      {children}
+    </Button>
   );
 });
 

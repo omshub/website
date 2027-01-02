@@ -1,4 +1,4 @@
-import { UnstyledButton } from '@mantine/core';
+import { ActionIcon, Button, NativeSelect } from '@mantine/core';
 import { IconGripVertical } from '@tabler/icons-react';
 import type { ComponentProps } from 'react';
 import { studentTools as tools } from '@/components/studentTools';
@@ -37,14 +37,10 @@ export const plannerModal = {
 };
 
 export const actions = 'flex flex-wrap items-center gap-2 print:hidden';
-export const notice = 'mb-4 rounded-lg bg-st-subtle p-4 text-st-ink';
 export const feedback =
   'm-0 text-sm/normal text-st-muted not-empty:mt-3 not-empty:font-semibold not-empty:text-st-brand print:hidden';
 export const printOnly =
   'm-0 mb-4 hidden text-[12pt] font-semibold print:block';
-
-export const field =
-  'min-h-[48px] min-w-0 max-w-full rounded-md border border-solid border-st-edge bg-st-surface py-2 text-st-ink [font-family:inherit] leading-[inherit]';
 
 export function PlanLabel({
   className = '',
@@ -59,12 +55,20 @@ export function PlanLabel({
 }
 
 export function PlanSelect({
-  className = 'w-full px-3 text-base font-[550]',
+  className = 'w-full text-base font-[550]',
+  'aria-describedby': describedBy,
   ...props
-}: ComponentProps<'select'>) {
+}: Omit<ComponentProps<'select'>, 'size'>) {
   return (
-    <select
-      className={`${field} block cursor-pointer touch-manipulation ${className}`}
+    <NativeSelect
+      size='md'
+      radius='md'
+      rightSectionWidth={26}
+      attributes={{ input: { 'aria-describedby': describedBy } }}
+      classNames={{
+        root: 'min-w-0',
+        input: `min-h-12 touch-manipulation border-st-edge bg-st-surface text-st-ink ${className}`,
+      }}
       {...props}
     />
   );
@@ -77,12 +81,13 @@ export function PlanButton({
 }: ComponentProps<'button'> & { primary?: boolean }) {
   const tone = primary
     ? 'bg-st-brand text-st-on-brand enabled:hover:bg-st-link'
-    : 'bg-transparent text-st-link aria-pressed:border-st-brand aria-pressed:bg-st-subtle aria-pressed:text-st-brand enabled:hover:bg-st-subtle';
+    : 'text-st-link aria-pressed:border-st-brand aria-pressed:bg-st-subtle aria-pressed:text-st-brand enabled:hover:bg-st-subtle';
   return (
-    <UnstyledButton
-      unstyled
-      type='button'
-      className={`inline-flex min-h-[48px] min-w-[48px] max-w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-md border border-solid border-transparent px-2.5 py-2 text-center [font-family:inherit] text-sm/normal font-semibold enabled:active:inset-ring-2 enabled:active:inset-ring-st-edge disabled:cursor-not-allowed disabled:bg-st-subtle disabled:text-st-muted print:hidden ${tone} ${className}`}
+    <Button
+      variant={primary ? 'filled' : 'subtle'}
+      radius='md'
+      className={`h-auto min-h-12 min-w-12 max-w-full touch-manipulation px-2.5 py-2 font-semibold print:hidden ${tone} ${className}`}
+      classNames={{ label: 'gap-2 leading-normal whitespace-normal' }}
       {...props}
     />
   );
@@ -94,13 +99,14 @@ export function DragHandle({
   ...props
 }: ComponentProps<'button'> & { iconSize?: number }) {
   return (
-    <UnstyledButton
-      unstyled
-      type='button'
-      className={`inline-flex min-h-11 min-w-10 cursor-grab touch-none items-center justify-center self-start rounded-md border border-solid border-transparent bg-transparent p-0 text-st-muted select-none hover:bg-st-subtle active:cursor-grabbing active:inset-ring-2 active:inset-ring-st-edge md:self-center ${className}`}
+    <ActionIcon
+      variant='subtle'
+      radius='md'
+      size={40}
+      className={`min-h-11 cursor-grab touch-none self-start text-st-muted active:cursor-grabbing md:self-center ${className}`}
       {...props}
     >
       <IconGripVertical aria-hidden size={iconSize} />
-    </UnstyledButton>
+    </ActionIcon>
   );
 }

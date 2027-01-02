@@ -38,6 +38,17 @@ test('allows theme configuration, class names and values from runtime data', () 
   expect(result.status).toBe(0);
 });
 
+test('rejects a bulk ESLint baseline even when the staged control is valid', () => {
+  const result = check({
+    'app/Save.tsx': 'export const Save = () => <Button>Save</Button>;',
+    'eslint-suppressions.json': JSON.stringify({
+      'app/Save.tsx': { 'omshub/prefer-mantine': { count: 1 } },
+    }),
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('eslint-suppressions.json:1:');
+});
+
 test('reports each stylesheet and custom selectors even inside @theme', () => {
   const result = check({
     'app/Extra.module.css': '.box {}',

@@ -1,3 +1,4 @@
+import { TextInput } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { getTermLabel } from '../schedule/_lib/semesters';
 import {
@@ -6,7 +7,7 @@ import {
   type Study,
   type StudyWindow,
 } from './_lib/study';
-import { field as inputField, PlanButton, PlanLabel } from './PlannerControls';
+import { PlanButton } from './PlannerControls';
 
 type Forecast = StudyWindow & {
   finish: string | null;
@@ -49,21 +50,26 @@ export default function CoursePattern({
       }}
     >
       <div className='flex items-end gap-2'>
-        <PlanLabel className='flex-1'>
-          Course pattern
-          <input
-            className={`${inputField} w-full px-3 text-base font-[550] tracking-[0.1em] placeholder:tracking-normal placeholder:text-st-muted`}
-            ref={field}
-            type='text'
-            inputMode='numeric'
-            autoComplete='off'
-            placeholder='e.g. 2112'
-            value={input}
-            onChange={(event) => setInput(event.currentTarget.value)}
-            aria-invalid={!!pattern?.error}
-            aria-describedby='pattern-help pattern-preview'
-          />
-        </PlanLabel>
+        <TextInput
+          label='Course pattern'
+          size='md'
+          radius='md'
+          flex={1}
+          miw={0}
+          classNames={{
+            input: 'min-h-12 tracking-[0.1em] placeholder:tracking-normal',
+          }}
+          ref={field}
+          inputMode='numeric'
+          autoComplete='off'
+          placeholder='e.g. 2112'
+          value={input}
+          onChange={(event) => setInput(event.currentTarget.value)}
+          error={!!pattern?.error}
+          attributes={{
+            input: { 'aria-describedby': 'pattern-help pattern-preview' },
+          }}
+        />
         <PlanButton
           className='flex-none px-3!'
           type='submit'

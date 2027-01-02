@@ -1,4 +1,4 @@
-import { UnstyledButton } from '@mantine/core';
+import { Button, Checkbox } from '@mantine/core';
 import { IconCalendar, IconCheck } from '@tabler/icons-react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { TuitionSchedule } from '@/lib/studentResources';
@@ -220,21 +220,18 @@ function CourseRows({
                 onKeyDown={(event) => onGripKeyDown(event, item)}
               />
             )}
-            <UnstyledButton
-              unstyled
-              type='button'
-              className='group col-start-2 row-start-1 flex min-h-12 min-w-0 cursor-pointer touch-manipulation flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm border-0 bg-transparent p-0 text-left [font:inherit] text-st-ink active:inset-ring-2 active:inset-ring-st-edge'
+            <Button
+              variant='transparent'
+              radius='sm'
+              justify='start'
+              classNames={{
+                label: 'h-auto flex-wrap gap-x-2 gap-y-0.5 whitespace-normal',
+              }}
+              className='col-start-2 row-start-1 h-auto min-h-12 min-w-0 touch-manipulation p-0 text-left [font:inherit] text-st-ink'
               aria-pressed={picked}
               onClick={() => select(item.courseId)}
             >
-              {selection && (
-                <span
-                  className='inline-grid size-5 place-items-center rounded-[4px] border border-solid border-st-edge group-aria-pressed:border-st-brand group-aria-pressed:bg-st-brand group-aria-pressed:text-st-on-brand'
-                  aria-hidden
-                >
-                  {picked && <IconCheck size={16} />}
-                </span>
-              )}
+              {selection && <Checkbox.Indicator checked={picked} aria-hidden />}
               <strong className='text-base text-st-brand'>{code}</strong>
               <span
                 className={`inline-flex items-center gap-1 text-[0.8125rem] font-[650] ${item.completed ? 'text-st-brand' : 'text-st-muted'}`}
@@ -257,7 +254,7 @@ function CourseRows({
                 {credits} credits · {courseHours(workloads[item.courseId])} ·{' '}
                 {group?.label ?? 'Not counted toward this track'}
               </span>
-            </UnstyledButton>
+            </Button>
             {!selection && (
               <div className='col-start-2 flex flex-wrap items-center gap-1 [&_button]:min-h-11 [&_button]:px-2 [&_button:first-child]:border-st-edge'>
                 <PlanButton

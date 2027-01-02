@@ -1,6 +1,7 @@
 /** @jest-environment-options {"customExportConditions":["node","node-addons"]} */
 
 import { afterEach, beforeEach, expect, it } from '@jest/globals';
+import { MantineProvider } from '@mantine/core';
 import { loadUtilities } from '@/lib/testUtilities';
 import {
   fireEvent,
@@ -54,18 +55,26 @@ const guides = [
   },
 ];
 
-async function open(params = {}) {
+async function documents(params = {}) {
   const page = await DocumentsPage({ searchParams: Promise.resolve(params) });
-  document.body.innerHTML = renderToStaticMarkup(page);
+  return <MantineProvider env='test'>{page}</MantineProvider>;
+}
+
+async function open(params = {}) {
+  document.body.innerHTML = renderToStaticMarkup(await documents(params));
   // Resolve the initial fragment against the server markup, not the empty body.
   if (location.hash) location.replace(location.href);
 }
 
+const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+
 beforeEach(() => {
+  HTMLElement.prototype.scrollIntoView = jest.fn();
   loadStudentGuides.mockResolvedValue({ schemaVersion: 1, guides });
 });
 
 afterEach(() => {
+  HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
   document.body.replaceChildren();
   window.history.replaceState(null, '', '/documents');
   jest.resetAllMocks();
@@ -326,12 +335,20 @@ it('ignores repeated or unknown filters and does not treat input as markup or a 
 });
 
 it('suggests guides on focus and jumps to the matching section with the keyboard', async () => {
-  render(await DocumentsPage({ searchParams: Promise.resolve({}) }));
+  render(await documents());
   const input = screen.getByRole('combobox', { name: 'Search guides' });
   fireEvent.keyDown(document, { altKey: true, code: 'KeyG' });
   expect(input).toHaveFocus();
-  expect(screen.getByRole('option', { name: /Compare options/ })).toBeVisible();
-  expect(screen.getByRole('option', { name: /Create an index/ })).toBeVisible();
+  const list = screen.getByRole('listbox', { name: 'Handbook matches' });
+  expect(input).toHaveAttribute('aria-controls', list.id);
+  const first = within(list).getByRole('option', { name: /Compare options/ });
+  const last = within(list).getByRole('option', { name: /Create an index/ });
+  expect(first).toBeVisible();
+  expect(last).toBeVisible();
+  expect(input).toHaveAttribute('aria-activedescendant', first.id);
+  fireEvent.keyDown(input, { key: 'ArrowUp' });
+  expect(last).toHaveAttribute('aria-selected', 'true');
+  expect(input).toHaveAttribute('aria-activedescendant', last.id);
   fireEvent.change(input, { target: { value: 'conFLicts' } });
   const section = screen.getByRole('option', { name: /Next steps/ });
   expect(section).toHaveTextContent('Check for conflicts.');
@@ -345,7 +362,7 @@ it('suggests guides on focus and jumps to the matching section with the keyboard
 });
 
 it('browses by topic, handles literal punctuation and recovers from empty results', async () => {
-  render(await DocumentsPage({ searchParams: Promise.resolve({}) }));
+  render(await documents());
   fireEvent.click(screen.getByRole('link', { name: 'Notes' }));
   const input = screen.getByRole('combobox');
   expect(screen.getByRole('option')).toHaveTextContent('Create an index');

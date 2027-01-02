@@ -64,9 +64,16 @@ over the network.
 - Check keyboard focus, light and dark themes, and narrow screens in a browser.
   For printable pages, also check print preview.
 
-Run `pnpm check:ui` to check the repository for stylesheets, custom CSS rules,
-`<style>` blocks, and static JSX styles. The pre-commit hook checks staged
-files. CI checks the full repository, even when a commit skips the hook.
+Run `pnpm check:ui` to check styling and run ESLint. The pre-commit hook
+checks staged files. CI checks the full repository, even if you skip the hook.
+
+`omshub/prefer-mantine` flags native form controls, unstyled buttons and
+custom widgets such as `<div role="dialog">`. Use `NativeSelect` for native
+select behavior or `Modal` for a dialog. Hidden inputs and plain layout markup
+are fine. When no shared or Mantine component fits, explain the constraint
+on that control, for example `<button /* mantine-exception: the drag library requires a direct DOM handle */>`.
+The same rules apply to all controls. The hook and CI reject bulk ESLint
+suppressions.
 
 ## Resources
 

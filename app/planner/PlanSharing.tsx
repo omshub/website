@@ -1,6 +1,6 @@
 'use client';
 
-import { Modal } from '@mantine/core';
+import { Alert, Modal, TextInput } from '@mantine/core';
 import { IconLink } from '@tabler/icons-react';
 import {
   useEffect,
@@ -17,7 +17,7 @@ import { isOff } from './_lib/study';
 import { courseHours, studyLoad, type Workloads } from './_lib/workload';
 import { readPlanLink, shareSnapshot } from './planLink';
 import { catalog } from './storage';
-import { field, PlanButton, PlanLabel, plannerModal } from './PlannerControls';
+import { PlanButton, plannerModal } from './PlannerControls';
 
 const snapshotLayout =
   'grid grid-cols-1 gap-4 leading-normal wrap-anywhere text-pretty [&>p]:m-0';
@@ -145,20 +145,18 @@ function CopyLink({ hash, close }: { hash: string; close: () => void }) {
           'Couldn’t copy the link. Copy the selected text instead.'}
       </p>
       {status === 'manual' && (
-        <PlanLabel className='grid gap-1.5 font-semibold'>
-          Share link
-          <input
-            className={`${field} w-full px-3 text-base`}
-            type='text'
-            name='share-link'
-            autoComplete='off'
-            spellCheck={false}
-            readOnly
-            value={link}
-            ref={(input) => input?.focus()}
-            onFocus={(event) => event.currentTarget.select()}
-          />
-        </PlanLabel>
+        <TextInput
+          label='Share link'
+          size='md'
+          radius='md'
+          name='share-link'
+          autoComplete='off'
+          spellCheck={false}
+          readOnly
+          value={link}
+          ref={(input) => input?.focus()}
+          onFocus={(event) => event.currentTarget.select()}
+        />
       )}
     </>
   );
@@ -211,11 +209,11 @@ export function SharePlan({ plan, workloads }: SnapshotProps) {
                 <CopyLink key={share.hash} hash={share.hash} close={close} />
               </>
             ) : (
-              <p role='alert'>
+              <Alert color='orange'>
                 {plan.items.length || plan.study
                   ? 'Couldn’t create a link. Check your courses and semesters or print the plan instead.'
                   : 'Add a course to a semester before sharing your plan.'}
-              </p>
+              </Alert>
             )}
           </div>
         )}

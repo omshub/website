@@ -1,5 +1,6 @@
 import React from 'react';
 import type * as Mantine from '@mantine/core';
+import MicrosoftClarity from '../../../app/_components/analytics/MicrosoftClarity';
 
 jest.mock('react', () => {
   const actual = jest.requireActual('react');
@@ -404,9 +405,6 @@ describe('component smoke coverage', () => {
     const { Hero } = await import('@/components/Hero');
     const { default: HighlightedText } =
       await import('@/components/HighlightedText');
-    const MicrosoftClarity = (
-      await import('@/components/analytics/MicrosoftClarity')
-    ).default;
     const { NavBarMantine } = await import('@/components/NavBarMantine');
     const { useAuth } = await import('@/context/AuthContext');
 

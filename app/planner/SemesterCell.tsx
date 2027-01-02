@@ -1,4 +1,4 @@
-import { UnstyledButton } from '@mantine/core';
+import { ActionIcon, Button } from '@mantine/core';
 import {
   IconArrowDownRight,
   IconCheck,
@@ -25,7 +25,7 @@ export const seasonHeaders = plannerSeasons.map(({ name, theme }, index) => ({
 const cellEdge =
   'border-0 border-l border-solid border-st-line max-[38rem]:nth-2:border-l-0';
 const cellButton =
-  'inline-flex min-h-12 min-w-0 max-w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-none border-0 bg-transparent py-2.5 [font-family:inherit] text-sm/[1.35] text-st-muted hover:bg-st-subtle hover:inset-ring-2 hover:inset-ring-st-link focus-visible:outline-3 focus-visible:-outline-offset-3! focus-visible:outline-st-focus active:inset-ring-2 active:inset-ring-st-edge max-md:text-[0.8125rem]';
+  'h-auto min-h-12 min-w-0 touch-manipulation py-2.5 text-sm/[1.35] text-st-muted hover:bg-st-subtle hover:inset-ring-2 hover:inset-ring-st-link focus-visible:-outline-offset-3! max-md:text-[0.8125rem]';
 const detail =
   'block text-[0.8125rem] font-[450] text-st-muted max-[38rem]:text-[0.75rem]';
 const workload = 'text-xs/normal font-semibold text-st-brand tabular-nums';
@@ -230,10 +230,15 @@ export default function SemesterCell({
       data-term={off ? undefined : term}
       data-drop-target={drop ? true : undefined}
     >
-      <UnstyledButton
-        unstyled
-        type='button'
-        className={`${cellButton} flex-1 pr-1 pl-3.5 text-left font-medium only:pr-3.5 max-md:pl-2 max-[38rem]:min-h-21 max-[38rem]:flex-col max-[38rem]:items-stretch max-[38rem]:justify-start max-[38rem]:px-1.5 max-[38rem]:pt-2 max-[38rem]:pb-3 max-[38rem]:text-[0.75rem] max-[38rem]:only:pr-1.5`}
+      <Button
+        variant='subtle'
+        radius={0}
+        classNames={{
+          inner: 'max-[38rem]:items-start',
+          label:
+            'h-auto w-full gap-2 whitespace-normal max-[38rem]:flex-col max-[38rem]:items-stretch',
+        }}
+        className={`${cellButton} flex-1 pr-1 pl-3.5 text-left font-medium only:pr-3.5 max-md:pl-2 max-[38rem]:min-h-21 max-[38rem]:px-1.5 max-[38rem]:pt-2 max-[38rem]:pb-3 max-[38rem]:text-[0.75rem] max-[38rem]:only:pr-1.5`}
         aria-label={edit ? `Edit ${label}` : `${intent} ${label}: ${summary}`}
         aria-haspopup={edit ? 'dialog' : undefined}
         aria-describedby={edit ? `details-${term}` : undefined}
@@ -269,11 +274,11 @@ export default function SemesterCell({
           {load && <strong className='text-st-brand'>{load}</strong>}
           {over && <span>{over}</span>}
         </span>
-      </UnstyledButton>
+      </Button>
       {edit && (
-        <UnstyledButton
-          unstyled
-          type='button'
+        <ActionIcon
+          variant='subtle'
+          radius={0}
           className={`${cellButton} w-7.5 flex-none px-0 font-semibold max-[38rem]:absolute max-[38rem]:top-0 max-[38rem]:right-0 max-[38rem]:min-h-8 max-[38rem]:w-6.5 max-[38rem]:py-0`}
           aria-label={`View ${label}: ${summary}`}
           title={`View ${label} in the course editor`}
@@ -281,7 +286,7 @@ export default function SemesterCell({
         >
           <IconArrowDownRight size={16} aria-hidden />
           <span className='sr-only'>{summary}</span>
-        </UnstyledButton>
+        </ActionIcon>
       )}
     </div>
   );

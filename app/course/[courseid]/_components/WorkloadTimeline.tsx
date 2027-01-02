@@ -8,6 +8,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
+import { ActionIcon, Button } from '@mantine/core';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import type { SurveyTimeline } from './historicalWorkload';
 import type { WorkloadReports } from '@/lib/supabase/publicReviews';
@@ -21,8 +22,13 @@ const minColumnWidth = 64;
 const plotHeight = 216;
 
 const timelineButton =
-  'cursor-pointer touch-manipulation p-0 [font:inherit] text-(--sea) focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-(--sea) not-aria-disabled:hover:bg-(--sea)/10';
-const arrowButton = `${timelineButton} grid size-[44px] place-items-center rounded-lg border border-solid border-current bg-(--paper) aria-disabled:cursor-default aria-disabled:border-(--guide) aria-disabled:bg-transparent aria-disabled:text-(--muted)`;
+  'touch-manipulation focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-(--sea) not-aria-disabled:hover:bg-(--sea)/10';
+const arrowButton = `${timelineButton} bg-(--paper) aria-disabled:cursor-default aria-disabled:border-(--guide) aria-disabled:bg-transparent aria-disabled:text-(--muted)`;
+const semesterButton = {
+  root: `${timelineButton} h-auto flex-[1_0_auto] snap-start overflow-visible border-0 p-0 [font:inherit] before:hidden not-aria-pressed:font-normal aria-pressed:bg-(--sea)/9 aria-pressed:font-bold aria-pressed:shadow-[inset_0_-3px_var(--sea)] forced-colors:aria-pressed:outline-3 forced-colors:aria-pressed:-outline-offset-3 forced-colors:aria-pressed:outline-[Highlight]`,
+  inner: 'contents',
+  label: 'contents',
+};
 const legendLabel =
   'mb-[0.2rem] flex items-center gap-1.5 text-[0.9375rem] @max-[24rem]:text-[0.875rem] @max-[18rem]:gap-1 @max-[18rem]:text-[0.8125rem]';
 const selectionRow = 'col-span-full flex items-center justify-between gap-2';
@@ -150,24 +156,30 @@ function Arrows({
       className='flex gap-2'
       onKeyDown={(event) => navigate(event, targets, select)}
     >
-      <button
+      <ActionIcon
         type='button'
+        variant='outline'
+        color='var(--sea)'
+        size='xl'
         className={arrowButton}
         aria-label={`Previous ${label}`}
         aria-disabled={previous === undefined}
         onClick={() => previous !== undefined && select(previous)}
       >
         <IconChevronLeft size={18} aria-hidden='true' />
-      </button>
-      <button
+      </ActionIcon>
+      <ActionIcon
         type='button'
+        variant='outline'
+        color='var(--sea)'
+        size='xl'
         className={arrowButton}
         aria-label={`Next ${label}`}
         aria-disabled={next === undefined}
         onClick={() => next !== undefined && select(next)}
       >
         <IconChevronRight size={18} aria-hidden='true' />
-      </button>
+      </ActionIcon>
     </div>
   );
 }
@@ -329,11 +341,14 @@ export default function WorkloadTimeline({
                 ? `${term.term}, ${term.hours} ${term.hours === 1 ? 'hour' : 'hours'} per week in CIOS`
                 : semester(slot);
               return (
-                <button
+                <Button
                   key={slot}
                   type='button'
                   ref={active ? current : null}
-                  className={`${timelineButton} relative flex-[1_0_auto] snap-start border-0 bg-transparent aria-pressed:bg-(--sea)/9 aria-pressed:font-bold aria-pressed:shadow-[inset_0_-3px_var(--sea)] forced-colors:aria-pressed:outline-3 forced-colors:aria-pressed:-outline-offset-3 forced-colors:aria-pressed:outline-[Highlight]`}
+                  variant='transparent'
+                  color='var(--sea)'
+                  radius={0}
+                  classNames={semesterButton}
                   style={{ minWidth: columnWidth }}
                   aria-pressed={active}
                   aria-label={name}
@@ -350,7 +365,7 @@ export default function WorkloadTimeline({
                     )}
                   </span>
                   {label}
-                </button>
+                </Button>
               );
             })}
           </div>

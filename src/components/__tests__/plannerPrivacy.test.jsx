@@ -6,7 +6,7 @@ import Planner from '../../../app/planner/Planner';
 import { render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { usePathname } from 'next/navigation';
-import DocumentBoundary from '../analytics/DocumentBoundary';
+import DocumentBoundary from '../../../app/_components/analytics/DocumentBoundary';
 
 jest.mock('next/navigation', () => ({ usePathname: jest.fn() }));
 jest.mock('next/script', () => ({

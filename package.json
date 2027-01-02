@@ -12,8 +12,8 @@
     "db:start": "node scripts/local-supabase.js",
     "dev:debug": "cross-env NODE_OPTIONS=--inspect next dev",
     "build": "next build",
-    "check:ui": "node .eslint/check-ui.mjs",
-    "check:ci": "pnpm check:ui && pnpm test:ci --runInBand && pnpm lint && pnpm build",
+    "check:ui": "node .eslint/check-ui.mjs && pnpm lint",
+    "check:ci": "pnpm check:ui && pnpm test:ci --runInBand && pnpm build",
     "clean": "rm -rf .next node_modules",
     "postbuild": "next-sitemap",
     "start": "next start",
@@ -108,14 +108,5 @@
     "commitizen": {
       "path": "./node_modules/cz-conventional-changelog"
     }
-  },
-  "lint-staged": {
-    "*.{ts,tsx,js,jsx}": [
-      "eslint --fix"
-    ],
-    "*": [
-      "node .eslint/check-ui.mjs",
-      "prettier --write --ignore-unknown"
-    ]
   }
 }

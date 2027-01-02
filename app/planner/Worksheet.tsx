@@ -1,3 +1,4 @@
+import { TextInput } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { IconAdjustmentsHorizontal } from '@tabler/icons-react';
 import ProgramMap, { type CalendarMode } from './ProgramMap';
@@ -25,7 +26,6 @@ import PlanCost, { pricePlan } from './PlanCost';
 import {
   actions as buttonRow,
   feedback,
-  field,
   PlanButton,
   PlanLabel,
   PlanSelect,
@@ -34,7 +34,7 @@ import {
 
 const stepper =
   'flex items-center gap-2 font-[650] text-st-ink [&_button]:border-st-line [&_button]:p-0 [&_button]:text-[1.375rem]';
-const setting = 'min-h-[44px]! w-full p-1.5! text-base font-[550]';
+const setting = 'min-h-[44px]! w-full ps-1.5! py-1.5! text-base font-[550]';
 const startOptions = terms.map((term) => (
   <option key={term} value={term}>
     {getTermLabel(term)}
@@ -285,7 +285,7 @@ function ProgramPlan({
             : 'sm:grid-cols-[minmax(0,1fr)_11rem]'
         }`}
       >
-        <div className='grid grid-cols-[minmax(7rem,1fr)_minmax(0,2.5fr)] gap-3 max-[38rem]:grid-cols-[minmax(6.5rem,1fr)_minmax(0,1.65fr)] max-[38rem]:gap-2 print:hidden'>
+        <div className='grid grid-cols-1 gap-3 min-[23rem]:grid-cols-[minmax(6.5rem,1fr)_minmax(0,1.65fr)] min-[38rem]:grid-cols-[minmax(7rem,1fr)_minmax(0,2.5fr)] max-[38rem]:gap-2 print:hidden'>
           {switchProgram ? (
             <PlanLabel>
               Program
@@ -330,7 +330,7 @@ function ProgramPlan({
           </PlanLabel>
         </div>
         {browserPlan && (
-          <div className='grid grid-cols-2 gap-3 max-[38rem]:gap-2 print:hidden'>
+          <div className='grid grid-cols-2 gap-3 max-[38rem]:gap-2 max-[23rem]:grid-cols-1 print:hidden'>
             <PlanLabel>
               Starting semester
               <PlanSelect
@@ -380,9 +380,16 @@ function ProgramPlan({
             >
               −
             </PlanButton>
-            <input
-              className={`${field} min-h-11! w-14 flex-1 appearance-[textfield] px-1 text-center text-base font-[650] [&::-webkit-inner-spin-button]:appearance-none`}
+            <TextInput
               key={target}
+              flex={1}
+              miw={0}
+              size='md'
+              radius='md'
+              classNames={{
+                input:
+                  'min-h-11 appearance-[textfield] px-1! text-center font-[650] [&::-webkit-inner-spin-button]:appearance-none',
+              }}
               id='hours'
               type='number'
               min='1'

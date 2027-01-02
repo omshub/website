@@ -1,11 +1,15 @@
 import { useState, type KeyboardEvent } from 'react';
+import { ActionIcon, NativeSelect } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import type { HistoryRow } from './CostHistory';
 import { money } from './format';
 
-const pickerControl =
-  'min-h-11 cursor-pointer touch-manipulation rounded-md border border-solid border-st-edge bg-st-surface p-0 [font-family:inherit] text-st-ink enabled:hover:bg-st-subtle';
-const stepButton = `${pickerControl} grid min-w-11 place-items-center disabled:cursor-default disabled:opacity-45`;
+const stepButton =
+  'touch-manipulation border-st-edge bg-st-surface text-st-ink enabled:hover:bg-st-subtle disabled:cursor-default disabled:opacity-45';
+const termButton = {
+  root: 'group h-full min-h-0 min-w-0 flex-1 touch-manipulation overflow-visible border-0 text-inherit hover:z-2 hover:bg-st-link/14 focus-visible:z-2 focus-visible:bg-st-link/14 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-st-focus',
+  icon: 'flex-col justify-end',
+};
 const feeColor =
   'bg-st-gold shadow-[inset_0_-1px_var(--color-st-canvas),inset_0_1px_var(--color-st-ink)]';
 
@@ -117,22 +121,28 @@ function Comparison({
   return (
     <div className='col-start-2 row-start-1 items-center gap-6 rounded-lg border border-t-3 border-solid border-st-line border-t-st-gold bg-st-surface p-3 min-[44.01rem]:grid min-[44.01rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] min-[44.01rem]:p-4 min-[60.01rem]:block min-[60.01rem]:p-5'>
       <div className='flex items-end gap-2 group-disabled/estimator:hidden print:hidden'>
-        <label className='min-w-0 flex-1 font-semibold'>
-          Compare with
-          <select
-            className={`${pickerControl} mt-1 block w-full px-2 text-base font-normal`}
-            value={other.term}
-            onChange={(event) => onChange(event.currentTarget.value)}
-          >
-            {options.map(({ term, label }) => (
-              <option key={term} value={term}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
+        <NativeSelect
+          label='Compare with'
+          size='md'
+          classNames={{
+            root: 'min-w-0 flex-1',
+            label: 'mb-1 text-sm font-semibold text-st-ink',
+            input:
+              'min-h-11 cursor-pointer touch-manipulation rounded-md border-st-edge bg-st-surface pl-2 text-st-ink hover:bg-st-subtle focus:border-st-focus',
+          }}
+          value={other.term}
+          onChange={(event) => onChange(event.currentTarget.value)}
+        >
+          {options.map(({ term, label }) => (
+            <option key={term} value={term}>
+              {label}
+            </option>
+          ))}
+        </NativeSelect>
+        <ActionIcon
           type='button'
+          variant='default'
+          size='xl'
           className={stepButton}
           aria-label='Earlier comparison term'
           disabled={index === 0}
@@ -143,16 +153,18 @@ function Comparison({
             size={18}
             className='rotate-180'
           />
-        </button>
-        <button
+        </ActionIcon>
+        <ActionIcon
           type='button'
+          variant='default'
+          size='xl'
           className={stepButton}
           aria-label='Later comparison term'
           disabled={index === options.length - 1}
           onClick={() => onChange(options[index + 1].term)}
         >
           <IconChevronRight aria-hidden='true' size={18} />
-        </button>
+        </ActionIcon>
       </div>
       <div aria-live='polite' aria-atomic='true'>
         <div
@@ -396,10 +408,12 @@ export default function CostTimeline({
               const available =
                 amount != null && current != null && row !== anchor;
               return (
-                <button
+                <ActionIcon
                   type='button'
                   key={row.term}
-                  className='group relative flex min-w-0 flex-1 cursor-pointer touch-manipulation flex-col items-center justify-end overflow-visible border-none bg-transparent p-0 [font:inherit] text-inherit hover:z-2 hover:bg-st-link/14 focus-visible:z-2 focus-visible:bg-st-link/14 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-st-focus'
+                  variant='transparent'
+                  radius={0}
+                  classNames={termButton}
                   aria-label={`${row.label}: ${description(row)}${perCredit && row.rate != null ? `, ${money(row.rate)} per credit` : ''}`}
                   aria-current={row === anchor ? 'true' : undefined}
                   aria-pressed={available ? row === other : undefined}
@@ -460,7 +474,7 @@ export default function CostTimeline({
                       )}
                     </>
                   )}
-                </button>
+                </ActionIcon>
               );
             })}
           </div>

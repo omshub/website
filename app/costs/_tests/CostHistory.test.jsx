@@ -1,3 +1,4 @@
+import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import CostHistory from '../CostHistory';
 
@@ -43,6 +44,12 @@ const props = {
   scheduleAsOf: '2026-12-26',
 };
 
+function renderHistory(overrides) {
+  return render(<CostHistory {...props} {...overrides} />, {
+    wrapper: MantineProvider,
+  });
+}
+
 function openTable() {
   const table = screen.getByRole('table');
   expect(table).not.toBeVisible();
@@ -52,7 +59,7 @@ function openTable() {
 }
 
 test('compares like seasons by default and lets students compare a different term and metric', () => {
-  render(<CostHistory {...props} />);
+  renderHistory();
   const period = screen.getByRole('combobox', { name: 'Compare with' });
   expect(period).toHaveValue('202602');
   const change = screen.getByRole('group', {
@@ -109,7 +116,7 @@ test('compares like seasons by default and lets students compare a different ter
 });
 
 test('full-size period controls pin adjacent comparisons across chart views and fee tiers', () => {
-  const { rerender } = render(<CostHistory {...props} />);
+  const { rerender } = renderHistory();
   const earlier = screen.getByRole('button', {
     name: 'Earlier comparison term',
   });
@@ -140,22 +147,19 @@ test('full-size period controls pin adjacent comparisons across chart views and 
 });
 
 test('a tuition increase and a fee decrease can produce a smaller bill', () => {
-  render(
-    <CostHistory
-      {...props}
-      selected='202705'
-      history={{
-        ...history,
-        entries: [
-          {
-            ...spring,
-            term: '202605',
-            fee: { threshold: 4, below: 23000, atOrAbove: 44000 },
-          },
-        ],
-      }}
-    />,
-  );
+  renderHistory({
+    selected: '202705',
+    history: {
+      ...history,
+      entries: [
+        {
+          ...spring,
+          term: '202605',
+          fee: { threshold: 4, below: 23000, atOrAbove: 44000 },
+        },
+      ],
+    },
+  });
   expect(screen.getByRole('group', { name: 'What changed' })).toHaveTextContent(
     'Tuition +$6.00Fees -$47.00',
   );
@@ -176,7 +180,7 @@ test('preserves missing records, rates and fees without interpolating or borrowi
       { ...spring, program: 'cy', term: '202402', source: 'Another program' },
     ],
   };
-  render(<CostHistory {...props} residency='outOfState' history={partial} />);
+  renderHistory({ residency: 'outOfState', history: partial });
   const chart = within(screen.getByRole('group', { name: 'Term comparison' }));
   fireEvent.click(
     chart.getByRole('button', {
@@ -213,9 +217,7 @@ test('preserves missing records, rates and fees without interpolating or borrowi
 });
 
 test('a missing semester separates the plotted observations and cannot be compared as zero', () => {
-  render(
-    <CostHistory {...props} history={{ ...history, entries: [spring] }} />,
-  );
+  renderHistory({ history: { ...history, entries: [spring] } });
   const chart = screen.getByRole('figure');
   const path = chart.querySelector('path').getAttribute('d');
   expect(path.match(/[ML]/g)).toEqual(['M', 'M', 'L', 'L']);
@@ -229,7 +231,7 @@ test('a missing semester separates the plotted observations and cannot be compar
 
 test('never replaces a current charge and keeps genuine zero-credit totals', () => {
   const overlapping = { ...history, entries: [{ ...spring, term: '202702' }] };
-  const { rerender } = render(<CostHistory {...props} history={overlapping} />);
+  const { rerender } = renderHistory({ history: overlapping });
   const table = openTable();
   expect(table.getByRole('row', { name: /Spring 2027/ })).toHaveTextContent(
     '$227.00$681.00$212.00$893.00',
