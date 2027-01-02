@@ -59,14 +59,26 @@ test('rejects custom page shells and branches that skip the shared layout', () =
         if (loading) return <p>Loading</p>;
         return <PageLayout badge="OMS" title="News" description="Updates">News</PageLayout>;
       }`,
-    'app/shadow/page.tsx': `import PageLayout from './PageLayout';
+    'app/wrong/page.tsx': `import PageLayout from './PageLayout';
       export default function Page() { return <PageLayout>Custom</PageLayout>; }`,
+    'app/shadow/page.jsx': `import Shell from '../_components/PageLayout';
+      export default function Page() {
+        const Shell = () => <div>Custom</div>;
+        return <Shell badge="OMS" title="News" description="Updates">News</Shell>;
+      }`,
+    'app/implicit/page.jsx': `import Shell from '../_components/PageLayout';
+      export default function Page() {
+        if (process.env.NEWS_ENABLED)
+          return <Shell badge="OMS" title="News" description="Updates">News</Shell>;
+      }`,
   });
   expect(result.status).toBe(1);
   for (const route of [
     'new/page.jsx',
     'new/nested/page.tsx',
-    'shadow/page.tsx',
+    'wrong/page.tsx',
+    'shadow/page.jsx',
+    'implicit/page.jsx',
   ])
     expect(result.stderr).toContain(`app/${route}:1:`);
   expect(result.stderr).toContain('app/_components/PageLayout');

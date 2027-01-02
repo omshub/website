@@ -60,17 +60,18 @@ const customPages = new Set([
   'app/schedule/page.tsx',
 ]);
 
-function checkPageLayout(source) {
+function checkPageLayout(source, checker) {
   const file = source.fileName;
   if (!/^app\/(?:.*\/)?page\.[jt]sx?$/.test(file) || customPages.has(file))
     return;
 
-  const layout = source.statements.find(
+  const imported = source.statements.find(
     (statement) =>
       ts.isImportDeclaration(statement) &&
       resolve(dirname(file), statement.moduleSpecifier.text) ===
         resolve('app/_components/PageLayout'),
-  )?.importClause?.name?.text;
+  )?.importClause?.name;
+  const layout = imported && checker.getSymbolAtLocation(imported);
   const exported = source.statements.find(
     (statement) =>
       ts.isExportAssignment(statement) ||
@@ -91,22 +92,25 @@ function checkPageLayout(source) {
     else ts.forEachChild(node, collect);
   }
   if (page?.body) {
-    if (ts.isBlock(page.body)) collect(page.body);
-    else roots.push(page.body);
+    if (ts.isBlock(page.body)) {
+      const last = page.body.statements.at(-1);
+      if (last && ts.isReturnStatement(last)) collect(page.body);
+    } else roots.push(page.body);
   }
 
   function usesLayout(expression) {
     if (!expression) return false;
     const root = ts.skipOuterExpressions(expression);
     return (
-      ts.isJsxElement(root) && root.openingElement.tagName.getText() === layout
+      ts.isJsxElement(root) &&
+      checker.getSymbolAtLocation(root.openingElement.tagName) === layout
     );
   }
   if (!layout || !roots.length || !roots.every(usesLayout))
     reject(
       file,
       1,
-      'Export a default page function that returns <PageLayout> from app/_components/PageLayout on every path. Pass badge, title and description, then put the page content inside.',
+      'End the default page function with a return of <PageLayout> from app/_components/PageLayout. Use it for every return, with badge, title, description and page content.',
     );
 }
 
@@ -208,7 +212,7 @@ function checkComponents(files) {
   }
 
   for (const source of program.getSourceFiles()) {
-    checkPageLayout(source);
+    checkPageLayout(source, checker);
     visit(source);
   }
 }
