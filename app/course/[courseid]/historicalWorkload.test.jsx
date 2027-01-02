@@ -218,9 +218,10 @@ it.each([1, 21, 21.75, 168])(
     const chart = await findChart();
     chart.focus();
     fireEvent.keyDown(chart, { key: 'ArrowRight' });
-    expect(screen.getByRole('tooltip')).toHaveTextContent(
-      `Summer 2023 · ${hours} h/week`,
-    );
+    const tooltip = screen.getByRole('tooltip');
+    expect(tooltip).toHaveTextContent('Summer 2023');
+    expect(tooltip).toHaveTextContent(`Average ${hours.toFixed(1)} h/week`);
+    expect(tooltip).toHaveTextContent(`Median ${hours.toFixed(1)} h/week`);
   },
 );
 
@@ -268,36 +269,52 @@ it.each([10, 41])(
   },
 );
 
-it('steps through ties and reports outside the survey range without inventing points for gaps', async () => {
+it('steps through populated semesters once, combining tied reports and survey averages', async () => {
   getPublicWorkloads.mockResolvedValue({
     [2014 * 3 + 2]: [[0, 1]],
     [2022 * 3 + 1]: [[10.5, 2]],
+    [2024 * 3]: [
+      [10, 2],
+      [40, 1],
+    ],
     [2026 * 3]: [[168, 1]],
   });
   const { show } = courseFixture(18, 4);
   render(await show());
   const chart = await findChart();
-  expect(chart.querySelectorAll('circle')).toHaveLength(5);
+  expect(chart.querySelectorAll('circle')).toHaveLength(8);
   expect(screen.getByText('Fall 2014 to Spring 2026')).toBeVisible();
   chart.focus();
-  for (const point of [
-    'Fall 2014 · 0 h/week',
-    'Summer 2022 · 10.5 h/week',
-    'Summer 2022 · 10.5 h/week',
-    'Spring 2024 · 12.375 h/week',
-    'Spring 2026 · 168 h/week',
+  for (const [term, average, median] of [
+    ['Fall 2014', '0.0', '0.0'],
+    ['Summer 2022', '10.5', '10.5'],
+    ['Spring 2024', '18.1', '11.2'],
+    ['Spring 2026', '168.0', '168.0'],
   ]) {
     fireEvent.keyDown(chart, { key: 'ArrowRight' });
-    expect(screen.getByRole('tooltip')).toHaveTextContent(point);
+    const tooltip = screen.getByRole('tooltip');
+    expect(tooltip).toHaveTextContent(term);
+    expect(tooltip).toHaveTextContent(`Average ${average} h/week`);
+    expect(tooltip).toHaveTextContent(`Median ${median} h/week`);
     expect(chart).toHaveFocus();
   }
   fireEvent.keyDown(chart, { key: 'ArrowLeft' });
-  expect(screen.getByRole('tooltip')).toHaveTextContent(
-    'Spring 2024 · 12.375 h/week',
-  );
+  expect(screen.getByRole('tooltip')).toHaveTextContent('Spring 2024');
   fireEvent.keyDown(chart, { key: 'Escape' });
   expect(screen.queryByRole('tooltip')).toBeNull();
   expect(screen.getByLabelText('Workload: 18.0 hours per week')).toBeVisible();
+});
+
+it('keeps the tapped semester visible after the finger lifts and clears it on a gap', async () => {
+  const survey = await historicalWorkload(last[0]);
+  render(<WorkloadTimeline {...survey} />, { wrapper: MantineProvider });
+  const chart = await findChart();
+  const column = chart.querySelector('rect[fill="transparent"]');
+  fireEvent.pointerDown(column, { pointerType: 'touch' });
+  fireEvent.pointerOut(column, { pointerType: 'touch' });
+  expect(screen.getByRole('tooltip')).toHaveTextContent('Spring 2024');
+  fireEvent.pointerDown(chart);
+  expect(screen.queryByRole('tooltip')).toBeNull();
 });
 
 it('keeps verified semesters when public reports are unavailable', async () => {

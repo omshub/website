@@ -3,6 +3,7 @@ import type { SurveyTerm, SurveyTimeline } from './historicalWorkload';
 type Reading = Pick<SurveyTerm, 'slot' | 'hours'>;
 export type WorkloadSeries = {
   points: Reading[];
+  semesters: { slot: number; average: number; median: number }[];
   first: number;
   last: number;
   q1: number;
@@ -37,9 +38,28 @@ export function workloadSeries({
 
   const hours: number[] = [];
   const seasonal = seasons.map((): number[] => []);
-  for (const point of points) {
-    hours.push(point.hours);
-    seasonal[point.slot % 3].push(point.hours);
+  const semesters = [];
+  // The points are already ordered by semester and then by weekly hours.
+  for (let start = 0; start < points.length;) {
+    const { slot } = points[start];
+    let end = start;
+    let total = 0;
+    while (end < points.length && points[end].slot === slot) {
+      const value = points[end].hours;
+      total += value;
+      hours.push(value);
+      seasonal[slot % 3].push(value);
+      end++;
+    }
+    const middle = (start + end - 1) / 2;
+    semesters.push({
+      slot,
+      average: total / (end - start),
+      median:
+        (points[Math.floor(middle)].hours + points[Math.ceil(middle)].hours) /
+        2,
+    });
+    start = end;
   }
   hours.sort((a, b) => a - b);
   const q1 = quantile(hours, 0.25);
@@ -54,6 +74,7 @@ export function workloadSeries({
   ];
   return {
     points,
+    semesters,
     first: points[0].slot,
     last: points[points.length - 1].slot,
     q1,
@@ -119,7 +140,7 @@ export function workloadPlot(
     start = end;
   }
 
-  // Keep labels off neighboring dots. The tooltip always shows the exact value.
+  // Keep labels off neighboring dots.
   const labels = [];
   let labelEnd = left;
   for (const [i, { slot, text, before, after }] of outliers.entries()) {
@@ -144,5 +165,5 @@ export function workloadPlot(
       label: compact ? `’${String(year).slice(2)}` : year,
     });
   }
-  return { height, left, right, y, radius, dots, labels, years };
+  return { height, left, right, x, y, step, radius, dots, labels, years };
 }
