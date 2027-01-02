@@ -279,8 +279,8 @@ importers:
         specifier: ^2.1.1
         version: 2.1.1(next@16.5.3(@babel/core@7.29.21(supports-color@8.1.1))(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       html-to-image:
-        specifier: ^2.3.18
-        version: 2.3.18
+        specifier: ^2.3.42
+        version: 2.3.42
       lowlight:
         specifier: ^3.3.0
         version: 3.3.0
@@ -3806,8 +3806,8 @@ packages:
   html-escaper@2.0.2:
     resolution: {integrity: sha512-H2iMtd0I4Mt5eYiapRdIDjp+XzelXQ0tFE4JS7YFwFevXXMmOp9myNrUvCg0D6ws8iqkRPBfKHgbwig1SmlLfg==}
 
-  html-to-image@2.3.18:
-    resolution: {integrity: sha512-aXfNvID557MwxJQWNz0jLBCHF+f50yuppqO+YGzIYKvCFnTPt9b+wWClJEdP4ibE5D4kxzko50anx3VOq+TyGw==}
+  html-to-image@2.3.42:
+    resolution: {integrity: sha512-dVa68E2uCysrLbgC91wsV99uQWmpKcUHj4341D+7/9zEkWDlbkG+ZuCDNjzRaTk5yL0fmGJRV0LrEgBkGqi5wg==}
 
   html-url-attributes@3.0.1:
     resolution: {integrity: sha512-ol6UPyBWqsrO6EJySPz2O7ZSr856WDrEzM5zMqp+FJJLGMW35cLYmmZnl0vztAZxRUoNZJFTCohfjuIJ8I4QBQ==}
@@ -8476,7 +8476,7 @@ snapshots:
 
   html-escaper@2.0.2: {}
 
-  html-to-image@2.3.18: {}
+  html-to-image@2.3.42: {}
 
   html-url-attributes@3.0.1: {}
 
